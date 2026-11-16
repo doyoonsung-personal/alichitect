@@ -62,7 +62,7 @@ export async function startFakeServer(fixtureId, { speed = 1, skip = new Set(), 
     if (req.url?.startsWith('/api/health')) {
       res.setHeader('content-type', 'application/json');
       res.end(
-        JSON.stringify({ ok: true, model: 'qwen3.8-max', fallbackModel: 'qwen3.8-plus', endpoint: 'dashscope-intl.aliyuncs.com', catalog: { version: '2026-10-31', entries: 223 }, keyConfigured: true, inFlight: 0, maxInFlight: 4, limits: { askChars: 6000, turns: 40, nodes: 80, requirements: 12, bodyBytes: 200000 }, uptimeS: 60 }),
+        JSON.stringify({ ok: true, model: 'qwen4-max', fallbackModel: 'qwen3.8-plus', endpoint: 'dashscope-intl.aliyuncs.com', catalog: { version: '2026-10-31', entries: 223 }, keyConfigured: true, inFlight: 0, maxInFlight: 4, limits: { askChars: 6000, turns: 40, nodes: 80, requirements: 12, bodyBytes: 200000 }, uptimeS: 60 }),
       );
       return;
     }

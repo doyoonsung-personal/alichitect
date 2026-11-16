@@ -230,7 +230,7 @@ describe('POST /api/turn streaming', () => {
       assert.ok(types.lastIndexOf('op') < iUsage && iUsage < iDone && iDone < types.indexOf('commit'));
       assert.equal(evs.filter((e) => e.type === 'op').length, 11);
       assert.equal(up.calls.length, 1);
-      assert.equal(up.calls[0].model, 'qwen3.8-max');
+      assert.equal(up.calls[0].model, 'qwen4-max');
       assert.equal(up.calls[0].body.enable_thinking, false);
     } finally {
       await srv.close();
@@ -276,7 +276,7 @@ describe('POST /api/turn streaming', () => {
       const evs = await events(await post(base, turnBody({ ask: '싱가포르에 작은 API를 그려 주세요' })));
       const st = evs.filter((e) => e.type === 'status');
       assert.deepEqual(st, [{ type: 'status', code: 'fallback', text: '평소보다 오래 걸려 다른 방법으로 시도하는 중…' }]);
-      assert.deepEqual(up.calls.map((c) => c.model), ['qwen3.8-max', 'qwen3.7-max']);
+      assert.deepEqual(up.calls.map((c) => c.model), ['qwen4-max', 'qwen3.7-max']);
       assert.equal(evs.at(-1)!.type, 'commit');
       const iStatus = evs.findIndex((e) => e.type === 'status');
       assert.ok(evs.slice(0, iStatus).some((e) => e.type === 'error'), 'the failed attempt reported its error before the status');
@@ -524,7 +524,7 @@ describe('request checks', () => {
     const text = await res.text();
     const j = JSON.parse(text) as Record<string, unknown>;
     assert.equal(res.status, 200);
-    assert.deepEqual([j.ok, j.keyConfigured, j.model, j.fallbackModel], [true, true, 'qwen3.8-max', 'qwen3.7-max']);
+    assert.deepEqual([j.ok, j.keyConfigured, j.model, j.fallbackModel], [true, true, 'qwen4-max', 'qwen3.7-max']);
     assert.equal((j.catalog as { entries: number }).entries, CAT.entries.length);
     assert.ok(!text.includes(KEY) && !text.includes('sk-'));
   });

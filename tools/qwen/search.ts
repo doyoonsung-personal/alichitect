@@ -14,6 +14,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const USAGE_LOG = path.join(HERE, 'usage.jsonl');
 const URL_NATIVE = (process.env.QWEN_NATIVE_URL ?? 'https://dashscope-intl.aliyuncs.com/api/v1') + '/services/aigc/multimodal-generation/generation';
 const PRICES: Record<string, { input: number; output: number }> = {
+  'qwen4-max': { input: 1.5, output: 4.5 },
   'qwen3.8-max': { input: 2, output: 6 },
   'qwen3.8-flash': { input: 0.15, output: 0.47 },
 };
@@ -97,12 +98,12 @@ async function search(query: string, model: string, strategy: string, label: str
 const args = parseArgs(process.argv.slice(2));
 const query = typeof args.query === 'string' ? args.query : typeof args.prompt === 'string' ? args.prompt : '';
 if (!query) {
-  process.stderr.write('usage: node tools/qwen/search.ts --query "..." [--json] [--out file] [--model qwen3.8-max] [--strategy pro|turbo] [--label name]\n');
+  process.stderr.write('usage: node tools/qwen/search.ts --query "..." [--json] [--out file] [--model qwen4-max] [--strategy pro|turbo] [--label name]\n');
   process.exit(2);
 }
 const label = typeof args.label === 'string' ? args.label : 'search';
 try {
-  const r = await search(query, typeof args.model === 'string' ? args.model : 'qwen3.8-max', typeof args.strategy === 'string' ? args.strategy : 'pro', label);
+  const r = await search(query, typeof args.model === 'string' ? args.model : 'qwen4-max', typeof args.strategy === 'string' ? args.strategy : 'pro', label);
   const text = args.json
     ? JSON.stringify({ query, answer: r.answer, sources: r.sources }, null, 1)
     : `${r.answer}\n\nSources:\n${r.sources.map((s) => `[${s.index}] ${s.title} - ${s.url}`).join('\n') || '(none returned)'}\n`;

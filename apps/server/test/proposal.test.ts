@@ -54,7 +54,7 @@ const S: Record<string, ProposalSection> = {
   whyEcs: { k: 'why', product: 'ecs', text: 'Outages during on-sales lose revenue. ECS adds capacity in minutes.' },
 };
 const DRAFT: ProposalDraft = { lang: 'en', exec: 'Seoul Live lost 40 minutes of sales.', needs: [], outcomes: [], why: { ecs: 'Outages lose revenue.' }, tradeoffs: [], next: [], complete: false };
-const stats = (o: Partial<DraftStats> = {}): DraftStats => ({ model: 'qwen3.8-max', servedBy: 'qwen', fallbackUsed: false, backupUsed: false, calls: 1, costUsd: 0.02, ms: 900, sections: 3, rejectedLines: 0, lint: {}, heldUsed: 0, missing: ['outcomes'], promptTokens: 3200, completionTokens: 900, ...o });
+const stats = (o: Partial<DraftStats> = {}): DraftStats => ({ model: 'qwen4-max', servedBy: 'qwen', fallbackUsed: false, backupUsed: false, calls: 1, costUsd: 0.02, ms: 900, sections: 3, rejectedLines: 0, lint: {}, heldUsed: 0, missing: ['outcomes'], promptTokens: 3200, completionTokens: 900, ...o });
 
 type Script = (o: DraftProposalOptions) => Promise<DraftProposalResult>;
 function fakeDraft(script: Script): { draft: (req: ProposalRequest, cat: Catalog, o: DraftProposalOptions) => Promise<DraftProposalResult>; seen: DraftProposalOptions[] } {
@@ -150,7 +150,7 @@ describe('POST /api/proposal on the local server', () => {
       assert.deepEqual(evs[1], { type: 'status', code: 'finish', text: PROPOSAL_STATUS_COPY.finish.en });
       const o = f.seen[0];
       assert.equal(o.apiKey, KEY);
-      assert.equal(o.model, 'qwen3.8-max');
+      assert.equal(o.model, 'qwen4-max');
       assert.ok(o.signal instanceof AbortSignal);
       assert.ok(o.msLeft!() > 350_000);
       assert.equal(o.backup, undefined);
@@ -299,7 +299,7 @@ describe('POST /api/proposal on the local server', () => {
     const { srv, base } = await start({ fetchImpl });
     try {
       const evs = await events(await post(base, line(proposal())));
-      assert.deepEqual(models, ['qwen3.8-max']);
+      assert.deepEqual(models, ['qwen4-max']);
       assert.equal(evs.filter((e) => e.type === 'section').length, 8);
       const done = evs.at(-1) as { type: string; draft: ProposalDraft };
       assert.equal(done.type, 'done');

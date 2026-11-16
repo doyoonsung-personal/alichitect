@@ -239,7 +239,7 @@ Recommended trial profile:
 
 - **Initial preparation and notes-to-changes:** one bounded Qwen3.8 Flash call with thinking disabled, returning a validated structured brief or change set.
 - **Manual edits and saving:** no model call.
-- **Optional deeper refinement, later:** explicit user action using Qwen3.8 Max with a medium-effort profile. It is not an automatic second stage.
+- **Optional deeper refinement, later:** explicit user action using Qwen4-Max with a medium-effort profile (Qwen4-Max runs `medium` as `high`). It is not an automatic second stage.
 
 This is a proposed starting point, not a claim that Flash will meet every quality requirement. Evaluate realistic customer examples before release. If it misses material relationships, change this module's default profile after measuring quality and latency; do not silently alter other features' models.
 

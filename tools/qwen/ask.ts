@@ -6,7 +6,7 @@
 //   node tools/qwen/ask.ts --usage
 //
 // Batch files hold one JSON task per line: {"id", "prompt", "system"?, "files"?, "out"?, "model"?, "json"?, "think"?, "code"?}.
-// Defaults: qwen3.8-max, thinking off (its default thinking runs for minutes), streamed, retries with backoff.
+// Defaults: qwen4-max, thinking off (its default thinking runs for minutes), streamed, retries with backoff.
 // Usage and cost go to tools/qwen/usage.jsonl. Reads DASHSCOPE_API_KEY from the environment and never prints it.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -16,7 +16,7 @@ import { costOf } from '../../packages/core/src/pricing.ts';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const USAGE_LOG = path.join(HERE, 'usage.jsonl');
 const BASE_URL = process.env.QWEN_BASE_URL ?? 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1';
-const DEFAULT_MODEL = 'qwen3.8-max';
+const DEFAULT_MODEL = 'qwen4-max';
 
 // Prices come from packages/core/src/pricing.ts (one table for the whole project).
 

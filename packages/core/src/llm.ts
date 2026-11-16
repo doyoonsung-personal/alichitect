@@ -62,7 +62,7 @@ import type { CacheMode, ChatMessage } from './prompt.ts';
 export { completeLines };
 
 export const DEFAULT_BASE_URL = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1';
-export const DEFAULT_MODEL = 'qwen3.8-max';
+export const DEFAULT_MODEL = 'qwen4-max';
 /** Fallback for stalls: the alias (never a -preview or dated snapshot, which are thinking-only). qwen3.8-flash ends 2 of 3 diagram turns without done. */
 export const FALLBACK_MODEL = 'qwen3.7-max';
 export const SUMMARY_MODEL = 'qwen3.8-flash';
@@ -854,9 +854,12 @@ export interface CompleteOptions {
   onDelta?: (text: string) => void;
 }
 
-/** Model Studio Chat Completions maps high to xhigh on Qwen3.8 Max. Do not combine effort with thinking_budget. */
+/**
+ * Qwen4-Max accepts reasoning_effort low, high and xhigh; medium maps to high and max to xhigh (model page, 2026-11-16).
+ * Do not combine effort with thinking_budget.
+ */
 export const QWEN_HIGH_REASONING = {
-  model: 'qwen3.8-max',
+  model: 'qwen4-max',
   extraBody: { enable_thinking: true, reasoning_effort: 'xhigh' },
   maxTokens: 24_000,
   firstByteTimeoutMs: 45_000,

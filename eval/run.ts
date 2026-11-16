@@ -1,7 +1,7 @@
 // Golden-prompt evaluation runner.
 //
 //   node eval/run.ts [--runs 3] [--concurrency 3] [--cases pat-,need-01] [--category trap,edit] [--lang ko,zh]
-//                    [--model qwen3.8-max] [--fallback qwen3.7-max] [--judge kimi-k3 | --no-judge] [--budget 30]
+//                    [--model qwen4-max] [--fallback qwen3.7-max] [--judge kimi-k3 | --no-judge] [--budget 30]
 //                    [--label name] [--resume DIR] [--rescore DIR] [--judge-only DIR] [--failing-from DIR] [--passing-from DIR]
 //                    [--cases-dir DIR] [--judge-all] [--dry]
 //

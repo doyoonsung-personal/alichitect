@@ -12,7 +12,7 @@ const chrome = ['C:/Program Files/Google/Chrome/Application/chrome.exe',
 const fixture = JSON.parse(readFileSync(new URL('../src/replay/fixtures/ha.json', import.meta.url), 'utf8'));
 const title = '다매장 재고 자동 분석 및 이동 제안';
 const events = fixture.turns[0].ev.map(([, event]) => event.type === 'commit' ? { ...event, title } : event);
-const health = { ok: true, model: 'qwen3.8-max', endpoint: 'test.local', catalog: { version: 'test', entries: 223 },
+const health = { ok: true, model: 'qwen4-max', endpoint: 'test.local', catalog: { version: 'test', entries: 223 },
   keyConfigured: true, inFlight: 0, maxInFlight: 1,
   limits: { askChars: 6000, turns: 200, nodes: 150, requirements: 40, bodyBytes: 524288 }, uptimeS: 1 };
 const requests = [];

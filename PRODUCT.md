@@ -35,7 +35,7 @@ Turn a described need into a credible, current Alibaba Cloud architecture in rea
 
 ## Operating Context
 
-- **Model:** Phase 1 runs locally on the user's machine. The model is qwen3.8-max on Model Studio's Singapore endpoint. A local server keeps the key out of the browser.
+- **Model:** Phase 1 runs locally on the user's machine. The model is qwen4-max on Model Studio's Singapore endpoint. A local server keeps the key out of the browser.
 - **Pre-sales use:** in customer meetings and calls, on the BD or salesperson's laptop. They drive, and the customer reads along.
 - **Self-serve use:** customers on their own laptops. Hosting for this is undecided.
 - **Screens (confirmed 2026-10-31):** laptops at normal desktop sizes, read up close. Projectors and meeting-room screens are not a target.

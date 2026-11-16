@@ -86,7 +86,7 @@ async function run(ask: string, fetchImpl: typeof fetch, over: Partial<TurnDeps>
       apiKey: QWEN_KEY,
       catalog: CAT,
       system: SYSTEM,
-      model: 'qwen3.8-max',
+      model: 'qwen4-max',
       fallbackModel: null,
       baseUrl: DEFAULT_BASE_URL,
       tracker: createCacheTracker(),

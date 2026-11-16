@@ -122,7 +122,7 @@ test('abort mid-stream resolves to aborted', async () => {
 });
 
 test('fetchHealth accepts the server shape and rejects the rest', async () => {
-  const good = { ok: true, model: 'qwen3.8-max', endpoint: 'dashscope-intl.aliyuncs.com', catalog: { version: '2026-10-31', entries: 223 }, keyConfigured: true, inFlight: 0, maxInFlight: 8, limits: { askChars: 6000, turns: 40, nodes: 80, requirements: 20, bodyBytes: 1 }, uptimeS: 3 };
+  const good = { ok: true, model: 'qwen4-max', endpoint: 'dashscope-intl.aliyuncs.com', catalog: { version: '2026-10-31', entries: 223 }, keyConfigured: true, inFlight: 0, maxInFlight: 8, limits: { askChars: 6000, turns: 40, nodes: 80, requirements: 20, bodyBytes: 1 }, uptimeS: 3 };
   assert.equal((await fetchHealth({ fetchImpl: (async () => new Response(JSON.stringify(good))) as typeof fetch }))?.catalog.version, '2026-10-31');
   assert.equal(await fetchHealth({ fetchImpl: (async () => new Response('{"ok":false}')) as typeof fetch }), null);
   assert.equal(await fetchHealth({ fetchImpl: (async () => new Response('x', { status: 500 })) as typeof fetch }), null);

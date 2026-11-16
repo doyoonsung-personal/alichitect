@@ -100,7 +100,7 @@ test('Max reviews the current figures once and a new pricing answer invalidates 
     estimate: { items: [quote], assumptions: [], unknowns: ['Disk size'] } });
   const reviewReq = { ...req, pricing: previous, intent: 'review' as const };
   const reviewed = await runPricingTurn(reviewReq, cat, { apiKey: 'test', fetchImpl: model(JSON.stringify({ reply: 'Check disk capacity before finalizing.' }), {
-    observe(body) { assert.equal(body.model, 'qwen3.8-max'); assert.equal(body.reasoning_effort, 'medium'); },
+    observe(body) { assert.equal(body.model, 'qwen4-max'); assert.equal(body.reasoning_effort, 'medium'); },
   }) });
   assert.deepEqual(reviewed.pricing.estimate, previous.estimate);
   assert.deepEqual(reviewed.pricing.messages, previous.messages);
@@ -130,7 +130,7 @@ test('an explicit scenario comparison uses Max with high reasoning and preserves
   const result = await runPricingTurn({ ...req, ask: '현재 기준과 예약 요금을 비교해 주세요.', lang: 'ko', pricing: previous }, cat, {
     apiKey: 'test', fetchImpl: model(JSON.stringify({ reply: '사용 시간이 일정하다면 예약 요금도 확인해 보세요.',
       changes: [{ ...ecs, rateId: 'sg-g7-large-subscription', quantity: 1 }] }), {
-      observe(body) { assert.equal(body.model, 'qwen3.8-max'); assert.equal(body.reasoning_effort, 'xhigh'); },
+      observe(body) { assert.equal(body.model, 'qwen4-max'); assert.equal(body.reasoning_effort, 'xhigh'); },
     }),
   });
   assert.deepEqual(result.pricing.estimate, previous.estimate);

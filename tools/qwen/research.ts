@@ -19,7 +19,7 @@ import { costOf } from '../../packages/core/src/pricing.ts';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const USAGE_LOG = path.join(HERE, 'usage.jsonl');
 const BASE_URL = process.env.QWEN_BASE_URL ?? 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1';
-const MODEL = 'qwen3.8-max';
+const MODEL = 'qwen4-max';
 const EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 
 const INSTRUCTIONS = [

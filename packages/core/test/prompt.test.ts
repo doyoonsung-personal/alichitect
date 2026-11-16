@@ -524,7 +524,7 @@ describe('streamTurn', () => {
       assert.equal(call.body.enable_thinking, false);
       assert.equal(call.body.stream, true);
       assert.deepEqual(call.body.stream_options, { include_usage: true });
-      assert.equal(call.body.model, 'qwen3.8-max');
+      assert.equal(call.body.model, 'qwen4-max');
       assert.equal(call.headers.Authorization, 'Bearer test-key');
       assert.ok(!JSON.stringify(call.body).includes('test-key'));
     }
@@ -565,7 +565,7 @@ describe('streamTurn', () => {
     assert.ok(r.timings.hedgeAtMs! >= 60 && r.timings.hedgeAtMs! < 1500);
     assert.deepEqual(Object.keys(r.graph.nodes), ['app']);
     assert.ok(r.doneSeen && !r.truncated);
-    assert.ok(r.costEstimated && r.costUsd > costOf('qwen3.8-max', USAGE), 'the abandoned request is booked as an estimate');
+    assert.ok(r.costEstimated && r.costUsd > costOf('qwen4-max', USAGE), 'the abandoned request is booked as an estimate');
     // the original answers after the hedge was sent, before the hedge does: it wins and the hedge is dropped
     const calls2: Call[] = [];
     const r2 = await streamTurn({ apiKey: 'k', catalog: CAT, warm: true, hedgeAfterMs: 40, firstByteTimeoutMs: 1500, messages: [{ role: 'user', content: 'x' }], fetchImpl: mockFetch([{ delayMs: 120, body: sse(content) }, { delayMs: 600, body: sse(content) }], calls2) });
@@ -715,7 +715,7 @@ describe('runTurn', () => {
     assert.deepEqual(Object.keys(r.memory.graph.edges), ['e-gw-fn']);
     assert.equal(r.stats.warningsBefore.filter((w) => w.code === 'unknown-product').length, 1);
     assert.equal(r.stats.warningsAfter.filter((w) => w.severity === 'error').length, 0);
-    assert.equal(r.stats.costUsd, 2 * costOf('qwen3.8-max', USAGE));
+    assert.equal(r.stats.costUsd, 2 * costOf('qwen4-max', USAGE));
     // the repair turn's own leftovers never trigger a second repair
     const calls2: Call[] = [];
     const r2 = await runTurn(createMemory(), 'a serverless API', CAT, { apiKey: 'k', fetchImpl: mockFetch([{ body: sse(first) }, { body: sse(first) }], calls2) });
@@ -728,8 +728,8 @@ describe('runTurn', () => {
     const calls: Call[] = [];
     const tracker = createCacheTracker();
     const r = await runTurn(createMemory(), 'hello', CAT, { apiKey: 'k', tracker, firstByteTimeoutMs: 80, fallbackModel: 'qwen3.7-max', backoffMs: 1, fetchImpl: mockFetch([{ noHeaders: true }, { body: ok }], calls) });
-    assert.deepEqual(calls.map((c) => c.body.model), ['qwen3.8-max', 'qwen3.7-max']);
-    assert.deepEqual(r.stats.attempts.map((a) => [a.model, a.warm, a.error?.code ?? 'ok']), [['qwen3.8-max', false, 'first-byte-timeout'], ['qwen3.7-max', false, 'ok']]);
+    assert.deepEqual(calls.map((c) => c.body.model), ['qwen4-max', 'qwen3.7-max']);
+    assert.deepEqual(r.stats.attempts.map((a) => [a.model, a.warm, a.error?.code ?? 'ok']), [['qwen4-max', false, 'first-byte-timeout'], ['qwen3.7-max', false, 'ok']]);
     assert.equal(r.stats.model, 'qwen3.7-max');
     assert.equal(calls[1].body.enable_thinking, false);
     assert.ok(r.stats.finalDone && !r.stats.truncated);
@@ -809,7 +809,7 @@ describe('Phase 1 watchdog policy and status hook', () => {
     // backoffMs is large: a failover must not wait for it
     const r = await runTurn(createMemory(), 'hello', CAT, { apiKey: 'k', warm: true, backoffMs: 60000, watchdogs: { warm: { firstByteTimeoutMs: 60 } }, onStatus: (s) => statuses.push(s), fetchImpl: mockFetch([{ noHeaders: true }, { body: OK_BODY() }], calls) });
     assert.ok(Date.now() - t0 < 3000, `took ${Date.now() - t0} ms`);
-    assert.deepEqual(calls.map((c) => c.body.model), ['qwen3.8-max', 'qwen3.7-max'], 'no hedge: one request per attempt');
+    assert.deepEqual(calls.map((c) => c.body.model), ['qwen4-max', 'qwen3.7-max'], 'no hedge: one request per attempt');
     assert.equal(calls[1].body.enable_thinking, false);
     assert.deepEqual(r.stats.attempts.map((a) => a.error?.code ?? 'ok'), ['first-byte-timeout', 'ok']);
     assert.ok(!r.stats.hedged && r.stats.fallbackUsed);
@@ -862,13 +862,13 @@ describe('Phase 1 watchdog policy and status hook', () => {
     const head = sse(part).split('data: {"id":"c1","choices":[{"index":0,"delta":{},"finish_reason"')[0];
     const calls: Call[] = [];
     const r = await runTurn(createMemory(), 'x', CAT, { apiKey: 'k', idleTimeoutMs: 60, fetchImpl: mockFetch([{ body: head, stallAfterBytes: new TextEncoder().encode(head).length }, { body: OK_BODY() }], calls) });
-    assert.deepEqual(calls.map((c) => c.body.model), ['qwen3.8-max', 'qwen3.7-max']);
+    assert.deepEqual(calls.map((c) => c.body.model), ['qwen4-max', 'qwen3.7-max']);
     assert.equal(r.stats.repair?.model, 'qwen3.7-max');
     assert.ok(r.stats.fallbackUsed);
     const calls2: Call[] = [];
     const statuses: RunStatus[] = [];
     const r2 = await runTurn(createMemory(), 'x', CAT, { apiKey: 'k', onStatus: (s) => statuses.push(s), fetchImpl: mockFetch([{ body: sse(part) }, { status: 503, body: 'busy' }, { body: OK_BODY() }], calls2) });
-    assert.deepEqual(calls2.map((c) => c.body.model), ['qwen3.8-max', 'qwen3.8-max', 'qwen3.7-max']);
+    assert.deepEqual(calls2.map((c) => c.body.model), ['qwen4-max', 'qwen4-max', 'qwen3.7-max']);
     assert.deepEqual(statuses.map((s) => `${s.code}:${s.phase}`), ['continue:repair', 'fallback:repair']);
     assert.ok(r2.stats.finalDone);
   });

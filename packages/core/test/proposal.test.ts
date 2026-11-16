@@ -697,7 +697,7 @@ describe('draftProposal', () => {
     assert.equal(run.draft?.cost, cost);
     assert.equal(run.draft?.complete, true);
     assert.deepEqual(calls.map(c => [c.body.model, c.body.enable_thinking, c.body.thinking_budget]),
-      [['qwen3.8-max', true, PROPOSAL_LIMITS.thinkingBudget], ['qwen3.8-max', true, PROPOSAL_LIMITS.thinkingBudget]]);
+      [['qwen4-max', true, PROPOSAL_LIMITS.thinkingBudget], ['qwen4-max', true, PROPOSAL_LIMITS.thinkingBudget]]);
     assert.ok(lastUser(calls[1]).includes(cost));
     assert.equal(run.stats.lint.price, 1);
     assert.doesNotMatch(JSON.stringify(run.draft), /Private reasoning|9943/);
@@ -709,14 +709,14 @@ describe('draftProposal', () => {
     assert.doesNotMatch(stale, /Migration labour|Provider egress charges/);
     assert.equal(parseProposalLine(line({ k: 'cost', text: cost }), proposalCtx(req, CAT)), null);
   });
-  test('happy path: one high-reasoning qwen3.8-max call; sections stream out in order as their lines complete', async () => {
+  test('happy path: one high-reasoning qwen4-max call; sections stream out in order as their lines complete', async () => {
     const calls: Call[] = [];
     const got: ProposalSection[] = [];
     const statuses: string[] = [];
     const r = await draftProposal(request(), CAT, opts(fakeFetch([ok(FULL)], calls), { onSection: (s) => got.push(s), onStatus: (c) => statuses.push(c) }));
     assert.equal(r.outcome, 'done');
     assert.equal(calls.length, 1);
-    assert.equal(calls[0].body.model, 'qwen3.8-max');
+    assert.equal(calls[0].body.model, 'qwen4-max');
     assert.equal(calls[0].body.enable_thinking, true);
     assert.equal(calls[0].body.reasoning_effort, undefined);
     assert.equal(calls[0].body.thinking_budget, PROPOSAL_LIMITS.thinkingBudget);
@@ -746,10 +746,10 @@ describe('draftProposal', () => {
     const statuses: string[] = [];
     const r = await draftProposal(request(), CAT, opts(fakeFetch([hang, ok(FULL)], calls), { onStatus: (c) => statuses.push(c), timeouts: { firstByteMs: 60 } }));
     assert.equal(r.outcome, 'done');
-    assert.deepEqual(calls.map((c) => c.body.model), ['qwen3.8-max', 'qwen3.8-max']);
+    assert.deepEqual(calls.map((c) => c.body.model), ['qwen4-max', 'qwen4-max']);
     assert.deepEqual(statuses, ['retry']);
     assert.equal(r.stats.fallbackUsed, false);
-    assert.equal(r.stats.model, 'qwen3.8-max');
+    assert.equal(r.stats.model, 'qwen4-max');
   });
 
   test('two stalls: failed with timeout, never a third call', async () => {

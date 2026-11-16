@@ -17,7 +17,7 @@ assert.ok(chrome);
 const fixture = JSON.parse(readFileSync(new URL('../src/replay/fixtures/ha.json', import.meta.url), 'utf8'));
 const title = '고객 미팅 준비 테스트';
 const events = fixture.turns[0].ev.map(([, event]) => event.type === 'commit' ? { ...event, title } : event);
-const health = { ok: true, model: 'qwen3.8-max', endpoint: 'mock.local', catalog: { version: 'mock', entries: 223 }, keyConfigured: true, inFlight: 0, maxInFlight: 1,
+const health = { ok: true, model: 'qwen4-max', endpoint: 'mock.local', catalog: { version: 'mock', entries: 223 }, keyConfigured: true, inFlight: 0, maxInFlight: 1,
   limits: { askChars: 6000, turns: 200, nodes: 150, requirements: 40, bodyBytes: 524288 }, uptimeS: 1 };
 const contentText = {
   en: ['Understand the customer’s inventory planning workload.', 'Agree the next workshop', 'Which tasks need the most manual effort?', 'The customer wants to validate the inventory process first.'],

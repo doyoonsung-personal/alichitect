@@ -46,7 +46,7 @@ test('MCP writes the handoff from the saved design, charges once, and pins the p
   ];
   const upstream = t.mock.method(globalThis, 'fetch', async (_url: unknown, init: RequestInit) => {
     const body = JSON.parse(String(init.body));
-    assert.equal(body.model, 'qwen3.8-max');
+    assert.equal(body.model, 'qwen4-max');
     assert.equal(body.enable_thinking, true);
     assert.equal(body.thinking_budget, PROPOSAL_LIMITS.thinkingBudget);
     assert.ok(JSON.stringify(body.messages).includes(input.narrative.exec));

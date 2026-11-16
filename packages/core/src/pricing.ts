@@ -15,11 +15,15 @@ export interface Price {
 }
 
 /**
- * Known models. The qwen rows are llm.ts PRICES as of 2026-10-31 (the authoritative copy); qwen3.8-max-0902 and
+ * Known models. qwen4-max is the app's default since 2026-11-16; qwen3.8-max stays because the catalog still offers it.
+ * The other qwen rows are llm.ts PRICES as of 2026-10-31 (the authoritative copy); qwen3.8-max-0902 and
  * qwen3.7-plus are the extra rows of tools/qwen/ask.ts. The judge rows (kimi-k3, deepseek-v4-pro, glm-5.3) carry the
  * conservative UNKNOWN_PRICE that the eval ledger booked them at: their list prices were not researched.
  */
 export const PRICES: Record<string, Price> = {
+  // International (Singapore), checked against the official Model Studio pricing page on 2026-11-16: input $1.5, output
+  // $4.5, explicit and implicit cache reads $0.075, explicit cache writes $1.875 (5-minute TTL; the 1-hour write is $3).
+  'qwen4-max': { in: 1.5, out: 4.5, implicitHit: 0.075, explicitHit: 0.075, explicitCreate: 1.875 },
   'qwen3.8-max': { in: 2, out: 6, implicitHit: 0.25, explicitHit: 0.17, explicitCreate: 2.5 },
   // Snapshot of qwen3.8-max (ask.ts lists it at the same input, output and cache-hit prices).
   'qwen3.8-max-0902': { in: 2, out: 6, implicitHit: 0.25, explicitHit: 0.17, explicitCreate: 2.5 },

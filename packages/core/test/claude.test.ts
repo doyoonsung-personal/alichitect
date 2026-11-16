@@ -247,8 +247,8 @@ describe('runTurn with a backup: Model Studio filtered the reply', () => {
       assert.equal(r.stats.repair?.model, 'claude-opus-5-5');
       assert.equal(r.stats.repair?.kind, 'continue');
       assert.ok(r.stats.backupUsed);
-      assert.deepEqual([r.stats.rescue?.kind, r.stats.rescue?.ok, r.stats.rescue?.from, r.stats.rescue?.provider], ['continue', true, 'qwen3.8-max', 'claude']);
-      assert.deepEqual(r.stats.attempts.map((a) => `${a.provider}:${a.model}`), ['qwen:qwen3.8-max']);
+      assert.deepEqual([r.stats.rescue?.kind, r.stats.rescue?.ok, r.stats.rescue?.from, r.stats.rescue?.provider], ['continue', true, 'qwen4-max', 'claude']);
+      assert.deepEqual(r.stats.attempts.map((a) => `${a.provider}:${a.model}`), ['qwen:qwen4-max']);
       assert.ok(!r.stats.warningsAfter.some((w) => w.code === 'reply-incomplete'));
       assert.ok(r.memory.turns[1].text.includes('Added the database.'), "Claude's say line joins the narration");
       assert.ok(Math.abs((r.stats.rescue?.costUsd ?? 0) - CLAUDE_CALL_COST) < 1e-9);
@@ -274,7 +274,7 @@ describe('runTurn with a backup: Model Studio filtered the reply', () => {
     assert.notEqual(r.memory, mem);
     assert.deepEqual(Object.keys(r.memory.graph.nodes).sort(), ['app', 'db']);
     assert.equal(r.stats.error, undefined, "Claude's reply is the turn's reply");
-    assert.deepEqual(r.stats.attempts.map((a) => `${a.provider}:${a.model}:${a.error?.code ?? 'ok'}`), ['qwen:qwen3.8-max:content-filtered', 'claude:claude-opus-5-5:ok']);
+    assert.deepEqual(r.stats.attempts.map((a) => `${a.provider}:${a.model}:${a.error?.code ?? 'ok'}`), ['qwen:qwen4-max:content-filtered', 'claude:claude-opus-5-5:ok']);
     assert.equal(r.stats.model, 'claude-opus-5-5');
     assert.deepEqual([r.stats.rescue?.kind, r.stats.rescue?.ok], ['turn', true]);
     assert.equal(r.stats.repair, undefined, 'a complete reply needs no follow-up');

@@ -53,7 +53,7 @@ test('admin-only trials require admin role even when ordinary and verified users
 test('bdBriefModel: default qwen3.8-flash, trimmed override', () => {
   assert.equal(bdBriefModel(makeEnv()), 'qwen3.8-flash');
   assert.equal(bdBriefModel(makeEnv({ BD_BRIEF_MODEL: '' })), 'qwen3.8-flash');
-  assert.equal(bdBriefModel(makeEnv({ BD_BRIEF_MODEL: '  qwen3.8-max ' })), 'qwen3.8-max');
+  assert.equal(bdBriefModel(makeEnv({ BD_BRIEF_MODEL: '  qwen4-max ' })), 'qwen4-max');
 });
 
 test('bdBriefDeadlineMs: default, clamp to 5 s..120 s, garbled falls back', () => {

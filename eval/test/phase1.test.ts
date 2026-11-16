@@ -442,7 +442,7 @@ describe('format and rescue', () => {
 
   // The live check (eval/results/2026-11-01T02-22-43-claude-rescue): a content-filter cut leaves the fragment line it
   // interrupted, one bad line; Claude then finished the reply. 4 of 5 turns failed 'format' for that line alone.
-  const rescueOf = (over: Record<string, unknown> = {}) => ({ kind: 'continue' as const, provider: 'claude' as const, model: 'claude-opus-5-5', reason: 'content-filtered', from: 'qwen3.8-max', ok: true, ops: 12, costUsd: 0.08, firstOpMs: 900, totalMs: 9000, ...over });
+  const rescueOf = (over: Record<string, unknown> = {}) => ({ kind: 'continue' as const, provider: 'claude' as const, model: 'claude-opus-5-5', reason: 'content-filtered', from: 'qwen4-max', ok: true, ops: 12, costUsd: 0.08, firstOpMs: 900, totalMs: 9000, ...over });
   const filtered = (stats: Record<string, unknown>) => view({ stats: { ...baseStats, doneSeen: false, truncated: true, finalDone: true, ...stats } as never });
 
   test('a content-filter cut that Claude rescued counts as rescued even though the cut left one fragment line', () => {

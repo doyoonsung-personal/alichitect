@@ -86,7 +86,7 @@ describe('preflight: a key in the vars, and the Claude settings', () => {
 
   test('looksLikeKey: sk- tokens and long unbroken key-like runs, not words, addresses, URLs or numbers', () => {
     for (const k of ['sk-ant-api03-abcdefghijklmnop', 'sk-0123456789abcdef', 'abcdef0123456789abcdef0123456789', 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_', 'bearer sk-abcdefghij1234']) assert.equal(looksLikeKey(k), true, k);
-    for (const v of ['claude-opus-5-5', 'https://architect.alikorea-demo.com', 'dysung.alicloud@gmail.com', 'Alibaba Cloud Architecture Builder', '5', '240000', 'no-reply@alikorea-demo.com', 'qwen3.8-max', '', 'sk-ant', 'task-force', 'risk-assessment-notes']) assert.equal(looksLikeKey(v), false, v);
+    for (const v of ['claude-opus-5-5', 'https://architect.alikorea-demo.com', 'dysung.alicloud@gmail.com', 'Alibaba Cloud Architecture Builder', '5', '240000', 'no-reply@alikorea-demo.com', 'qwen4-max', '', 'sk-ant', 'task-force', 'risk-assessment-notes']) assert.equal(looksLikeKey(v), false, v);
     assert.equal(looksLikeKey(5), false);
   });
 

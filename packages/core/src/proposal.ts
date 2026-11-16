@@ -1,5 +1,5 @@
 // The proposal writer: drafts the business narrative of the exported PDF (POST /api/proposal) from the session the
-// browser holds. Qwen3.8 Max reasons privately before writing NDJSON section lines (types.ts ProposalSection); each
+// browser holds. Qwen4-Max reasons privately before writing NDJSON section lines (types.ts ProposalSection); each
 // complete line is validated (parseProposalLine), checked against accepted counts and duplicates, then handed to
 // onSection at once. New reports use audience-specific authored chapters; legacy need/why/step drafts still parse.
 //
@@ -61,7 +61,8 @@ export const PROPOSAL_LIMITS = {
   quoteMin: 4,
   /** Needs a draft must have before it counts as complete enough to skip the continuation call. */
   needsWanted: 2,
-  // Qwen3.8 Max maps >16,384 thinking tokens to high (xhigh). The total also leaves room for authored prose.
+  // The Chat API reference mapped >16,384 thinking tokens to xhigh (checked on the 3.8 model only). Qwen4-Max allows
+  // 262,144 thinking plus answer tokens. The total also leaves room for authored prose.
   thinkingBudget: 20_480,
   maxTokens: 32_768,
   temperature: 0.5,
@@ -658,7 +659,7 @@ export function assembleDraft(sections: ProposalSection[], ctx: ProposalCtx): Pr
 export interface DraftProposalOptions {
   apiKey: string;
   baseUrl?: string;
-  /** Default DEFAULT_MODEL (qwen3.8-max). */
+  /** Default QWEN_HIGH_REASONING.model (qwen4-max). */
   model?: string;
   /** Model of the one retry before any section. Defaults to the same report model. Null disables this retry. */
   fallbackModel?: string | null;

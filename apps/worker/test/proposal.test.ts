@@ -73,7 +73,7 @@ const DRAFT: ProposalDraft = {
 };
 
 const stats = (o: Partial<DraftStats> = {}): DraftStats => ({
-  model: 'qwen3.8-max',
+  model: 'qwen4-max',
   servedBy: 'qwen',
   fallbackUsed: false,
   backupUsed: false,
@@ -150,8 +150,8 @@ describe('POST /api/proposal streaming', () => {
     // the engine got the key, the turn models, the deadline, an abort signal; no backup without the secret
     const o = f.seen[0];
     assert.equal(o.apiKey, API_KEY);
-    assert.equal(o.model, 'qwen3.8-max');
-    assert.equal(o.fallbackModel, 'qwen3.8-max');
+    assert.equal(o.model, 'qwen4-max');
+    assert.equal(o.fallbackModel, 'qwen4-max');
     assert.ok(o.signal instanceof AbortSignal);
     const left = o.msLeft!();
     assert.ok(left > 830_000 && left <= 840_000, `msLeft ${left}`);
@@ -573,7 +573,7 @@ describe('POST /api/proposal with the real drafting engine', () => {
     const events = await ndjson(await handleProposal(propReq(line(proposal())), env, ctx, user, { fetchImpl, log: () => undefined }));
     await ctx.flush();
     assert.equal(calls.length, 1);
-    assert.equal(calls[0].body.model, 'qwen3.8-max');
+    assert.equal(calls[0].body.model, 'qwen4-max');
     assert.equal(events.filter((e) => e.type === 'section').length, 8);
     const done = events.at(-1) as { type: string; draft: ProposalDraft };
     assert.equal(done.type, 'done');

@@ -1,6 +1,6 @@
 # src/export
 
-**Export proposal** sends the committed design and its optional pricing interview to `POST /api/proposal`. Qwen3.8 Max uses medium reasoning for the recommendation and any follow-up writing pass. The browser renders the PDF from the same design. If writing fails, the web user can explicitly choose the basic technical record.
+**Export proposal** sends the committed design and its optional pricing interview to `POST /api/proposal`. Qwen4-Max uses bounded high reasoning (a 20,480-token thinking budget) for the recommendation and any follow-up writing pass. The browser renders the PDF from the same design. If writing fails, the web user can explicitly choose the basic technical record.
 
 The pricing section prints monthly and one-time subtotals, line calculations, rate sources and unpriced items. The writer receives the assumptions and current review observations and explains the material cost drivers. Outdated pricing is flagged and its amounts withheld.
 
