@@ -330,6 +330,8 @@ export interface UiState {
 }
 
 export interface AppState {
+  /** Kiosk mode is monotonic for the lifetime of this page. */
+  booth: boolean;
   /** A pending request is never resumed automatically after a reload. */
   pricingStatus?: 'working' | 'failed';
   pricingError?: string;

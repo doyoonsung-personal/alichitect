@@ -60,6 +60,7 @@ export interface StoreDeps {
 
 export type Action =
   | { type: 'app/init'; lang: Lang; sessions: SessionSummary[]; canvas?: CanvasSize }
+  | { type: 'booth/enable' }
   | { type: 'lang/set'; lang: Lang }
   | { type: 'conn/set'; mode: ConnMode; health: Health | null; now: number }
   | { type: 'account/set'; account: Account | null }
@@ -124,8 +125,9 @@ export function newSessionRecord(id: string, now: number): SessionRecord {
 
 const emptyDisplay = (): DisplayState => ({ graph: emptyGraph(), layout: null, prev: null, version: 0, reason: 'empty', refit: false, animate: false, held: [] });
 
-export function createInitialState(init: { lang: Lang; sessions?: SessionSummary[]; canvas?: CanvasSize; id?: string; now?: number }): AppState {
+export function createInitialState(init: { booth?: boolean; lang: Lang; sessions?: SessionSummary[]; canvas?: CanvasSize; id?: string; now?: number }): AppState {
   return {
+    booth: init.booth === true,
     lang: init.lang,
     view: 'landing',
     conn: { mode: 'checking', health: null, checkedAt: null },
@@ -252,6 +254,8 @@ export function reduce(state: AppState, action: Action, deps: StoreDeps): AppSta
   switch (action.type) {
     case 'app/init':
       return { ...state, lang: action.lang, sessions: action.sessions, canvas: action.canvas ?? state.canvas };
+    case 'booth/enable':
+      return state.booth ? state : { ...state, booth: true, account: null };
     case 'lang/set':
       return state.lang === action.lang ? state : { ...state, lang: action.lang };
     case 'conn/set': {
@@ -259,7 +263,7 @@ export function reduce(state: AppState, action: Action, deps: StoreDeps): AppSta
       return { ...state, conn: { mode, health: action.health, checkedAt: action.now } };
     }
     case 'account/set':
-      return { ...state, account: action.account };
+      return { ...state, account: state.booth ? null : action.account };
     case 'sessions/list':
       return { ...state, sessions: action.sessions, sessionsVersion: state.sessionsVersion + 1 };
     case 'session/title':
@@ -298,7 +302,7 @@ export function reduce(state: AppState, action: Action, deps: StoreDeps): AppSta
         ui: { ...state.ui, highlight: null, hoverCard: null, panTo: null } };
     case 'session/new':
       return {
-        ...createInitialState({ lang: state.lang, sessions: state.sessions, canvas: state.canvas, id: action.id, now: action.now }),
+        ...createInitialState({ booth: state.booth, lang: state.lang, sessions: state.sessions, canvas: state.canvas, id: action.id, now: action.now }),
         conn: state.conn.mode === 'replay' && state.replay ? { ...state.conn, mode: state.conn.health ? 'live' : 'offline' } : state.conn,
         account: state.account,
         sessionsVersion: state.sessionsVersion,

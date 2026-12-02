@@ -110,6 +110,113 @@
       "secrets": { "required": ["DASHSCOPE_API_KEY", "SESSION_SECRET"] },
       "routes": [],
       "workers_dev": false
+    },
+    "booth": {
+      "name": "alichitect-booth",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "alichitect-booth",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "send_email": [
+        {
+          "name": "EMAIL",
+          "remote": true
+        }
+      ],
+      "vars": {
+        "ADMIN_EMAILS": "dysung.alicloud@gmail.com",
+        "SHARED_ACCOUNTS": "shared@demo.com",
+        "TURNS_PER_DAY": "200",
+        "ALLOWED_ORIGIN": "https://architect-booth.alikorea-demo.com",
+        "MAIL_FROM": "no-reply@alikorea-demo.com",
+        "SITE_NAME": "Alibaba Cloud Architecture Builder",
+        "NOTIFY_ON_APPROVAL": "1",
+        "REQUEST_MAILS_PER_DAY": "30",
+        "CLAUDE_BACKUP_MODEL": "claude-opus-5-5",
+        "CLAUDE_RESCUES_PER_USER_DAY": "10",
+        "CLAUDE_RESCUES_PER_ADMIN_DAY": "30",
+        "CLAUDE_BUDGET_USD_PER_DAY": "5",
+        "CODE_MAILS_PER_DAY": "100",
+        "RESET_MAILS_PER_DAY": "50",
+        "ADMIN_CODE_MAILS_PER_DAY": "40",
+        "BOOTH_MODE": "1",
+        "BOOTH_TURNS_PER_DAY": "1000",
+        "BOOTH_LEADS_PER_DEVICE_DAY": "300",
+        "BOOTH_UTC_OFFSET_MIN": "540"
+      },
+      "routes": [
+        {
+          "pattern": "architect-booth.alikorea-demo.com",
+          "custom_domain": true
+        }
+      ],
+      "triggers": {
+        "crons": []
+      },
+      "workers_dev": false,
+      "preview_urls": false,
+      "secrets": {
+        "required": [
+          "DASHSCOPE_API_KEY",
+          "SESSION_SECRET",
+          "BOOTH_PASSWORD"
+        ]
+      }
+    },
+    "booth-dev": {
+      "name": "alichitect-booth-dev",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "alichitect-booth",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "send_email": [
+        {
+          "name": "EMAIL"
+        }
+      ],
+      "vars": {
+        "ADMIN_EMAILS": "dysung.alicloud@gmail.com",
+        "SHARED_ACCOUNTS": "shared@demo.com",
+        "TURNS_PER_DAY": "200",
+        "ALLOWED_ORIGIN": "http://localhost:8801",
+        "MAIL_FROM": "no-reply@alikorea-demo.com",
+        "SITE_NAME": "Alibaba Cloud Architecture Builder",
+        "NOTIFY_ON_APPROVAL": "1",
+        "REQUEST_MAILS_PER_DAY": "30",
+        "CLAUDE_BACKUP_MODEL": "claude-opus-5-5",
+        "CLAUDE_RESCUES_PER_USER_DAY": "10",
+        "CLAUDE_RESCUES_PER_ADMIN_DAY": "30",
+        "CLAUDE_BUDGET_USD_PER_DAY": "5",
+        "CODE_MAILS_PER_DAY": "100",
+        "RESET_MAILS_PER_DAY": "50",
+        "ADMIN_CODE_MAILS_PER_DAY": "40",
+        "BOOTH_MODE": "1",
+        "BOOTH_TURNS_PER_DAY": "1000",
+        "BOOTH_LEADS_PER_DEVICE_DAY": "300",
+        "BOOTH_UTC_OFFSET_MIN": "540",
+        "MAIL_LOG": "1"
+      },
+      "routes": [],
+      "triggers": {
+        "crons": []
+      },
+      "workers_dev": false,
+      "preview_urls": false,
+      "secrets": {
+        "required": [
+          "DASHSCOPE_API_KEY",
+          "SESSION_SECRET",
+          "BOOTH_PASSWORD"
+        ]
+      }
     }
   }
 }

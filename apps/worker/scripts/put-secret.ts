@@ -12,18 +12,25 @@ import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { secretProblem } from './secret-format.ts';
 
-const NAMES = ['DASHSCOPE_API_KEY', 'ANTHROPIC_API_KEY', 'SESSION_SECRET'] as const;
+const NAMES = ['DASHSCOPE_API_KEY', 'ANTHROPIC_API_KEY', 'SESSION_SECRET', 'BOOTH_PASSWORD'] as const;
 const name = process.argv[2] as (typeof NAMES)[number];
 if (!NAMES.includes(name)) {
   console.error(`usage: node scripts/put-secret.ts ${NAMES.join('|')} [--generate]`);
   process.exit(2);
 }
 const generate = process.argv.includes('--generate');
+const envAt = process.argv.indexOf('--env');
+const target = envAt < 0 ? '' : process.argv[envAt + 1];
+if ((target !== '' && target !== 'booth') || (name === 'BOOTH_PASSWORD' && target !== 'booth')) {
+  console.error('Only --env booth is supported; BOOTH_PASSWORD requires it.');
+  process.exit(2);
+}
+if (generate && name !== 'SESSION_SECRET') { console.error('--generate is only for SESSION_SECRET.'); process.exit(2); }
 if (name === 'SESSION_SECRET' && !generate) {
   console.error('SESSION_SECRET is always generated here: pass --generate.');
   process.exit(2);
 }
-const value = generate ? randomBytes(48).toString('base64url') : (process.env[name] ?? '').trim();
+const value = generate ? randomBytes(48).toString('base64url') : name === 'BOOTH_PASSWORD' ? (process.env[name] ?? '') : (process.env[name] ?? '').trim();
 if (!value) {
   console.error(`${name} is empty: nothing was set.`);
   process.exit(1);
@@ -33,13 +40,17 @@ if (problem) {
   console.error(problem);
   process.exit(1);
 }
-if (!/^[\x21-\x7e]+$/.test(value)) {
+if (name === 'BOOTH_PASSWORD' && (value.length < 8 || value.length > 1024)) {
+  console.error('BOOTH_PASSWORD must have 8 to 1024 characters. Nothing was set.');
+  process.exit(1);
+}
+if (name !== 'BOOTH_PASSWORD' && !/^[\x21-\x7e]+$/.test(value)) {
   console.error(`${name} has spaces or non-ASCII characters: check the value. Nothing was set.`);
   process.exit(1);
 }
 const env: NodeJS.ProcessEnv = { ...process.env, WRANGLER_SEND_METRICS: 'false', CLOUDFLARE_ACCOUNT_ID: 'cfd2a327acfb7d93dc045825f12dd38d' };
 for (const n of NAMES) delete env[n]; // wrangler gets the value on stdin only
 const wrangler = fileURLToPath(new URL('../node_modules/wrangler/bin/wrangler.js', import.meta.url));
-const child = spawn(process.execPath, [wrangler, 'secret', 'put', name, '--env='], { cwd: fileURLToPath(new URL('..', import.meta.url)), env, stdio: ['pipe', 'inherit', 'inherit'] });
+const child = spawn(process.execPath, [wrangler, 'secret', 'put', name, `--env=${target}`], { cwd: fileURLToPath(new URL('..', import.meta.url)), env, stdio: ['pipe', 'inherit', 'inherit'] });
 child.stdin.end(value, 'utf8');
 child.on('exit', (code) => process.exit(code ?? 1));

@@ -2,6 +2,9 @@
 // route; the local turn server (apps/server) does not, so every failure here resolves to null and the header shows no
 // account control at all.
 
+import { BOOTH_LOCKED_CODE, BOOTH_UNLOCK_PATH, isBoothMe } from '@ali/core/booth.ts';
+import type { BoothMe } from '@ali/core/booth.ts';
+
 /** The shape of GET /api/me (apps/worker/src/index.ts). */
 export interface Account {
   email: string;
@@ -22,7 +25,7 @@ const isPath = (v: unknown): v is string => typeof v === 'string' && /^\/(?![/\\
 
 /** Validates a /api/me body. Anything else (a 404 page, another server's JSON) is null. */
 export function parseAccount(v: unknown): Account | null {
-  if (!isObj(v) || typeof v.email !== 'string' || !v.email || typeof v.turnsToday !== 'number' || !Number.isFinite(v.turnsToday)) return null;
+  if (isBoothMe(v) || !isObj(v) || typeof v.email !== 'string' || !v.email || typeof v.turnsToday !== 'number' || !Number.isFinite(v.turnsToday)) return null;
   const l = v.links;
   if (!isObj(l) || !isPath(l.account) || !isPath(l.signOut) || !(l.admin === null || isPath(l.admin))) return null;
   const limit = v.turnsPerDay;
@@ -42,7 +45,7 @@ export function parseAccount(v: unknown): Account | null {
   };
 }
 
-export async function fetchAccount(o: { url?: string; fetchImpl?: typeof fetch; signal?: AbortSignal; timeoutMs?: number } = {}): Promise<Account | null> {
+export async function fetchAccount(o: { url?: string; fetchImpl?: typeof fetch; signal?: AbortSignal; timeoutMs?: number; onBooth?(body: BoothMe): void; onUnauthorized?(code: string): void } = {}): Promise<Account | null> {
   const f = o.fetchImpl ?? fetch;
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), o.timeoutMs ?? 4000);
@@ -50,8 +53,15 @@ export async function fetchAccount(o: { url?: string; fetchImpl?: typeof fetch; 
   o.signal?.addEventListener('abort', onAbort, { once: true });
   try {
     const res = await f(o.url ?? '/api/me', { signal: ac.signal, cache: 'no-store', headers: { Accept: 'application/json' } });
+    if (res.status === 401) {
+      const body = await res.json().catch(() => ({}));
+      o.onUnauthorized?.(body.error === BOOTH_LOCKED_CODE ? BOOTH_LOCKED_CODE : 'http-401');
+      return null;
+    }
     if (!res.ok || !/json/i.test(res.headers.get('content-type') ?? '')) return null;
-    return parseAccount(await res.json());
+    const body: unknown = await res.json();
+    if (isBoothMe(body)) { o.onBooth?.(body); return null; }
+    return parseAccount(body);
   } catch {
     return null;
   } finally {
@@ -86,8 +96,15 @@ export function loginUrl(path: string): string {
 }
 
 /** Fatal codes from the Worker that mean the person must sign in again, or is not approved. */
-export function authHandoff(code: string): 'login' | 'pending' | null {
-  if (code === 'signed-out' || code === 'http-401') return 'login';
+export type AuthTarget = 'login' | 'pending' | 'booth';
+export function authHandoff(code: string, booth = false): AuthTarget | null {
+  if (code === BOOTH_LOCKED_CODE) return 'booth';
+  if (code === 'signed-out' || code === 'http-401') return booth ? 'booth' : 'login';
   if (code === 'not-approved') return 'pending';
   return null;
+}
+
+export function authLeaveUrl(to: AuthTarget, path: string, booth = false): string {
+  if (to === 'booth' || (booth && to === 'login')) return BOOTH_UNLOCK_PATH;
+  return to === 'login' ? loginUrl(path) : '/pending';
 }

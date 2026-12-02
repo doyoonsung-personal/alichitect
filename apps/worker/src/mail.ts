@@ -8,7 +8,7 @@
 // subject carries the code, which is how local tests read it. A failure is logged and returned, never thrown: a mail
 // must never break the request that caused it.
 import type { Env } from './env.ts';
-import { allowedOrigin, isSharedAccount, mailLogAllowed } from './env.ts';
+import { allowedOrigin, boothMode, isSharedAccount, mailLogAllowed } from './env.ts';
 import { escapeHtml } from './http.ts';
 import { t } from './pages/i18n.ts';
 import type { Lang } from './pages/i18n.ts';
@@ -50,6 +50,7 @@ export interface MailResult {
 }
 
 async function send(env: Env, to: string, subject: string, title: string, lang: Lang, blocks: Block[]): Promise<MailResult> {
+  if (boothMode(env) && to.toLowerCase().endsWith('@booth.invalid')) return { ok: true };
   // A shared demo account's address need not be a real inbox (and may belong to someone else): never mail it. The
   // answer is ok, so sign-up, reset and the rest behave the same from outside.
   if (isSharedAccount(env, to)) {

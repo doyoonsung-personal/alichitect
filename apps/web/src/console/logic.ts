@@ -424,6 +424,7 @@ export function cursorSlot(r: Revision, turn: TurnStatus): CursorSlot {
 
 /** The localized words for a failed revision's error: the server's message, else our own from the code. */
 export function errorText(e: RevisionError, t: TFn): string {
+  if (e.code === 'booth-locked') return t('booth.locked');
   if (e.message) return e.message;
   if (e.code === 'network') return t('error.network');
   if (e.code === 'http-401' || e.code === 'signed-out') return t('error.signedOut');

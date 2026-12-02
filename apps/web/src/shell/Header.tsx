@@ -24,6 +24,7 @@ const selFocus = (s: AppState) => s.ui.focusDiagram;
 export function Header(): ReactElement {
   const { lang, t } = useT();
   const c = useController();
+  const booth = useAppState(s => s.booth);
   const title = useAppState(selTitle);
   const focus = useAppState(selFocus);
   const streaming = useAppState(isStreaming);
@@ -42,7 +43,7 @@ export function Header(): ReactElement {
   const showCloud = mode === 'cloud' || hasCloud;
   return (
     <header className="header">
-      <BrandMark lang={lang} name={t('app.name')} size="header" onHome={() => c.newSession()} homeLabel={t('header.home')} homeDisabled={streaming} />
+      <BrandMark lang={lang} name={t('app.name')} size="header" onHome={() => c.newSession()} homeLabel={t('header.home')} homeDisabled={streaming && !booth} />
       <p className="header__title" title={title || undefined}>
         {title || t('header.untitled')}
       </p>
@@ -59,7 +60,7 @@ export function Header(): ReactElement {
           <button className="btn btn--secondary" type="button" disabled={workflow.disabled} onClick={c.drawDeployment}>
             {t(memory.deploymentSource ? 'deployment.redraw' : 'deployment.draw')}
           </button>}
-        {canPrice && <button type="button" className="btn btn--secondary pricing-toggle" disabled={streaming}
+        {!booth && canPrice && <button type="button" className="btn btn--secondary pricing-toggle" disabled={streaming}
           onClick={() => c.setPricingOpen(!pricingOpen)}>
           {t(pricingOpen ? 'pricing.back' : 'pricing.open')}
         </button>}
@@ -67,18 +68,18 @@ export function Header(): ReactElement {
           <Icon name={focus ? 'showConsole' : 'focusDiagram'} />
           <span>{focus ? t('header.showConsole') : t('header.focusDiagram')}</span>
         </button>}
-        <ExportButton />
+        {!booth && <ExportButton />}
         {/* <BusinessCaseEntry /> */}
         {/* <BdBriefEntry /> */}
-        <ChangelogLink />
-        <SessionsMenu />
-        <button type="button" className="btn btn--ghost" onClick={() => c.newSession()} disabled={streaming}>
+        {!booth && <ChangelogLink />}
+        {!booth && <SessionsMenu />}
+        <button type="button" className="btn btn--ghost" onClick={() => c.newSession()} disabled={streaming && !booth}>
           <Icon name="plus" />
-          <span>{t('header.newSession')}</span>
+          <span>{t(booth ? 'booth.newVisitor' : 'header.newSession')}</span>
         </button>
         <LanguageMenu />
         <ThemeMenu />
-        <AccountMenu />
+        {!booth && <AccountMenu />}
       </div>
       {!pricingOpen && mode === 'workflow' && <WorkflowSettings {...workflow} />}
       {!pricingOpen && notices.length > 0 && <div className="deployment-notices" role="status">{notices.map(text => <p key={text}>{text}</p>)}</div>}

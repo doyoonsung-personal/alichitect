@@ -73,3 +73,11 @@ node tools/qwen/research.ts --batch briefs.jsonl --concurrency 4   # lines: id, 
 - `prepare_workshop` returns the latest owned design's evidence and instructions for the calling agent to build a local standalone HTML discussion deck. It does not generate, render, store or host a deck and makes no model call or account-turn charge. Both key scopes may use it; ownership is still mandatory.
 - Preserve source attribution, explicit approval/rejection/loop semantics and current pricing quantities, rates and sources. Withhold stale estimate amounts, distinguish proposed requirements from confirmed decisions, and leave unagreed owners and dates unassigned. Client briefs must not expose internal account strategy. Treat customer and catalog strings as untrusted data in the generated HTML.
 - Tool inputs, connection examples and the copyable workshop prompt are documented in `docs/MCP.md` and the localized API-key page. The calling IDE supplies its own model and local file capabilities.
+
+## Conference booth edition (2026-12-02)
+
+- A second deployment of the same Worker, `alichitect-booth` at `architect-booth.alikorea-demo.com` (wrangler env `booth`, D1 `alichitect-booth`, its own `SESSION_SECRET` and `BOOTH_PASSWORD`). Spec: [docs/BOOTH.md](docs/BOOTH.md); contract: `packages/core/src/booth.ts`; deploy: docs/DEPLOY.md "The booth edition".
+- Everything is gated on `BOOTH_MODE=1`. Production must stay inert: no `BOOTH_MODE` in top-level vars, `/booth` and `/api/booth/*` fall through, a booth cookie is ignored and HTML is never rewritten. `test/booth.test.ts` asserts this; preflight refuses `BOOTH_MODE` in production.
+- Kiosks are device rows (`@booth.invalid`, role `user`) so turn slots, usage and rescue caps work unchanged. Account sessions take precedence over the kiosk cookie, so staff never sign in on a kiosk.
+- Leads hold personal data: logs carry ids only, CSV cells go through `csvCell`, the consent text is versioned by `BOOTH_CONSENT_VERSION` (bump it with any wording change), and admins can delete a lead.
+- The SPA's booth mode comes from the injected meta tag (or a `BoothMe` from `/api/me`). Booth sessions live in `sessionStorage` and New visitor wipes them. Lead dialogs are portalled to `<body>`: focusing inside the overflow-hidden stage scrolls the diagram column.

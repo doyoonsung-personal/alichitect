@@ -16,7 +16,10 @@
     "check:bundle": "node scripts/check-bundle.ts",
     "sync:tokens": "node scripts/sync-tokens.ts",
     "preflight": "node scripts/preflight.ts",
-    "e2e:local": "node scripts/e2e-local.ts"
+    "e2e:local": "node scripts/e2e-local.ts",
+    "dev:booth": "wrangler dev --env booth-dev --port 8801 --inspector-port 8810",
+    "d1:migrate:booth": "wrangler d1 migrations apply alichitect-booth --remote --env booth",
+    "d1:migrate:booth-local": "wrangler d1 migrations apply alichitect-booth --local --env booth-dev"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

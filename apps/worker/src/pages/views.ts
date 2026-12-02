@@ -4,6 +4,7 @@
 // password show/hide button, confirmations, local times, the note counter, the language sync and the account page's
 // theme choice (without script every page follows the device's light or dark setting).
 import { escapeHtml as e } from '../http.ts';
+import { boothCopy } from './booth.ts';
 import type { AdminAction, AdminUserView, AuditRow, Role, UserRow } from '../db.ts';
 import { ADMIN_ACTIONS, NAME_MAX, NOTE_MAX, STALE_REQUEST_MS } from '../db.ts';
 import { PASSWORD_MAX, PASSWORD_MIN } from '../password.ts';
@@ -316,7 +317,7 @@ export interface AdminNotice {
   n?: number;
 }
 
-export function adminPage(c: PageCtx, o: { me: UserRow; users: AdminUserView[]; audit: AuditRow[]; turnsPerDay: number; notice: AdminNotice | null }): string {
+export function adminPage(c: PageCtx, o: { me: UserRow; users: AdminUserView[]; audit: AuditRow[]; turnsPerDay: number; notice: AdminNotice | null; booth?: boolean }): string {
   const L = (k: StringKey, v?: Record<string, string | number>): string => e(t(c.lang, k, v));
   const me = o.me;
   const pending = o.users.filter((u) => u.status === 'pending');
@@ -388,6 +389,7 @@ export function adminPage(c: PageCtx, o: { me: UserRow; users: AdminUserView[]; 
     <a href="#approved">${L('admin.approved')} ${count(approved.length)}</a>
     <a href="#closed">${L('admin.closed')} ${count(closed.length)}</a>
     <a href="#activity">${L('admin.activity')}</a>
+    ${o.booth ? `<a href="/admin/leads">${e(boothCopy(c.lang, 'leads'))}</a>` : ''}
   </nav>
   <section class="section" id="requests" aria-labelledby="h-requests">
     <h2 class="section__title" id="h-requests">${L('admin.requests')} ${count(pending.length, true)}</h2>

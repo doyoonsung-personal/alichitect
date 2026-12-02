@@ -36,6 +36,7 @@ const selDraft = (s: AppState) => s.ui.composerDraft;
 export function Landing(): ReactElement {
   const { lang, t } = useT();
   const c = useController();
+  const booth = useAppState(s => s.booth);
   const mode = useAppState((s) => s.session.mode ?? 'cloud');
   const conn = useAppState(selConn);
   const handoff = useAppState(selHandoff);
@@ -112,15 +113,16 @@ export function Landing(): ReactElement {
   return (
     <main className="landing" data-handoff={handoff || undefined}>
       <div className="landing__util">
-        <ChangelogLink />
+        {booth && <button type="button" className="btn btn--ghost" onClick={c.newSession}>{t('booth.newVisitor')}</button>}
+        {!booth && <ChangelogLink />}
         <LanguageSwitch />
         <ThemeMenu />
-        <SessionsMenu />
-        <AccountMenu />
+        {!booth && <SessionsMenu />}
+        {!booth && <AccountMenu />}
       </div>
       <div className="landing__stack">
         <h1 className="landing__lockup">
-          <BrandMark lang={lang} name={t('app.name')} size="landing" cursor />
+          <BrandMark lang={lang} name={t('app.name')} size="landing" cursor onHome={booth ? c.newSession : undefined} homeLabel={t(booth ? 'booth.newVisitor' : 'header.home')} />
         </h1>
         {discovering ? (
           <div className="landing__discovery" ref={discoveryFrame}>

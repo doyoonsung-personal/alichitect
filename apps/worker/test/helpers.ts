@@ -133,6 +133,7 @@ export function makeEnv(over: Partial<Env> = {}): TestEnv {
       if (p === '/' || p === '/index.html') return new Response(INDEX_HTML, { headers: { 'Content-Type': 'text/html' } });
       if (p === '/assets/app.js') return new Response('console.log(1)', { headers: { 'Content-Type': 'text/javascript' } });
       if (p.startsWith('/brand/')) return new Response('<svg/>', { headers: { 'Content-Type': 'image/svg+xml' } });
+      if (p === '/theme.js' || p.startsWith('/updates/')) return new Response('/* public */', { headers: { 'Content-Type': p.endsWith('.css') ? 'text/css' : 'text/javascript' } });
       return new Response(null, { status: 404 });
     },
   };

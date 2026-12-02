@@ -4,6 +4,7 @@ import { WorkflowPanel } from '../panel/WorkflowPanel.tsx';
 // it). The builders' components get their props from the store through the hooks in app/props.ts.
 import { useEffect } from 'react';
 import type { ReactElement } from 'react';
+import { LeadPrompt } from '../booth/LeadPrompt.tsx';
 import { Header } from './Header.tsx';
 import { Console } from '../console/index.tsx';
 import { Canvas } from '../canvas/index.tsx';
@@ -22,6 +23,7 @@ const selLive = (s: AppState) => s.ui.live;
 export function WorkingView(): ReactElement {
   const { t } = useT();
   const c = useController();
+  const booth = useAppState(s => s.booth);
   const focus = useAppState(selFocus);
   const handoff = useAppState(selHandoff);
   const open = useAppState(selOpen);
@@ -50,7 +52,7 @@ export function WorkingView(): ReactElement {
   }, [handoff]);
 
   return (
-    <div className="app app--working" data-view={mode} data-focus={focus || undefined} data-panel-open={open || undefined}>
+    <div className="app app--working" data-view={mode} data-booth={booth || undefined} data-focus={focus || undefined} data-panel-open={open || undefined}>
       <a className="skip" href={pricingOpen ? '#pricing-reply' : '#composer'} onClick={(e) => { e.preventDefault(); document.querySelector<HTMLElement>(pricingOpen ? '#pricing-reply' : '.console [data-flip="composer"] textarea')?.focus(); }}>
         {t('skip.toComposer')}
       </a>
@@ -66,6 +68,7 @@ export function WorkingView(): ReactElement {
           <main id="diagram" className="stage__canvas" tabIndex={-1} aria-label={t(mode === 'workflow' ? 'workflow.canvas.label' : 'canvas.label')}>
             <Canvas key={mode} {...(mode === 'workflow' ? workflowProps : canvasProps)} />
           </main>
+          {booth && <LeadPrompt />}
           <div className="stage__panel">
             {mode === 'workflow' ? <WorkflowPanel {...workflowProps} /> : <Panel {...panelProps} />}
           </div>

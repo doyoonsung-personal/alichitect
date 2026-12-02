@@ -1,0 +1,49 @@
+/* The booth follows the shell's square controls and neutral dialog surfaces. */
+.booth-lead { position: absolute; z-index: 12; right: var(--s-5); bottom: calc(var(--panel-bar-h) + 24px); width: min(360px, calc(100% - 32px)); pointer-events: none; }
+.booth-lead > * { pointer-events: auto; }
+[data-panel-open] .booth-lead { bottom: calc(var(--panel-open-h) + 24px); }
+.booth-card { padding: var(--s-5); border: 1px solid var(--line-2); background: var(--surface-pop); border-radius: var(--r-pop); box-shadow: var(--shadow-raise); }
+.booth-card h2, .booth-dialog h2 { font-size: var(--t-16); line-height: 1.5; font-weight: var(--w-medium); }
+.booth-card p { margin-top: var(--s-3); color: var(--ink-2); font-size: var(--t-13); line-height: 1.6; }
+.booth-actions { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-4); }
+.booth-actions .btn, .booth-pill { white-space: normal; height: auto; min-height: 40px; padding-top: var(--s-2); padding-bottom: var(--s-2); }
+.booth-pill { box-shadow: var(--shadow-raise); width: 100%; text-align: start; justify-content: flex-start; }
+.booth-dialog { color: var(--ink); background: var(--surface-pop); border: 1px solid var(--line-2); border-radius: var(--r-pop); box-shadow: var(--shadow-raise); margin: auto; padding: var(--s-6); width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; }
+.booth-dialog::backdrop { background: color-mix(in srgb, var(--record) 84%, transparent); }
+.booth-dialog__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s-4); }
+.booth-dialog__head .btn { flex: none; }
+.booth-dialog__intro { margin: var(--s-3) 0 var(--s-5); color: var(--ink-2); }
+.booth-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-4); }
+.booth-field--wide { grid-column: 1 / -1; }
+.booth-field label { display: block; font-weight: var(--w-medium); font-size: var(--t-13); margin-bottom: var(--s-2); }
+.booth-field label span { color: var(--ink-3); font-weight: var(--w-regular); }
+.booth-field input, .booth-field textarea { width: 100%; border: 1px solid var(--line-control); border-radius: var(--r-control); padding: var(--s-3); background: var(--sheet); caret-color: var(--cursor); min-height: 38px; }
+.booth-field input:focus-visible, .booth-check input:focus-visible { outline: var(--focus-outline); outline-offset: var(--focus-offset); }
+.booth-field [aria-invalid] { border-color: var(--danger); }
+.booth-consent { margin-top: var(--s-5); padding: var(--s-4); max-height: 156px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line-1); background: var(--record); font-size: var(--t-12); line-height: 1.65; }
+.booth-consent h3 { font-size: var(--t-13); font-weight: var(--w-medium); }
+.booth-consent dl { margin: var(--s-3) 0 0; }
+.booth-consent dl > div + div { margin-top: var(--s-3); }
+.booth-consent dt { font-weight: var(--w-medium); }
+.booth-consent dd { margin: 0; color: var(--ink-2); }
+.booth-check { display: flex; gap: var(--s-3); align-items: flex-start; margin-top: var(--s-4); font-size: var(--t-13); line-height: 1.6; }
+.booth-check input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--action); }
+.booth-error { color: var(--danger); font-size: var(--t-13); margin-top: var(--s-2); }
+.booth-muted { color: var(--ink-3); font-size: var(--t-12); margin-top: var(--s-2); }
+.booth-actions--end { justify-content: flex-end; }
+.booth-dialog--idle { width: min(420px, calc(100vw - 32px)); }
+.booth-dialog--idle > * + * { margin-top: var(--s-5); }
+[data-booth].app--working { grid-template-rows: auto minmax(0, 1fr); }
+[data-booth] .header { height: auto; min-height: var(--header-h); flex-wrap: wrap; padding-top: 4px; padding-bottom: 4px; }
+[data-booth] .header__right { flex-wrap: wrap; }
+@media (max-width: 1100px) {
+  [data-booth] .header__title { display: none; }
+  [data-booth] .header__right { margin-left: auto; }
+}
+@media (max-width: 900px) {
+  [data-booth] .header__right { flex-basis: 100%; margin-top: var(--s-2); }
+}
+@media (max-width: 460px) { .booth-fields { grid-template-columns: minmax(0, 1fr); } }
+/* No entrance motion: the diagram remains the only moving subject, including reduced-motion users. */
+
+:root:lang(ko) .booth-check, :root:lang(ko) .booth-dialog h2 { word-break: keep-all; }

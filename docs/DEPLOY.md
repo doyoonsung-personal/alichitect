@@ -333,3 +333,77 @@ Checks without a server:
 | A turn ends with a warning that the reply is incomplete | The filter stopped the reply and the Claude backup could not finish it; the warning says why. What was drawn is kept |
 | No access-request email | Requests are recorded either way: check `/admin`. Then check the email sending domain, and `REQUEST_MAILS_PER_DAY` |
 | Deploy fails on the custom domain | A DNS record named `architect` already exists in the zone. Remove it, or ask which demo owns it |
+
+## The booth edition
+
+The conference booth runs as `alichitect-booth` at `https://architect-booth.alikorea-demo.com`, with its own D1 database and session secret. The production Worker keeps its existing configuration. Use the commands below from `apps/worker` in PowerShell. The `booth` environment declares its own vars, D1 and Email Service bindings, custom domain and empty cron list; these must remain separate from production. Wrangler's inheritance rules are documented at https://developers.cloudflare.com/workers/wrangler/configuration/.
+
+Create the booth database once:
+
+```powershell
+npx wrangler d1 create alichitect-booth --env booth
+```
+
+Paste the returned database ID into `env.booth.d1_databases[0].database_id` in `wrangler.jsonc`. Leave the top-level production ID alone. Preflight refuses the placeholder, a missing `BOOTH_MODE=1`, the wrong origin, a production database ID, or enabled cron triggers. Production preflight refuses any top-level `BOOTH_MODE` var.
+
+Set the secrets on the booth Worker:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\set-secrets.ps1 -Env booth
+```
+
+The script reads `DASHSCOPE_API_KEY` and the optional `ANTHROPIC_API_KEY` from the Windows user environment, generates a separate `SESSION_SECRET`, and asks for `BOOTH_PASSWORD` at a hidden prompt. The password must contain 8 to 1024 characters. Values go to Wrangler on standard input, never in command-line arguments. An existing booth session secret is kept unless you pass `-RotateSession`.
+
+Build the web application, check the target, and inspect the bundle without uploading it:
+
+```powershell
+Push-Location ..\web
+npm run build
+Pop-Location
+node scripts/preflight.ts -Env booth
+npx wrangler deploy --env booth --dry-run --outdir .wrangler\booth-dry-run
+```
+
+Check that the bindings name `alichitect-booth`, the origin is `https://architect-booth.alikorea-demo.com`, and `BOOTH_MODE` is `1`. The configured route is `architect-booth.alikorea-demo.com`; the environment has no cron triggers, Workers.dev endpoint or preview URLs. Wrangler versions that omit the name and route from dry-run output still read them from `env.booth` in `wrangler.jsonc`.
+
+Deploy when those checks pass:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1 -Env booth
+```
+
+This builds the SPA, tests the Worker, applies the booth database migrations, then deploys the booth Worker. Migration `0014_booth_leads.sql` adds the lead table; `0013` is reserved for session sync and is not required. To apply migrations separately, use `npm run d1:migrate:booth`. Do not run the production migration script for this target.
+
+Check `/api/health` returns `{ "ok": true }` before unlocking and `/` redirects to `/booth`. Unlock a device, submit a use case, and confirm the diagram appears. Check that export, pricing, account pages and `/mcp` are unavailable to a kiosk. Submit a test lead and verify it from the admin account, then delete it. A dry run or mocked test does not verify live model calls or email delivery.
+
+For the first admin, use **Staff sign-in**, then sign up on the booth host with an address in `ADMIN_EMAILS`. Enter the emailed code. This creates an approved admin in the booth database; an existing production account does not carry over. Signed-in staff see the full builder. Use a separate browser profile for admin review so a kiosk remains in booth mode.
+
+Each morning, open `/booth` on each kiosk and enter the booth password. Its unlock expires at the next local midnight, by default KST (`BOOTH_UTC_OFFSET_MIN=540`). Per-device turns default to 200 and all kiosks together to 1000 per UTC day. Lead creations default to 300 per device per UTC day. These UTC limits are separate from the local unlock day.
+
+To lock every kiosk immediately, change the password:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\set-secrets.ps1 -Env booth -Only BOOTH_PASSWORD
+```
+
+The next request from each kiosk rejects its old cookie. Staff must unlock it again with the new password. Account sessions are unaffected.
+
+Review submissions at `/admin/leads`, or follow **Booth leads** from `/admin`. The page shows the newest 500 leads with KST timestamps, marketing consent and an **Open diagram** link. **Export CSV** downloads all leads as UTF-8 with a BOM for Excel. Each lead contains the contact details, consent version, conversation and latest submitted diagram. Kiosk updates stop one hour after creation. To fulfil a deletion request, find the lead, expand **Delete**, and select **Delete permanently**; this removes the stored row and records an audit entry with its ID.
+
+For local development, put dummy `DASHSCOPE_API_KEY`, a 32-character-or-longer `SESSION_SECRET`, and `BOOTH_PASSWORD` in an ignored `.dev.vars.booth-dev` file. Use a real model key only when testing live generation. The local Email Service logs codes instead of sending mail:
+
+```powershell
+npm run d1:migrate:booth-local
+npm run dev:booth
+```
+
+Open `http://localhost:8801`. The booth development environment uses no production routes or cron triggers.
+
+Roll back only the booth Worker:
+
+```powershell
+npx wrangler deployments list --env booth
+npx wrangler rollback <version-id> --env booth -m "Reason for rollback"
+```
+
+A rollback restores that Worker's code and static assets. It does not remove D1 leads or reverse migrations. Keep migration 0014 in place. Check `/booth`, an unlocked kiosk and `/admin/leads` after rollback; if the earlier version predates booth support, it cannot provide this workflow. Production is unchanged.

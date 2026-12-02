@@ -28,12 +28,16 @@
 # Needs `npm ci` in apps\worker first. If the Worker does not exist yet, wrangler creates it (with no route) to hold
 # the secrets; the first deploy then fills it in.
 param(
-  [ValidateSet('DASHSCOPE_API_KEY', 'ANTHROPIC_API_KEY', 'SESSION_SECRET')]
+  [ValidateSet('DASHSCOPE_API_KEY', 'ANTHROPIC_API_KEY', 'SESSION_SECRET', 'BOOTH_PASSWORD')]
   [string[]]$Only = @('DASHSCOPE_API_KEY', 'ANTHROPIC_API_KEY', 'SESSION_SECRET'),
-  [switch]$RotateSession
+  [switch]$RotateSession,
+  [ValidateSet('production', 'booth')][string]$Env = 'production'
 )
 $ErrorActionPreference = 'Stop'
 foreach ($name in 'ANTHROPIC_API_KEY', 'DASHSCOPE_API_KEY') { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+foreach ($name in 'BOOTH_PASSWORD', 'SESSION_SECRET') { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+if ($Env -eq 'booth' -and -not $PSBoundParameters.ContainsKey('Only')) { $Only += 'BOOTH_PASSWORD' }
+if ($Env -ne 'booth' -and $Only -contains 'BOOTH_PASSWORD') { throw 'BOOTH_PASSWORD belongs only to -Env booth.' }
 $worker = Split-Path -Parent $PSScriptRoot
 $wrangler = Join-Path $worker 'node_modules\wrangler\bin\wrangler.js'
 $put = Join-Path $PSScriptRoot 'put-secret.ts'
@@ -55,7 +59,7 @@ function Get-UserSecret([string]$Name) {
 function Invoke-Put([string]$Name, [string[]]$Extra = @(), [string]$Value = '') {
   if ($Value) { Set-Item -Path "Env:$Name" -Value $Value }
   try {
-    & node $put $Name @Extra
+    if ($Env -eq 'booth') { & node $put $Name @Extra --env booth } else { & node $put $Name @Extra }
     if ($LASTEXITCODE -ne 0) { throw "Setting $Name failed (exit $LASTEXITCODE)." }
   } finally {
     Remove-Item "Env:$Name" -ErrorAction SilentlyContinue
@@ -69,7 +73,10 @@ try {
   $json = $null
   $prevPreference = $ErrorActionPreference
   $ErrorActionPreference = 'Continue'
-  try { $json = & node $wrangler secret list --env= --format json 2>$null } catch { $json = $null }
+  try {
+    if ($Env -eq 'booth') { $json = & node $wrangler secret list --env booth --format json 2>$null }
+    else { $json = & node $wrangler secret list --env= --format json 2>$null }
+  } catch { $json = $null }
   $ErrorActionPreference = $prevPreference
   if ($LASTEXITCODE -eq 0 -and $json) {
     try { $existing = @(($json | Out-String | ConvertFrom-Json) | ForEach-Object { $_.name }) } catch { $existing = @() }
@@ -101,7 +108,14 @@ try {
     }
   }
 
-  if ($existing -contains 'GOOGLE_CLIENT_SECRET') {
+  if ($Only -contains 'BOOTH_PASSWORD') {
+    $hiddenPassword = Read-Host 'Booth password (8 to 1024 characters; changing it locks every kiosk)' -AsSecureString
+    $passwordPtr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($hiddenPassword)
+    try { Invoke-Put 'BOOTH_PASSWORD' -Value ([Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPtr)) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPtr); $hiddenPassword.Dispose() }
+  }
+
+  if ($existing -contains 'GOOGLE_CLIENT_SECRET' -and $Env -eq 'production') {
     Write-Host 'GOOGLE_CLIENT_SECRET is still on the Worker from the Google sign-in, which is gone. Remove it with:'
     Write-Host '  node node_modules\wrangler\bin\wrangler.js secret delete GOOGLE_CLIENT_SECRET --env='
   }

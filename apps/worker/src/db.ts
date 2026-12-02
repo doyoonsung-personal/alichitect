@@ -333,7 +333,7 @@ export interface AdminUserView extends UserRow {
   turns_total: number;
 }
 
-export async function listUsers(db: D1Database, now: number): Promise<AdminUserView[]> {
+export async function listUsers(db: D1Database, now: number, hideBoothDevices = false): Promise<AdminUserView[]> {
   const r = await db
     .prepare(
       `SELECT ${U_COLS},
@@ -341,6 +341,7 @@ export async function listUsers(db: D1Database, now: number): Promise<AdminUserV
          COALESCE((SELECT est_cost_usd FROM usage WHERE user_id = u.id AND day = ?), 0) AS cost_today,
          COALESCE((SELECT SUM(turns) FROM usage WHERE user_id = u.id), 0) AS turns_total
        FROM users u
+       ${hideBoothDevices ? "WHERE u.email NOT LIKE '%@booth.invalid'" : ''}
        ORDER BY CASE u.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, (u.requested_at IS NULL), COALESCE(u.requested_at, u.created_at) DESC
        LIMIT 1000`,
     )

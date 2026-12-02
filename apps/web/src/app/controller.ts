@@ -5,7 +5,7 @@ import type { WorkflowSettings, WorkflowEstimateSettings } from '@ali/core/types
 import type { TurnMode, TurnRequest } from '@ali/core/types.ts';
 import { DEFAULT_MAX_ASK_CHARS } from '@ali/core/prompt.ts';
 import { postTurn, probeHealth } from '../stream/ndjson-client.ts';
-import { authHandoff, fetchAccount, loginUrl } from '../stream/account.ts';
+import { authHandoff, authLeaveUrl, fetchAccount, type AuthTarget } from '../stream/account.ts';
 import { TOOLS } from './tools.ts';
 import type { WireEvent } from '../stream/events.ts';
 import { createPlayer, BATCH_MS } from '../replay/player.ts';
@@ -13,6 +13,8 @@ import type { Player } from '../replay/player.ts';
 import type { Fixture } from '../replay/plan.ts';
 import type { Store } from '../store/store.ts';
 import type { Action } from '../store/reducer.ts';
+import { createLeadClient, type LeadClient } from '../booth/lead-client.ts';
+import { createSessionStore } from '../store/sessions.ts';
 import type { SessionStore } from '../store/sessions.ts';
 import type { Highlight, ReplaySpeed } from '../store/types.ts';
 import { isLang, makeT } from '../i18n/t.ts';
@@ -30,6 +32,8 @@ export interface PendingAsk {
 
 export interface ControllerEnv {
   sessions: SessionStore;
+  boothSessions?: SessionStore;
+  clearBoothStorage?(): void;
   fetchImpl?: typeof fetch;
   now(): number;
   setTimeout(fn: () => void, ms: number): unknown;
@@ -60,6 +64,7 @@ export interface ControllerEnv {
 export type SubmitResult = 'started' | 'empty' | 'busy' | 'offline' | 'too-long' | 'read-only';
 
 export interface Controller {
+  lead: LeadClient;
   boot(): Promise<void>;
   /** Checks /api/health again (the Try again button of the offline notice). */
   checkHealth(): Promise<void>;
@@ -119,14 +124,19 @@ export function createController(store: Store, env: ControllerEnv): Controller {
   let titlesAc: AbortController | null = null;
   let lastAsk = '';
   let disposed = false;
+  let sessions = env.sessions;
 
   const d = (a: Action): void => store.dispatch(a);
   const st = () => store.getState();
 
+  // The exact record used by both persistence and lead requests; no separate lead serializer.
+  const savedRecord = () => st().session;
+  const lead = createLeadClient({ ...env, session: savedRecord, lang: () => st().lang, locked: () => leaveForAuth('booth', '') });
+
   const saveSession = (): void => {
-    const s = st().session;
-    env.sessions.save(s);
-    d({ type: 'sessions/list', sessions: env.sessions.list() });
+    const s = savedRecord();
+    sessions.save(s);
+    d({ type: 'sessions/list', sessions: sessions.list() });
   };
 
   /** Saved records are migrated once in the background; every write merges into the newest saved record. */
@@ -135,16 +145,16 @@ export function createController(store: Store, env: ControllerEnv): Controller {
     const mine = new AbortController();
     titlesAc = mine;
     try {
-      for (const item of env.sessions.list()) {
+      for (const item of sessions.list()) {
         if (disposed || mine.signal.aborted || st().replay) break;
-        const record = env.sessions.get(item.id);
+        const record = sessions.get(item.id);
         if (!record || record.replayOf || (record.titleRetryAt ?? 0) > env.now()) continue;
         const brief = record.revisions[0]?.ask || record.memory.turns.find(turn => turn.role === 'user')?.text || '';
         if (!needsSessionTitle(record.title, brief, record.titleVersion)) continue;
         const previousTitle = record.title;
         // A closed tab or transient outage cannot cause another paid attempt on every page load.
         const retryAt = env.now() + 86_400_000;
-        if (!env.sessions.save({ ...record, titleRetryAt: retryAt })) continue;
+        if (!sessions.save({ ...record, titleRetryAt: retryAt })) continue;
         d({ type: 'session/title', id: item.id, previousTitle, title: previousTitle, titleRetryAt: retryAt });
         try {
           const response = await (env.fetchImpl ?? fetch)('/api/session-title', { method: 'POST',
@@ -152,13 +162,13 @@ export function createController(store: Store, env: ControllerEnv): Controller {
           if (!response.ok) continue;
           const result = await response.json() as { title?: unknown; titleVersion?: unknown };
           if (disposed || mine.signal.aborted || typeof result.title !== 'string' || !result.title.trim() || result.titleVersion !== SESSION_TITLE_VERSION) continue;
-          const latest = env.sessions.get(item.id);
+          const latest = sessions.get(item.id);
           if (!latest || latest.title !== previousTitle || latest.titleVersion === SESSION_TITLE_VERSION) continue;
           if (st().session.id === item.id && st().session.revisions.length && st().session.title !== previousTitle) continue;
           const title = compactSessionTitle(result.title);
-          if (!env.sessions.save({ ...latest, title, titleVersion: SESSION_TITLE_VERSION, titleRetryAt: undefined })) continue;
+          if (!sessions.save({ ...latest, title, titleVersion: SESSION_TITLE_VERSION, titleRetryAt: undefined })) continue;
           d({ type: 'session/title', id: item.id, previousTitle, title, titleVersion: SESSION_TITLE_VERSION });
-          d({ type: 'sessions/list', sessions: env.sessions.list() });
+          d({ type: 'sessions/list', sessions: sessions.list() });
         } catch { /* the original title and all history remain usable; retry after the persisted cooldown */ }
       }
     } finally {
@@ -179,13 +189,17 @@ export function createController(store: Store, env: ControllerEnv): Controller {
   };
 
   const onWire = (ev: WireEvent): void => {
+    if (ev.type === 'fatal' && st().booth && authHandoff(ev.code, true) === 'booth') {
+      ev = { ...ev, code: 'booth-locked', message: makeT(st().lang)('booth.locked') };
+    }
     d({ type: 'turn/event', event: ev, now: env.now() });
     if (ev.type === 'op') scheduleFlush();
     if (ev.type === 'commit' || ev.type === 'fatal') clearFlush();
     if (ev.type === 'commit' || ev.type === 'summary') saveSession();
+    if (ev.type === 'commit' && st().booth) lead.commit(savedRecord());
     if (ev.type === 'commit' || ev.type === 'fatal') void refreshAccount();
     if (ev.type === 'fatal') {
-      const to = authHandoff(ev.code);
+      const to = authHandoff(ev.code, st().booth);
       if (to) leaveForAuth(to, lastAsk);
     }
   };
@@ -194,10 +208,10 @@ export function createController(store: Store, env: ControllerEnv): Controller {
    * The hosted Worker ended or refused the session (401 signed-out, or not-approved): send the person to sign in again,
    * to come back to this page, or to the waiting page. The ask goes with the tab so the next boot can put it back.
    */
-  function leaveForAuth(to: 'login' | 'pending', ask: string): void {
+  function leaveForAuth(to: AuthTarget, ask: string): void {
     if (!env.leave) return;
-    const target = to === 'login' ? loginUrl(env.path?.() ?? '/') : '/pending';
-    if (ask.trim()) env.keepAsk?.({ text: ask, mode: st().session.revisions.at(-1)?.mode });
+    const target = authLeaveUrl(to, env.path?.() ?? '/', st().booth);
+    if (!st().booth && to !== 'booth' && ask.trim()) env.keepAsk?.({ text: ask, mode: st().session.revisions.at(-1)?.mode });
     env.leave(target);
   }
 
@@ -205,14 +219,27 @@ export function createController(store: Store, env: ControllerEnv): Controller {
     accountAc?.abort();
     const mine = new AbortController();
     accountAc = mine;
-    const a = await fetchAccount({ fetchImpl: env.fetchImpl, signal: mine.signal });
+    const current = () => !disposed && accountAc === mine;
+    const a = await fetchAccount({ fetchImpl: env.fetchImpl, signal: mine.signal,
+      onBooth: () => {
+        if (!current() || st().booth) return;
+        // A late /me detection must not carry an account's history or open diagram into the kiosk.
+        titlesAc?.abort();
+        sessions = env.boothSessions ?? createSessionStore(null);
+        d({ type: 'booth/enable' });
+        ctl.newSession();
+      },
+      onUnauthorized: (code) => {
+        if (current() && (st().booth || code === 'booth-locked')) leaveForAuth('booth', '');
+      },
+    });
     // a failed refresh keeps the last known account: a dropped request must not make the menu vanish
     if (disposed || accountAc !== mine || !a) return;
     d({ type: 'account/set', account: a });
   }
   /** After a turn the day's count has changed. Only where an account was found (the local server has no /api/me). */
   const refreshAccount = async (): Promise<void> => {
-    if (st().account) await loadAccount();
+    if (st().account || st().booth) await loadAccount();
   };
 
   function stopPricing(): void {
@@ -224,7 +251,7 @@ export function createController(store: Store, env: ControllerEnv): Controller {
 
   function sendPricing(ask: string, intent?: 'review'): SubmitResult {
     const s = st();
-    if (s.replay || !s.session.pricingOpen) return 'read-only';
+    if (s.booth || s.replay || !s.session.pricingOpen) return 'read-only';
     if (s.work || pricingAc) return 'busy';
     const text = ask.trim();
     if (!text) return 'empty';
@@ -249,7 +276,7 @@ export function createController(store: Store, env: ControllerEnv): Controller {
       const message = e instanceof PricingError && e.message ? e.message : makeT(st().lang)('pricing.failed');
       d({ type: 'pricing/failure', error: message });
       if (e instanceof PricingError) {
-        const to = authHandoff(e.code);
+        const to = authHandoff(e.code, st().booth);
         if (to) leaveForAuth(to, ''); // The pricing session already holds the interrupted answer.
       }
     }).finally(() => {
@@ -284,7 +311,7 @@ export function createController(store: Store, env: ControllerEnv): Controller {
     d({ type: 'turn/start', ask: text, now: env.now(), replaceLast, mode, intent });
     const req: TurnRequest = { sessionId, ask: text, memory, mode, intent,
       ...(st().session.revisions.length === 1 && !memory.turns.length ? { generateTitle: true } : {}) };
-    void postTurn(req, { signal: mine.signal, fetchImpl: env.fetchImpl, onEvent: onWire }).then((end) => {
+    void postTurn(req, { signal: mine.signal, fetchImpl: env.fetchImpl, onEvent: (ev) => { if (!disposed && ac === mine && st().session.id === sessionId) onWire(ev); } }).then((end) => {
       if (disposed || ac !== mine) return;
       if (end.kind === 'network') {
         clearFlush();
@@ -357,6 +384,7 @@ export function createController(store: Store, env: ControllerEnv): Controller {
   }
 
   const ctl: Controller = {
+    lead,
     async boot() {
       const q = new URLSearchParams(env.search);
       const lang = q.get('lang');
@@ -364,16 +392,18 @@ export function createController(store: Store, env: ControllerEnv): Controller {
         env.setLanguage(lang);
         d({ type: 'lang/set', lang });
       }
-      d({ type: 'sessions/list', sessions: env.sessions.list() });
+      d({ type: 'sessions/list', sessions: sessions.list() });
       // ?replay= and ?speed= are test and demo switches: the production build has no recordings to play
       const replay = TOOLS ? q.get('replay') : null;
       // a refresh returns to the session on screen, as saved at its last commit; a new tab starts on the landing
-      if (!replay && env.resumeId && env.sessions.get(env.resumeId)) {
-        const rec = env.sessions.get(env.resumeId);
+      if (!replay && env.resumeId && sessions.get(env.resumeId)) {
+        const rec = sessions.get(env.resumeId);
         if (rec && rec.revisions.length > 0) d({ type: 'session/open', record: rec, now: env.now() });
       }
+      // Not awaited (as before the booth): a BoothMe that arrives late resets to a fresh kiosk visit by itself.
       void loadAccount();
-      const kept = env.takeAsk?.();
+      if (st().booth) lead.commit(savedRecord());
+      const kept = st().booth ? null : env.takeAsk?.();
       if (kept && !replay) {
         if (kept.mode) d({ type: 'session/mode', mode: kept.mode });
         d({ type: 'ui/draft', text: kept.text });
@@ -399,7 +429,7 @@ export function createController(store: Store, env: ControllerEnv): Controller {
     stopPricing,
     setPricingOpen(open) {
       const s = st();
-      if (s.session.pricingOpen === open || s.work || s.replay) return;
+      if (s.booth || s.session.pricingOpen === open || s.work || s.replay) return;
       if (!open) stopPricing();
       d({ type: 'pricing/open', open });
       if (open && !s.session.pricing && !s.session.pricingPending) {
@@ -426,20 +456,29 @@ export function createController(store: Store, env: ControllerEnv): Controller {
       d({ type: 'ui/draft', text: ask });
     },
     newSession() {
+      lead.reset();
+      lastAsk = '';
+      // A kiosk visit ends here: no background title work may touch the next visitor's storage.
+      if (st().booth) titlesAc?.abort();
       stopPricing();
       ac?.abort();
       ac = null;
       clearFlush();
       player?.stop();
       if (st().work) d({ type: 'turn/stop', now: env.now() });
-      if (!st().replay) saveSession();
+      if (st().booth) {
+        for (const session of sessions.list()) sessions.remove(session.id);
+        env.clearBoothStorage?.();
+        d({ type: 'sessions/list', sessions: [] });
+      } else if (!st().replay) saveSession();
       d({ type: 'replay/set', replay: null });
       d({ type: 'session/new', id: env.newId(), now: env.now() });
       const h = st().conn.health;
       d({ type: 'conn/set', mode: h && h.keyConfigured ? 'live' : st().conn.mode === 'checking' ? 'checking' : 'offline', health: h, now: env.now() });
     },
     openSession(id) {
-      const rec = env.sessions.get(id);
+      if (st().booth) return;
+      const rec = sessions.get(id);
       if (!rec) return;
       stopPricing();
       ac?.abort();
@@ -508,6 +547,7 @@ export function createController(store: Store, env: ControllerEnv): Controller {
     setReplaySpeed: (speed) => d({ type: 'replay/speed', speed }),
     dispose() {
       disposed = true;
+      lead.dispose();
       stopPricing();
       ac?.abort();
       healthAc?.abort();

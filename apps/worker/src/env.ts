@@ -47,6 +47,13 @@ export interface Env {
   ADMIN_EMAILS?: string;
   /** Turns per UTC day for a standard user (default 60). */
   TURNS_PER_DAY?: string;
+  /** The isolated conference deployment; every booth path is off unless exactly "1". */
+  BOOTH_MODE?: string;
+  BOOTH_TURNS_PER_DAY?: string;
+  BOOTH_LEADS_PER_DEVICE_DAY?: string;
+  BOOTH_UTC_OFFSET_MIN?: string;
+  /** Shared daily kiosk unlock password; a secret, never a public var. */
+  BOOTH_PASSWORD?: string;
   /** Optional isolated business-case worksheet. Unset or any value other than "1" disables it. */
   BUSINESS_CASE_ENABLED?: string;
   /** Restrict the worksheet trial to admins, even if another role is allowlisted. */
@@ -161,6 +168,19 @@ const intVar = (v: string | undefined, dflt: number, max = 100_000): number => {
   const n = Number(v ?? String(dflt));
   return Number.isInteger(n) && n >= 0 && n <= max ? n : dflt;
 };
+
+export const boothMode = (env: Env): boolean => env.BOOTH_MODE === '1';
+export const boothTurnsPerDay = (env: Env): number => intVar(env.BOOTH_TURNS_PER_DAY, 1000);
+export const boothLeadsPerDeviceDay = (env: Env): number => intVar(env.BOOTH_LEADS_PER_DEVICE_DAY, 300);
+export const boothPassword = (env: Env): string | null => {
+  // A value piped in from Windows PowerShell 5.1 can arrive with a trailing CR/LF: never part of the password.
+  const p = (env.BOOTH_PASSWORD ?? '').replace(/[\r\n]+$/, '');
+  return p.length >= 8 && p.length <= 1024 ? p : null;
+};
+export function boothUtcOffsetMin(env: Env): number {
+  const n = Number(env.BOOTH_UTC_OFFSET_MIN ?? '540');
+  return Number.isInteger(n) && n >= -720 && n <= 840 ? n : 540;
+}
 
 /** Claude rescues per day for one user (admins have their own, higher cap). */
 export function rescuesPerDay(env: Env, admin: boolean): number {

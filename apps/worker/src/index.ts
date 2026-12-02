@@ -12,7 +12,14 @@
 // /api/proposal are a fatal event, so the SPA shows it). GET /api/health is public but anonymous callers only learn { ok: true }. State-changing requests must come from this origin (Origin check; Sec-Fetch-Site
 // when sent) and the session cookie is SameSite=Lax. Every response carries the security headers (http.ts secure).
 import type { Env, ExecutionContextLike } from './env.ts';
-import { allowedOrigin, dailyTurnLimit, isSharedAccount, sessionSecret, turnsPerDay } from './env.ts';
+import { allowedOrigin, boothMode, boothTurnsPerDay, dailyTurnLimit, isSharedAccount, sessionSecret, turnsPerDay } from './env.ts';
+import { BOOTH_LEADS_PATH, BOOTH_LOCKED_CODE, BOOTH_META_NAME, BOOTH_META_VALUE, BOOTH_UNLOCK_PATH } from '../../../packages/core/src/booth.ts';
+import type { BoothMe } from '../../../packages/core/src/booth.ts';
+import { boothTurnsToday, currentBoothDevice, unlockBooth } from './booth.ts';
+import type { BoothDevice } from './booth.ts';
+import { createLead, updateLead } from './booth-leads.ts';
+import { boothAdmin } from './booth-admin.ts';
+import { boothCopy } from './pages/booth.ts';
 import { cookie, html, json, redirect, safeNext, secure } from './http.ts';
 import * as auth from './auth.ts';
 import { currentUser } from './session.ts';
@@ -60,6 +67,7 @@ const isStatic = (p: string, m: string): boolean => isGet(m) && !isApi(p) && !p.
 
 export default {
   async scheduled(_event: unknown, env: Env, ctx: ExecutionContextLike) {
+    if (boothMode(env)) return;
     await processPdfQueue(env, ctx);
   },
   async fetch(request: Request, env: Env, ctx: ExecutionContextLike): Promise<Response> {
@@ -108,7 +116,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContextLike, url:
     return json(421, { error: 'wrong-origin', message: `use ${origin}` });
   }
   // Only MCP accepts remote clients. Its handler checks Origin when present and never accepts a session cookie.
-  if (path === '/mcp') return handleMcp(request, env, ctx);
+  if (path === '/mcp') return boothMode(env) ? json(404, { error: 'not-found' }) : handleMcp(request, env, ctx);
   if (!isGet(method) && !sameOriginWrite(request, origin)) return json(403, { error: 'cross-site', message: 'Cross-site request refused' });
 
   // ---------- public ----------
@@ -117,7 +125,9 @@ async function route(request: Request, env: Env, ctx: ExecutionContextLike, url:
     // Anyone may ask whether the Worker is up; the model, upstream host, limits and key state are for approved users
     // (the SPA reads them after sign-in).
     const s = sessionSecret(env) ? await currentUser(request, env, { fresh: true }) : null;
-    return s && s.user.status === 'approved' ? health(env) : json(200, { ok: true });
+    if (s) return s.user.status === 'approved' ? health(env) : json(200, { ok: true });
+    if (boothMode(env) && await currentBoothDevice(request, env)) return health(env);
+    return json(200, { ok: true });
   }
   if (path.startsWith('/_auth/') || path === '/robots.txt') return (isGet(method) && authAsset(path)) || json(404, { error: 'not-found' });
   if (PUBLIC_ASSETS.has(path)) return isGet(method) ? env.ASSETS.fetch(request) : json(405, { error: 'method-not-allowed' });
@@ -127,7 +137,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContextLike, url:
   // ?lang= on one of the server-rendered pages: remember the choice in a cookie and come back without it. Only these
   // exact paths, so the redirect can never point anywhere else (a path such as //evil.example would be off-site).
   const langParam = url.searchParams.get('lang');
-  if (isGet(method) && LANG_PAGES.has(path) && isLang(langParam)) {
+  if (isGet(method) && (LANG_PAGES.has(path) || (boothMode(env) && (path === BOOTH_UNLOCK_PATH || path === '/admin/leads'))) && isLang(langParam)) {
     const clean = new URL(url);
     clean.searchParams.delete('lang');
     return redirect(clean.pathname + clean.search, 302, [['Set-Cookie', cookie(LANG_COOKIE, langParam, { maxAge: 365 * 86400, httpOnly: true, secure: url.protocol === 'https:' })]]);
@@ -159,8 +169,22 @@ async function route(request: Request, env: Env, ctx: ExecutionContextLike, url:
     return auth.postResetResend(a);
   }
 
+  if (boothMode(env) && path === BOOTH_UNLOCK_PATH) {
+    if (!isGet(method) && method !== 'POST') return json(405, { error: 'method-not-allowed' }, { Allow: 'GET, POST' });
+    const account = await currentUser(request, env, { fresh: true });
+    if (account) return redirect(account.user.status === 'approved' ? '/' : '/pending');
+    return unlockBooth(request, env, pageCtx(request, url));
+  }
+
   // ---------- signed in ----------
   const signed: Signed | null = sessionSecret(env) ? await currentUser(request, env, { fresh: !isStatic(path, method) }) : null;
+  if (!signed && boothMode(env)) {
+    const device = await currentBoothDevice(request, env);
+    if (device) return boothRoute(request, env, ctx, url, device);
+    if (isStreamApi(path) || path === '/api/pricing') return reject(401, BOOTH_LOCKED_CODE, boothCopy(langOfRequest(request, url).lang, 'locked'));
+    if (isApi(path)) return json(401, { error: BOOTH_LOCKED_CODE, unlock: BOOTH_UNLOCK_PATH });
+    return redirect(BOOTH_UNLOCK_PATH);
+  }
   if (!signed) return needSignIn(request, url);
   const me = signed.user;
   const now = Date.now();
@@ -256,16 +280,20 @@ async function route(request: Request, env: Env, ctx: ExecutionContextLike, url:
   // ---------- admin ----------
   if (path === '/admin' || path === '/admin/' || path.startsWith('/admin/')) {
     if (me.role !== 'admin') return path.startsWith('/admin/api/') || !isGet(method) ? json(403, { error: 'admins-only', message: 'Admins only' }) : redirect('/');
+    if (boothMode(env)) {
+      const response = await boothAdmin(request, env, me, pageCtx(request, url), now);
+      if (response) return response;
+    }
     if (path.startsWith('/admin/api/')) return adminApi(request, env, ctx, me, path, now);
     const m = /^\/admin\/users\/([A-Za-z0-9_-]{1,64})\/([a-z]{1,16})$/.exec(path);
     if (m && method === 'POST') return adminFormAction(env, ctx, me, m[1], m[2], now);
     if (path === '/admin/pending/deny-old' && method === 'POST') return adminDenyOld(env, me, now);
     if ((path === '/admin' || path === '/admin/') && isGet(method)) {
       const c = pageCtx(request, url);
-      const [users, audit, flash] = await Promise.all([db.listUsers(env.DB, now), db.recentAudit(env.DB, 30), adminNotice(env, request, now)]);
+      const [users, audit, flash] = await Promise.all([db.listUsers(env.DB, now, boothMode(env)), db.recentAudit(env.DB, 30), adminNotice(env, request, now)]);
       // the notice is shown once: its cookie is cleared with this page
       const clear: Array<[string, string]> = flash.present ? [['Set-Cookie', cookie(FLASH_COOKIE, '', { maxAge: 0 })]] : [];
-      return html(200, adminPage(c, { me, users, audit, turnsPerDay: turnsPerDay(env), notice: flash.notice }), clear);
+      return html(200, adminPage(c, { me, users, audit, turnsPerDay: turnsPerDay(env), notice: flash.notice, booth: boothMode(env) }), clear);
     }
     return json(404, { error: 'not-found' });
   }
@@ -275,10 +303,49 @@ async function route(request: Request, env: Env, ctx: ExecutionContextLike, url:
   return spaAsset(request, env, path);
 }
 
-async function spaAsset(request: Request, env: Env, path: string): Promise<Response> {
+async function boothRoute(request: Request, env: Env, ctx: ExecutionContextLike, url: URL, device: BoothDevice): Promise<Response> {
+  const path = url.pathname, method = request.method, now = Date.now();
+  if (path === '/api/me' && method === 'GET') return json(200, {
+    booth: true, turnsToday: await db.turnsToday(env.DB, device.user.id, now),
+    turnsPerDay: dailyTurnLimit(env, device.user.role), expiresAt: device.expiresAt,
+  } satisfies BoothMe);
+  if (path === '/api/turn' && method === 'POST') {
+    if (await boothTurnsToday(env, now) >= boothTurnsPerDay(env)) return reject(429, 'quota-exceeded', boothCopy(langOfRequest(request, url).lang, 'quota'));
+    return handleTurn(request, env, ctx, device.user);
+  }
+  if (path === '/api/session-title' && method === 'POST') return handleSessionTitle(request, env, device.user.id);
+  if (path === BOOTH_LEADS_PATH && method === 'POST') return createLead(request, env, device.user.id);
+  const lead = /^\/api\/booth\/leads\/(l_[a-f0-9]{16})$/.exec(path);
+  if (lead && method === 'POST') return updateLead(request, env, device.user.id, lead[1]);
+  if (isApi(path)) return json(404, { error: 'not-found' });
+  // The SPA page and every static file it loads (hashed /assets/*, and public/ files such as /theme.js and /updates/*).
+  if (isGet(method) && (path === '/' || path === '/index.html' || isStatic(path, method))) return spaAsset(request, env, path, true);
+  return redirect('/');
+}
+
+async function spaAsset(request: Request, env: Env, path: string, device = false): Promise<Response> {
+  const booth = boothMode(env);
+  // Cached account/device HTML must never cross variants. Hashed assets keep their cache validators.
+  const navigation = !isStatic(path, request.method) || /\.html?$/i.test(path) || request.headers.get('Sec-Fetch-Mode') === 'navigate' || request.headers.get('Accept')?.includes('text/html');
+  if (booth && navigation) {
+    const headers = new Headers(request.headers);
+    headers.delete('If-None-Match');
+    headers.delete('If-Modified-Since');
+    request = new Request(request, { headers });
+  }
   const res = await env.ASSETS.fetch(request);
   if (res.status === 404) return html(404, notFoundPage());
-  const out = new Response(res.body, res);
+  const isHtml = /^text\/html\b/i.test(res.headers.get('Content-Type') ?? '');
+  const body = booth && device && request.method === 'GET' && isHtml
+    ? (await res.text()).replace(/<head\b[^>]*>/i, head => `${head}<meta name="${BOOTH_META_NAME}" content="${BOOTH_META_VALUE}">`) : res.body;
+  const out = new Response(body, res);
+  if (booth && isHtml) {
+    out.headers.set('Cache-Control', 'no-store');
+    out.headers.delete('ETag');
+    out.headers.delete('Last-Modified');
+    out.headers.delete('Content-Length');
+    return out;
+  }
   if (path.startsWith('/assets/')) out.headers.set('Cache-Control', 'private, max-age=31536000, immutable');
   else out.headers.set('Cache-Control', 'private, no-cache');
   return out;

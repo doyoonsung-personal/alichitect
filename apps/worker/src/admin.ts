@@ -7,7 +7,7 @@
 //   GET  /admin/api/audit                JSON recent activity
 // Every action is one conditional UPDATE in db.ts (the last approved admin can never be demoted or removed).
 import type { Env, ExecutionContextLike } from './env.ts';
-import { adminEmails, requestMailsPerDay, sessionSecret, turnsPerDay } from './env.ts';
+import { adminEmails, boothMode, requestMailsPerDay, sessionSecret, turnsPerDay } from './env.ts';
 import * as db from './db.ts';
 import type { ActionError, AdminAction, UserRow } from './db.ts';
 import { ADMIN_ACTIONS, NOTE_MAX } from './db.ts';
@@ -116,7 +116,7 @@ export async function adminApi(request: Request, env: Env, ctx: ExecutionContext
   const parts = path.slice('/admin/api/'.length).split('/').filter(Boolean);
   if (parts[0] === 'users' && parts.length === 1) {
     if (request.method !== 'GET') return json(405, { error: 'method-not-allowed', message: 'use GET' }, { Allow: 'GET' });
-    const users = await db.listUsers(env.DB, now);
+    const users = await db.listUsers(env.DB, now, boothMode(env));
     return json(200, { me: { id: me.id, email: me.email }, turnsPerDay: turnsPerDay(env), users: users.map(publicUser) });
   }
   if (parts[0] === 'users' && parts.length === 2) {

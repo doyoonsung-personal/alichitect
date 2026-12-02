@@ -31,6 +31,7 @@ export interface LockRule {
 }
 
 export const RATE = {
+  boothGlobal: { limit: 1000, windowMs: MIN }, // rate cap only: never a global password lockout
   signinIp: { limit: 30, windowMs: 15 * MIN }, // attempts from one IP (browsers with no device cookie)
   signinDevice: { limit: 15, windowMs: 15 * MIN }, // attempts from one known device (a browser that signed in before)
   // failed guesses at one address from unknown devices, from everywhere: past this, new browsers wait (see above)
@@ -55,6 +56,7 @@ export const RATE = {
 export const ADMIN_MAIL_FACTOR = 3;
 
 export const LOCK = {
+  boothIp: { free: 5, baseMs: MIN, maxMs: 15 * MIN, decayMs: DAY },
   // (address, IP): the person at that IP is slowed, nobody else is. A known device is not held by it.
   signinPair: { free: 5, baseMs: MIN, maxMs: 15 * MIN, decayMs: DAY },
   signinIp: { free: 20, baseMs: 5 * MIN, maxMs: HOUR, decayMs: DAY },
