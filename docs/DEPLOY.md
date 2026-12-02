@@ -338,21 +338,17 @@ Checks without a server:
 
 The conference booth runs as `alichitect-booth` at `https://architect-booth.alikorea-demo.com`, with its own D1 database and session secret. The production Worker keeps its existing configuration. Use the commands below from `apps/worker` in PowerShell. The `booth` environment declares its own vars, D1 and Email Service bindings, custom domain and empty cron list; these must remain separate from production. Wrangler's inheritance rules are documented at https://developers.cloudflare.com/workers/wrangler/configuration/.
 
-Create the booth database once:
+The booth database exists: D1 `alichitect-booth`, id `cce92662-83a7-4f57-a094-6cf99d125d86`, APAC, created 2026-12-02 and already in `env.booth` of `wrangler.jsonc`. To recreate it elsewhere, run `npx wrangler d1 create alichitect-booth --location apac` (with `CLOUDFLARE_ACCOUNT_ID` set) and paste the id into `env.booth.d1_databases[0].database_id`. Leave the top-level production ID alone. Preflight refuses the placeholder, a missing `BOOTH_MODE=1`, the wrong origin, a production database ID, or enabled cron triggers. Production preflight refuses any top-level `BOOTH_MODE` var.
 
-```powershell
-npx wrangler d1 create alichitect-booth --env booth
-```
+The order for a first deploy is: migrations, dry run, deploy, then secrets. Wrangler cannot put secrets on a Worker that does not exist yet, so the booth env declares no required secrets; until the secrets are set, every booth page fails closed with "not configured".
 
-Paste the returned database ID into `env.booth.d1_databases[0].database_id` in `wrangler.jsonc`. Leave the top-level production ID alone. Preflight refuses the placeholder, a missing `BOOTH_MODE=1`, the wrong origin, a production database ID, or enabled cron triggers. Production preflight refuses any top-level `BOOTH_MODE` var.
-
-Set the secrets on the booth Worker:
+Set the secrets on the booth Worker, after its first deploy:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\set-secrets.ps1 -Env booth
 ```
 
-The script reads `DASHSCOPE_API_KEY` and the optional `ANTHROPIC_API_KEY` from the Windows user environment, generates a separate `SESSION_SECRET`, and asks for `BOOTH_PASSWORD` at a hidden prompt. The password must contain 8 to 1024 characters. Values go to Wrangler on standard input, never in command-line arguments. An existing booth session secret is kept unless you pass `-RotateSession`.
+The script reads `DASHSCOPE_API_KEY` and the optional `ANTHROPIC_API_KEY` from the Windows user environment, generates a separate `SESSION_SECRET`, and asks for `BOOTH_PASSWORD` at a hidden prompt. The password must contain 8 to 1024 characters. Values go to Wrangler on standard input, never in command-line arguments. An existing booth session secret is kept unless you pass `-RotateSession`. Without an Anthropic key in your user environment the booth runs without the Claude backup.
 
 Build the web application, check the target, and inspect the bundle without uploading it:
 
@@ -374,6 +370,16 @@ powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1 -Env booth
 
 This builds the SPA, tests the Worker, applies the booth database migrations, then deploys the booth Worker. Migration `0014_booth_leads.sql` adds the lead table; `0013` is reserved for session sync and is not required. To apply migrations separately, use `npm run d1:migrate:booth`. Do not run the production migration script for this target.
 
+`deploy.ps1` runs `npm ci` in `packages\core`, `apps\worker` and `apps\web`. In a git worktree whose `node_modules` folders are junctions into the main checkout, that would delete and reinstall the main checkout's dependencies. From such a worktree, run the steps by hand instead (the first booth deploy on 2026-12-02 went this way):
+
+```powershell
+$env:CLOUDFLARE_ACCOUNT_ID = 'cfd2a327acfb7d93dc045825f12dd38d'
+node scripts/preflight.ts -Env booth
+npm test
+npx wrangler d1 migrations apply alichitect-booth --remote --env booth
+npx wrangler deploy --env booth
+```
+
 Check `/api/health` returns `{ "ok": true }` before unlocking and `/` redirects to `/booth`. Unlock a device, submit a use case, and confirm the diagram appears. Check that export, pricing, account pages and `/mcp` are unavailable to a kiosk. Submit a test lead and verify it from the admin account, then delete it. A dry run or mocked test does not verify live model calls or email delivery.
 
 For the first admin, use **Staff sign-in**, then sign up on the booth host with an address in `ADMIN_EMAILS`. Enter the emailed code. This creates an approved admin in the booth database; an existing production account does not carry over. Signed-in staff see the full builder. Use a separate browser profile for admin review so a kiosk remains in booth mode.
@@ -390,7 +396,7 @@ The next request from each kiosk rejects its old cookie. Staff must unlock it ag
 
 Review submissions at `/admin/leads`, or follow **Booth leads** from `/admin`. The page shows the newest 500 leads with KST timestamps, marketing consent and an **Open diagram** link. **Export CSV** downloads all leads as UTF-8 with a BOM for Excel. Each lead contains the contact details, consent version, conversation and latest submitted diagram. Kiosk updates stop one hour after creation. To fulfil a deletion request, find the lead, expand **Delete**, and select **Delete permanently**; this removes the stored row and records an audit entry with its ID.
 
-For local development, put dummy `DASHSCOPE_API_KEY`, a 32-character-or-longer `SESSION_SECRET`, and `BOOTH_PASSWORD` in an ignored `.dev.vars.booth-dev` file. Use a real model key only when testing live generation. The local Email Service logs codes instead of sending mail:
+For local development, `booth-dev` declares `DASHSCOPE_API_KEY`, `SESSION_SECRET` and `BOOTH_PASSWORD` as required secrets, so with no `.dev.vars` file wrangler takes exactly those three from the process environment and nothing else. Your user environment already holds the Model Studio key, so set only test values for the other two in the shell that starts the server (`$env:SESSION_SECRET` with 32+ random characters, `$env:BOOTH_PASSWORD` with a local test password), and real turns work. A `.dev.vars.booth-dev` file with dummy values works too, but it replaces the process environment, so turns then fail. The local Email Service logs codes instead of sending mail:
 
 ```powershell
 npm run d1:migrate:booth-local

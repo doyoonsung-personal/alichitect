@@ -372,11 +372,14 @@ describe('booth schema and deployment configuration', () => {
     assert.equal(booth.vars!.TURNS_PER_DAY, '200'); assert.equal(booth.vars!.BOOTH_TURNS_PER_DAY, '1000');
     assert.equal(booth.vars!.BOOTH_LEADS_PER_DEVICE_DAY, '300'); assert.equal(booth.vars!.BOOTH_UTC_OFFSET_MIN, '540');
     assert.ok(!Object.keys(booth.vars!).some(k => /^(BD_|BUSINESS_CASE_)/.test(k)));
-    assert.equal(booth.d1_databases![0].database_name, 'alichitect-booth'); assert.equal(booth.d1_databases![0].database_id, '00000000-0000-0000-0000-000000000000');
+    assert.equal(booth.d1_databases![0].database_name, 'alichitect-booth'); assert.match(booth.d1_databases![0].database_id, /^[0-9a-f-]{36}$/); assert.notEqual(booth.d1_databases![0].database_id, cfg.d1_databases[0].database_id);
     assert.deepEqual(booth.send_email, [{ name: 'EMAIL', remote: true }]);
-    assert.deepEqual(booth.secrets?.required, ['DASHSCOPE_API_KEY','SESSION_SECRET','BOOTH_PASSWORD']);
+    assert.equal(booth.secrets, undefined, 'wrangler refuses to create a Worker whose required secrets are not set yet');
+    assert.deepEqual(cfg.env!['booth-dev']!.secrets?.required, ['DASHSCOPE_API_KEY','SESSION_SECRET','BOOTH_PASSWORD']);
     assert.deepEqual(configProblems(cfg, { sdkInstalled: true }), []);
-    assert.ok(configProblems(cfg, { sdkInstalled: true, env: 'booth' }).some(p => p.includes('placeholder')));
+    assert.deepEqual(configProblems(cfg, { sdkInstalled: true, env: 'booth' }), []);
+    const placeholder = structuredClone(cfg); placeholder.env!.booth!.d1_databases![0].database_id = '00000000-0000-0000-0000-000000000000';
+    assert.ok(configProblems(placeholder, { sdkInstalled: true, env: 'booth' }).some(p => p.includes('placeholder')));
     assert.ok(configProblems({ ...cfg, vars: { ...cfg.vars, BOOTH_MODE: '0' } }, { sdkInstalled: true }).some(p => p.includes('BOOTH_MODE')));
     const valid = structuredClone(cfg); valid.env!.booth!.d1_databases![0].database_id = '12345678-1234-1234-1234-123456789abc';
     assert.deepEqual(configProblems(valid, { sdkInstalled: true, env: 'booth' }), []);

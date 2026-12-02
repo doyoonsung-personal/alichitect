@@ -117,7 +117,7 @@
         {
           "binding": "DB",
           "database_name": "alichitect-booth",
-          "database_id": "00000000-0000-0000-0000-000000000000",
+          "database_id": "cce92662-83a7-4f57-a094-6cf99d125d86",
           "migrations_dir": "migrations"
         }
       ],
@@ -158,14 +158,10 @@
         "crons": []
       },
       "workers_dev": false,
-      "preview_urls": false,
-      "secrets": {
-        "required": [
-          "DASHSCOPE_API_KEY",
-          "SESSION_SECRET",
-          "BOOTH_PASSWORD"
-        ]
-      }
+      // No secrets.required here (production has none either): wrangler refuses to create a Worker until they exist.
+      // Set them right after the first deploy with scripts/set-secrets.ps1 -Env booth; until then every page fails
+      // closed with "not configured".
+      "preview_urls": false
     },
     "booth-dev": {
       "name": "alichitect-booth-dev",
