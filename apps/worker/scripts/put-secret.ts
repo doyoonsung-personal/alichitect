@@ -44,6 +44,12 @@ if (name === 'BOOTH_PASSWORD' && (value.length < 8 || value.length > 1024)) {
   console.error('BOOTH_PASSWORD must have 8 to 1024 characters. Nothing was set.');
   process.exit(1);
 }
+// A kiosk's password box always types Latin characters, so a booth password with anything else could never unlock it.
+// The usual cause is the Korean input mode being on at the hidden prompt, which stores Hangul jamo instead.
+if (name === 'BOOTH_PASSWORD' && !/^[\x20-\x7e]+$/.test(value)) {
+  console.error('BOOTH_PASSWORD has non-ASCII characters: switch the keyboard to English input (the Han/Yeong key) and try again. Nothing was set.');
+  process.exit(1);
+}
 if (name !== 'BOOTH_PASSWORD' && !/^[\x21-\x7e]+$/.test(value)) {
   console.error(`${name} has spaces or non-ASCII characters: check the value. Nothing was set.`);
   process.exit(1);

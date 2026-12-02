@@ -109,10 +109,23 @@ try {
   }
 
   if ($Only -contains 'BOOTH_PASSWORD') {
+    # The prompt hides what is typed, so it is asked twice: a typo or the Korean input mode would otherwise be
+    # stored silently, and no kiosk could unlock. put-secret.ts also refuses non-ASCII.
+    Write-Host 'Type the booth password with the keyboard in English input mode (the Han/Yeong key).'
     $hiddenPassword = Read-Host 'Booth password (8 to 1024 characters; changing it locks every kiosk)' -AsSecureString
+    $hiddenAgain = Read-Host 'Booth password again' -AsSecureString
     $passwordPtr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($hiddenPassword)
-    try { Invoke-Put 'BOOTH_PASSWORD' -Value ([Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPtr)) }
-    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPtr); $hiddenPassword.Dispose() }
+    $againPtr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($hiddenAgain)
+    try {
+      $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPtr)
+      if ($plain -cne [Runtime.InteropServices.Marshal]::PtrToStringBSTR($againPtr)) { throw 'The two booth passwords differ. Nothing was set.' }
+      Invoke-Put 'BOOTH_PASSWORD' -Value $plain
+      Write-Host "BOOTH_PASSWORD set ($($plain.Length) characters). Every kiosk must be unlocked again with it."
+    } finally {
+      $plain = $null
+      [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPtr); [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($againPtr)
+      $hiddenPassword.Dispose(); $hiddenAgain.Dispose()
+    }
   }
 
   if ($existing -contains 'GOOGLE_CLIENT_SECRET' -and $Env -eq 'production') {
