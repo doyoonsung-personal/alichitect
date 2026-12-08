@@ -548,3 +548,52 @@ describe('shared demo accounts (SHARED_ACCOUNTS)', () => {
     assert.equal(mailsTo(env, SHARED).length, 0, 'no "already registered" mail either');
   });
 });
+
+
+test('Japanese applicant and administrator mail, account language, reset and change mail round-trip', async () => {
+  const env = makeEnv();
+  await makeUser(env, ADMIN, { lang: 'ja' });
+  const b = new Browser(env);
+  b.jar.set('ab_lang', 'ja');
+  const email = 'japanese@example.org';
+  assert.equal((await b.post('/signup', { name: '山田', email, password: PASSWORD, note: '<script>未確認</script>' })).status, 303);
+  const verify = mailsTo(env, email).at(-1)!;
+  assert.match(verify.subject, /^\[Architecture Builder\] 確認コード \d{6}$/);
+  assert.match(verify.text, /この 6 桁のコードを新規登録ページで入力してください。このコードは 15 分間有効です。/);
+  assert.match(verify.html, /<html lang="ja"/);
+  assert.match(verify.html, /font-family:'Helvetica Neue',Helvetica,Arial,'Hiragino Sans','Yu Gothic','Meiryo','Noto Sans JP',sans-serif"/);
+  assert.equal(mailsTo(env, ADMIN).length, 0);
+  assert.equal((await b.post('/verify', { code: lastCode(env, email) })).status, 303);
+  assert.equal((await db.userByEmail(env.DB, email))?.lang, 'ja');
+  const request = mailsTo(env, ADMIN).at(-1)!;
+  assert.match(request.subject, /^\[Architecture Builder\] 新しいアクセス申請/);
+  assert.match(request.text, /管理者ページで確認/);
+  assert.match(request.html, /&lt;script&gt;未確認&lt;\/script&gt;/);
+  assert.doesNotMatch(request.html, /<script>/);
+  const resetter = new Browser(env, '198.51.100.22');
+  resetter.jar.set('ab_lang', 'ja');
+  assert.equal((await resetter.post('/forgot', { email })).status, 303);
+  const reset = mailsTo(env, email).at(-1)!;
+  assert.match(reset.subject, /^\[Architecture Builder\] パスワード再設定コード \d{6}$/);
+  assert.match(reset.text, /15 分間有効/);
+  assert.equal((await resetter.post('/reset', { code: lastCode(env, email), password: 'new correct horse battery' })).status, 303);
+  assert.match(mailsTo(env, email).at(-1)!.subject, /^\[Architecture Builder\] パスワードが変更されました$/);
+  assert.match(mailsTo(env, email).at(-1)!.html, /<html lang="ja"/);
+  const duplicate = new Browser(env, '198.51.100.23');
+  assert.equal((await duplicate.post('/signup', { name: 'Other', email, password: PASSWORD })).status, 303);
+  assert.match(mailsTo(env, email).at(-1)!.subject, /^\[Architecture Builder\] すでにアカウントをお持ちです$/);
+  assert.match(mailsTo(env, email).at(-1)!.html, /<html lang="ja"/);
+});
+
+
+test('explicit Japanese sign-in updates the stored account language without granting approval', async () => {
+  const env = makeEnv();
+  const user = await makeUser(env, 'ja-choice@example.org', { lang: 'en', status: 'pending' });
+  const b = new Browser(env);
+  b.jar.set('ab_lang', 'ja');
+  assert.equal(where(await b.post('/login', { email: user.email, password: PASSWORD })), '303 /pending');
+  const saved = await db.userByEmail(env.DB, user.email);
+  assert.equal(saved?.lang, 'ja');
+  assert.equal(saved?.status, 'pending');
+  assert.equal(where(await b.fetch('/admin')), '302 /pending');
+});

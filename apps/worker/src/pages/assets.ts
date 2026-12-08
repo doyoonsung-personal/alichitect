@@ -21,6 +21,7 @@ body {
   font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased;
 }
 :root:lang(ko) body, :root:lang(zh) body { line-height: calc(1em * var(--lh-cjk)); }
+:root:lang(ja) body { line-height: calc(1em * var(--lh-cjk)); }
 :root:lang(ko) p, :root:lang(ko) li { word-break: keep-all; }
 h1, h2, h3, p, ol, ul, figure { margin: 0; }
 ol, ul { padding: 0; list-style: none; }
@@ -259,7 +260,7 @@ export const PAGES_JS = `// The pages' script (theme.js only puts the stored the
     const stored = localStorage.getItem(KEY);
     const syncLanguage = !document.body.classList.contains('page--changelog');
     if (syncLanguage && root.dataset.langChosen === '1') localStorage.setItem(KEY, root.lang);
-    else if (syncLanguage && (stored === 'en' || stored === 'ko' || stored === 'zh') && stored !== root.lang) {
+    else if (syncLanguage && (stored === 'en' || stored === 'ko' || stored === 'zh' || stored === 'ja') && stored !== root.lang) {
       const u = new URL(location.href);
       u.searchParams.set('lang', stored);
       location.replace(u.toString());

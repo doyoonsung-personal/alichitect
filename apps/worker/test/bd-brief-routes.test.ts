@@ -603,3 +603,22 @@ test('missing bd_ tables: BD routes answer a structured 500 and the handler neve
   assert.equal((await db.userById(env.DB, user.id))?.email, 'bd@example.com');
   assert.equal(await db.turnsToday(env.DB, user.id, T0), 0);
 });
+
+
+test('Japanese brief create, generate and reopen preserve language and the feature gate', async () => {
+  const { env, user } = await setup();
+  const snapshot = thinSnapshot({ sourceKey: 'ja-session', lang: 'ja' });
+  const body = { sourceKey: 'ja-session', lang: 'ja', snapshot };
+  assert.equal((await callBd({ ...env, BD_BRIEF_ENABLED: undefined }, user, bdReq('/briefs', { body }))).status, 404);
+  const created = await callBd(env, user, bdReq('/briefs', { body }));
+  assert.equal(created.status, 200);
+  const { brief } = await created.json();
+  assert.equal(brief.lang, 'ja');
+  const fake = fakeEngine();
+  const generated = await callBd(env, user, bdReq(`/briefs/${brief.id}/generate`, { body: generateBody({ lang: 'ja', snapshot }) }), fake);
+  assert.equal(generated.status, 200);
+  assert.equal(fake.calls[0].lang, 'ja');
+  assert.equal(fake.calls[0].snapshot.lang, 'ja');
+  const reopened = await (await callBd(env, user, bdReq(`/briefs/${brief.id}`))).json();
+  assert.equal(reopened.brief.lang, 'ja');
+});

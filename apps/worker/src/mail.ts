@@ -15,9 +15,12 @@ import type { Lang } from './pages/i18n.ts';
 
 type Block = { p: string; muted?: boolean } | { rows: Array<[string, string]> } | { button: string; href: string } | { code: string };
 
-export const asLang = (v: string | null | undefined): Lang => (v === 'ko' || v === 'zh' ? v : 'en');
+export const asLang = (v: string | null | undefined): Lang => (v === 'ko' || v === 'zh' || v === 'ja' ? v : 'en');
 
 function page(env: Env, lang: Lang, title: string, blocks: Block[]): string {
+  // Japanese mail names Japanese fonts only: the shared stack would draw kanji with the Chinese or Korean fonts it lists first.
+  const fonts = lang === 'ja' ? "'Helvetica Neue',Helvetica,Arial,'Hiragino Sans','Yu Gothic','Meiryo','Noto Sans JP',sans-serif"
+    : "'Helvetica Neue',Helvetica,Arial,'PingFang SC','Microsoft YaHei','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
   const body = blocks
     .map((b) => {
       if ('code' in b) return `<div style="margin:22px 0;font:700 32px/1 Consolas,'Courier New',monospace;letter-spacing:.3em;color:#181818">${escapeHtml(b.code)}</div>`;
@@ -26,7 +29,7 @@ function page(env: Env, lang: Lang, title: string, blocks: Block[]): string {
       return `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:${b.muted ? '#636466' : '#181818'}">${escapeHtml(b.p)}</p>`;
     })
     .join('');
-  return `<!doctype html><html lang="${lang}"><body style="margin:0;background:#f4f5f7;font-family:'Helvetica Neue',Helvetica,Arial,'PingFang SC','Microsoft YaHei','Apple SD Gothic Neo','Malgun Gothic',sans-serif">
+  return `<!doctype html><html lang="${lang}"><body style="margin:0;background:#f4f5f7;font-family:${fonts}">
 <div style="max-width:560px;margin:0 auto;padding:28px 16px"><div style="background:#ffffff;padding:28px;border:1px solid #dcddde">
 <div style="width:24px;height:4px;background:#ff6a00"></div>
 <h1 style="font-size:19px;margin:16px 0;color:#181818">${escapeHtml(title)}</h1>${body}
@@ -124,7 +127,7 @@ export async function notifyAccessRequest(env: Env, user: MailUser, admins: Arra
       const name = user.name || user.email;
       return send(env, a.email, t(l, 'mail.request.subject', { name, email: user.email }), t(l, 'mail.request.title'), l, [
         { p: t(l, 'mail.request.body') },
-        { rows: [[t(l, 'mail.request.name'), name], [t(l, 'mail.request.email'), user.email], [t(l, 'mail.request.note'), user.note ? `“${user.note}”` : '-']] },
+        { rows: [[t(l, 'mail.request.name'), name], [t(l, 'mail.request.email'), user.email], [t(l, 'mail.request.note'), user.note ? (l === 'ja' ? `「${user.note}」` : `“${user.note}”`) : '-']] },
         { button: t(l, 'mail.request.button'), href: `${origin(env)}/admin` },
       ]);
     }),

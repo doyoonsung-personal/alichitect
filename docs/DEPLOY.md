@@ -154,7 +154,7 @@ To change only the model key or a secret, use `set-secrets.ps1`; no rollback is 
 
 ## The Claude backup
 
-**Owner's decision: users never see it.** Nothing a browser can see or download names Claude or Anthropic: not the UI in any language, not the stream (statuses carry only a code and a line; no event has a provider or model field, and the first pass's filter-stop `error` event is held back), not `/api/me`, `/api/health`, the HTML pages, the response headers, the JS and CSS bundle (no source maps) or the exported PDF. A finished answer looks like any other: no footer attribution. While the backup works, the revision shows "Finishing the diagram…" (also in Korean and Chinese). Provider, model, cost and error codes stay in the server logs, which only you see. `apps/web` `npm run build` runs `check:dist`, which fails if the bundle ever holds either word.
+**Owner's decision: users never see it.** Nothing a browser can see or download names Claude or Anthropic: not the UI in any language, not the stream (statuses carry only a code and a line; no event has a provider or model field, and the first pass's filter-stop `error` event is held back), not `/api/me`, `/api/health`, the HTML pages, the response headers, the JS and CSS bundle (no source maps) or the exported PDF. A finished answer looks like any other: no footer attribution. While the backup works, the revision shows "Finishing the diagram…" (also in Korean, Chinese and Japanese). Provider, model, cost and error codes stay in the server logs, which only you see. `apps/web` `npm run build` runs `check:dist`, which fails if the bundle ever holds either word.
 
 Model Studio inspects every reply, and sometimes its filter stops a harmless one partway (`DataInspectionFailed`, or `finish_reason` `content_filter`). It depends on the wording: on the live site it stopped 2 of 5 turns in one session, after the first ops had already been drawn, and 0 of about 630 eval conversations. Retrying, or switching to `qwen3.7-max`, meets the same filter. So, when `ANTHROPIC_API_KEY` is set, Claude finishes such a turn:
 
@@ -281,6 +281,8 @@ Use ports 8800 to 8810. The local server and Vite keep 8787 and 5174.
    ```
 
    Migrations run in order: `0001_init.sql`, then `0002_availability.sql` (the per-browser sign-up and code tables), then `0003_rescue_caps.sql` (the Claude backup caps). A local database made before the switch from Google sign-in has the old tables, and the migration list says it is up to date. It holds only local test accounts: delete `apps/worker/.wrangler/state/v3/d1` and run the command again. A local database from the earlier email-and-password build upgrades by itself.
+
+   Japanese brief storage requires `0014_japanese_language.sql` after `0011_bd_briefs.sql` and `0012_bd_discovery.sql` (number `0013` is reserved for design sessions). Apply the complete migration through the normal D1 migration transaction: it rebuilds `bd_briefs`, `bd_brief_versions` and `bd_brief_notes`, preserving discovery fields, existing rows, defaults, foreign keys, indexes and the request-scrubbing trigger. The request ledger stays in place. Run `test/bd-brief-migration.test.ts` before release and confirm Japanese writes and `PRAGMA foreign_key_check` on the target after applying migrations. Japanese support does not enable either gated feature.
 
 2. Create `.dev.vars` in `apps/worker`. It is gitignored. Use dummy values only:
 

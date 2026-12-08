@@ -135,7 +135,7 @@ async function createBriefRoute(request: Request, env: Env, me: UserRow, now: ()
   if (!checked.ok) return invalid(checked.issues);
   const value = checked.value;
   // create-if-absent: an existing brief for this owner+source is returned unchanged (200 for both, documented above)
-  const defaults = { en: 'First customer meeting', ko: '첫 고객 미팅', zh: '首次客户会议' };
+  const defaults = { en: 'First customer meeting', ko: '첫 고객 미팅', zh: '首次客户会议', ja: '初回のお客様ミーティング' };
   try {
     const brief = await repo.createBrief(env.DB, me.id, { id: ids.next('brief'), sourceKey: value.sourceKey, lang: value.lang, now: now(),
       ...(value.snapshot.sourceKind === 'discovery' ? { discovery: { title: value.title?.trim() || defaults[value.lang], snapshot: value.snapshot } } : {}) });

@@ -88,7 +88,7 @@ export async function handleMcp(req: Request, env: Env, ctx: ExecutionContextLik
       title: 'Export the proposal as a PDF',
       description: 'Queue an audience-specific proposal from the saved revision, customer conversation and pricing. Choose client for a customer value proposition or alibaba for an internal solution brief. The proposal writer uses one account writing turn per audience. Optional narrative supplies editorial notes. If status is preparing, give the owner the private link immediately. For local file requests, poll the same inputs after retryAfterSeconds until ready and save the embedded PDF. A completed export is reused.',
       inputSchema: z.object({
-        designId: id, revision, lang: z.enum(['en','ko','zh']), title: z.string().trim().max(180).optional(),
+        designId: id, revision, lang: z.enum(['en','ko','zh','ja']), title: z.string().trim().max(180).optional(),
         audience: z.enum(['client','alibaba']).default('client').describe('Client-facing Alibaba Cloud value proposition, or internal Alibaba personnel solution brief.'),
         customer: z.string().trim().max(160).optional(), narrative: narrative.optional(), includeFile: z.boolean().default(false),
         retryFailed: z.boolean().default(false).describe('Request another writing pass after a failed export.'),
@@ -116,7 +116,7 @@ export async function handleMcp(req: Request, env: Env, ctx: ExecutionContextLik
       description: 'Start the pricing interview for a saved design using the known facts, even when quantities are missing. Use pricingReply to ask the customer the next sizing question; call again with their answer and the latest revision. Returns monthly and one-time USD estimates, assumptions and unpriced items.',
       inputSchema: z.object({
         ask: z.string().trim().min(1).max(2000), designId: id, revision, requestId,
-        lang: z.enum(['en', 'ko', 'zh']).optional().describe('Language of the customer’s pricing conversation.')
+        lang: z.enum(['en', 'ko', 'zh', 'ja']).optional().describe('Language of the customer’s pricing conversation.')
       }), outputSchema, annotations: { idempotentHint: true, destructiveHint: false }
     },
       args => result(changeDesign('estimate_solution', args, env, ctx, auth.user)));

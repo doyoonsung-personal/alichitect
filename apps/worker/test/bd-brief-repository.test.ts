@@ -296,3 +296,21 @@ test('a corrupt content JSON projects to null instead of throwing out of the rep
   assert.equal(await repo.findActiveBySource(env.DB, a.id, 'browser-session', 'sess-1'), null);
   assert.equal(await repo.getPayload(env.DB, a.id, briefId), null);
 });
+
+
+test('Japanese stored briefs retain language, notes and versions and remain owner-scoped', async () => {
+  const { env, a, b } = await setup();
+  const brief = await repo.createBrief(env.DB, a.id, { id: 'ja-brief', sourceKey: 'ja-session', lang: 'ja', now: T0 });
+  assert.equal(brief.lang, 'ja');
+  const content = makeEmptyContent();
+  content.opportunity.text = '業務課題は未確認です。';
+  await repo.saveVersion(env.DB, a.id, brief.id, 0, content, 'edit', { snapshotFingerprint: 'ja-fp', sourceRevision: 2, evidence: ['ja-note'], now: T0 });
+  await repo.addNote(env.DB, a.id, brief.id, { id: 'ja-note', requestId: 'ja-note-request', text: '担当者を確認します。', meetingDate: null, source: null, now: T0 });
+  const payload = await repo.getPayload(env.DB, a.id, brief.id);
+  assert.equal(payload?.brief.lang, 'ja');
+  assert.equal(payload?.versions[0].version, 1);
+  assert.deepEqual(await repo.latestVersionEvidence(env.DB, a.id, brief.id), ['ja-note']);
+  assert.equal(payload?.brief.content.opportunity.text, content.opportunity.text);
+  assert.equal((await repo.listNotes(env.DB, a.id, brief.id))[0].text, '担当者を確認します。');
+  assert.equal(await repo.getPayload(env.DB, b.id, brief.id), null);
+});

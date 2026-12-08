@@ -295,12 +295,19 @@ async function main(): Promise<void> {
     summary.weakPasswordRefused = (await w.page.$eval('.field__error', (el) => el.textContent?.trim()).catch(() => null)) ?? null;
     await shot(w.page, 'signup-weak');
 
-    // the Korean and Chinese sign-in pages
+    // the Korean, Chinese and Japanese authentication pages
     const k = await fresh(browser, 'ko');
     await k.page.goto(`${BASE}/login?lang=ko`, { waitUntil: 'networkidle0' });
     await shot(k.page, 'login-ko');
     await k.page.goto(`${BASE}/signup?lang=zh`, { waitUntil: 'networkidle0' });
     await shot(k.page, 'signup-zh');
+    await k.page.goto(`${BASE}/login?lang=ja`, { waitUntil: 'networkidle0' });
+    await shot(k.page, 'login-ja');
+    await k.page.goto(`${BASE}/signup`, { waitUntil: 'networkidle0' });
+    summary.japaneseLanguagePersists = await k.page.$eval('html', el => el.lang === 'ja');
+    await shot(k.page, 'signup-ja');
+    await k.page.goto(`${BASE}/forgot`, { waitUntil: 'networkidle0' });
+    await shot(k.page, 'forgot-ja');
     summary.headers = await k.page.evaluate(async () => {
       const res = await fetch('/login');
       return { csp: res.headers.get('content-security-policy'), nosniff: res.headers.get('x-content-type-options'), frame: res.headers.get('x-frame-options') };

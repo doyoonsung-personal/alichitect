@@ -103,7 +103,7 @@ try {
     assert.deepEqual(fourth, { status: 400, clearMessage: true });
     summary.fourth = fourth;
   }
-  for (const lang of ['en', 'ko']) {
+  for (const lang of ['en', 'ko', 'zh', 'ja']) {
     for (const width of [1150, 390]) {
       await page.setViewport({ width, height: 900, deviceScaleFactor: 1 });
       await page.goto(base + '/account/keys?lang=' + lang, { waitUntil: 'networkidle0' });
@@ -148,7 +148,7 @@ try {
   await page.goto(base + '/', { waitUntil: 'networkidle0' });
   await page.waitForSelector('.menu--account button');
   await page.click('.menu--account button');
-  assert.equal(await page.$eval('.menu--account a[href="/account/keys"]', el => el.textContent), 'MCP API 키');
+  assert.equal(await page.$eval('.menu--account a[href="/account/keys"]', el => el.textContent), 'MCP API キー');
   await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle0' }), page.click('.menu--account a[href="/account/keys"]')]);
   assert.equal(new URL(page.url()).pathname, '/account/keys');
   summary.menu = 'built SPA account menu opens /account/keys';
