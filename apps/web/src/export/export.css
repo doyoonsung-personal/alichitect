@@ -9,6 +9,7 @@
   max-width: calc(100vw - 16px);
   max-height: calc(100dvh - var(--header-h) - 24px);
   overflow-y: auto;
+  overflow-x: hidden; /* the progress bar sits 1 px past the padding box: without this the panel shows a horizontal scrollbar */
   display: flex;
   flex-direction: column;
   gap: var(--s-4);

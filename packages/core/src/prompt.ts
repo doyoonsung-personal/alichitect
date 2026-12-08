@@ -368,7 +368,7 @@ export function formatRequirements(reqs: readonly string[], constraints: readonl
 
 const BUDGET_RE = /budget|cost|cheap|afford|spend|\$\s?\d|\busd\b|예산|비용|预算|成本|費用|费用|予算|料金|見積もり|月額/i;
 
-export const JAPANESE_STYLE = 'Japanese style: concise, polite business Japanese (です・ます体). Omit reader pronouns. Keep company, product, model and region-id names in Latin script. Use half-width digits and symbols, US dollars (米ドル), Japanese punctuation, and one half-width space between Latin words or numbers and Japanese text.';
+export const JAPANESE_STYLE = 'Japanese style: concise, polite business Japanese (です・ます体). Omit reader pronouns. Keep company, product, model and region-id names in Latin script. Use half-width digits and symbols, US dollars (米ドル), Japanese punctuation, and one half-width space between Latin words or numbers and Japanese text. Use the established Japanese IT terms, usually katakana (ヘルスチェック, トレードオフ), never a Chinese word in their place.';
 
 const SCRIPTS: ReadonlyArray<readonly [string, RegExp]> = [
   ['Korean', /\p{Script=Hangul}/gu],

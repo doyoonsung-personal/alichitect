@@ -445,7 +445,7 @@ function buildWorkflow(mem: SessionMemory, catalog: Catalog, xt: XT, draft?: Pro
     steps: nodes.filter((n) => !n.on && n.kind !== 'trigger' && n.kind !== 'end').map((n) => ({
       id: n.id, label: n.label, text: draft?.steps?.[n.id]?.trim() ?? '',
     })),
-    cost: estimateWorkflow(wf, createModelTable(modelFile as ModelFile), catalog, mem.estimate),
+    cost: estimateWorkflow(wf, createModelTable(modelFile as ModelFile), catalog, mem.estimate, mem.workflowSettings),
     costTitle: xt('workflow.cost'),
     mapping: nodes.filter((n) => n.kind !== 'end').map((n) => ({
       id: n.id, label: n.label, runtime: name(n.runs), service: name(n.product), ...(n.on ? { on: n.on } : {}),

@@ -332,10 +332,11 @@ export function checkProposalRequest(body: unknown): ProposalCheck {
     const audience = own(o, 'audience');
     if (audience !== undefined && audience !== 'client' && audience !== 'alibaba') fail('audience', "expected 'client' or 'alibaba'");
     const pricing = own(o, 'pricing');
-    return { ok: true, value: { sessionId, lang, title, customer, memory: memory(own(o, 'memory'), 'memory'),
+    const memoryValue = memory(own(o, 'memory'), 'memory');
+    return { ok: true, value: { sessionId, lang, title, customer, memory: memoryValue,
       ...(editorialNotes ? { editorialNotes } : {}),
       ...(audience !== undefined ? { audience } : {}),
-      ...(pricing !== undefined ? { pricing: validatePricingSession(pricing) } : {}) } };
+      ...(pricing !== undefined ? { pricing: validatePricingSession(pricing, memoryValue, lang) } : {}) } };
   } catch (e) {
     if (e instanceof Bad) return { ok: false, code: 'bad-request', message: e.message };
     return { ok: false, code: 'bad-request', message: 'invalid request body' };
@@ -352,7 +353,7 @@ export function checkPricingRequest(body: unknown): PricingCheck {
     const ask = str(own(o, 'ask'), 'ask', PRICING_ASK_LIMIT, { nonEmpty: true })!.trim();
     const memoryValue = memory(own(o, 'memory'), 'memory');
     const previous = own(o, 'pricing');
-    const pricing = previous === undefined ? undefined : validatePricingSession(previous);
+    const pricing = previous === undefined ? undefined : validatePricingSession(previous, memoryValue, lang);
     const intent = own(o, 'intent');
     if (intent !== undefined && (intent !== 'review' || !pricing)) fail('intent', 'a review requires a pricing session');
     return { ok: true, value: { sessionId, lang, memory: memoryValue, ask, ...(pricing ? { pricing } : {}), ...(intent === 'review' ? { intent } : {}) } };
