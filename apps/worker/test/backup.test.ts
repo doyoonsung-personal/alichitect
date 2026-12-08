@@ -150,13 +150,13 @@ describe('Worker: the backup', () => {
 describe('Worker: nothing a browser can fetch names the backup vendor', () => {
   const PAGES = ['/', '/login', '/signup', '/verify', '/forgot', '/reset', '/pending', '/account', '/admin', '/api/me', '/api/health', '/robots.txt', '/does-not-exist', '/api/nope'];
 
-  test('every page, API answer and header, signed out, pending, approved and admin, in en, ko and zh, with the backup configured', async () => {
+  test('every page, API answer and header, signed out, pending, approved and admin, in en, ko, zh and ja, with the backup configured', async () => {
     const env = makeEnv({ ANTHROPIC_API_KEY: CLAUDE_KEY, CLAUDE_BACKUP_MODEL: 'claude-opus-5-5' });
     const admin = (await signIn(env, 'dysung.alicloud@gmail.com', { status: 'approved', role: 'admin' })).cookie;
     const member = (await signIn(env, 'member@example.com', { status: 'approved' })).cookie;
     const pending = (await signIn(env, 'pending@example.com', { status: 'pending' })).cookie;
     let seen = 0;
-    for (const lang of ['en', 'ko', 'zh']) {
+    for (const lang of ['en', 'ko', 'zh', 'ja']) {
       for (const [who, cookie] of [['signed out', undefined], ['pending', pending], ['member', member], ['admin', admin]] as const) {
         for (const path of PAGES) {
           const res = await call(env, req(path, { cookie: [cookie, `ab_lang=${lang}`].filter(Boolean).join('; ') }));

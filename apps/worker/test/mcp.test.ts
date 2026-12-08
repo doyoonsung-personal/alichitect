@@ -135,7 +135,7 @@ test('MCP writes the handoff from the saved design, charges once, and pins the p
 
 test('the key page explains remote setup in each language and gives valid client-specific examples', async () => {
   const env = makeEnv(), owner = await signIn(env, 'onboarding@example.org', { status: 'approved' });
-  for (const [lang, title] of [['en', 'Connect an agentic IDE'], ['ko', '에이전트 IDE 연결하기'], ['zh', '连接智能体 IDE']]) {
+  for (const [lang, title] of [['en', 'Connect an agentic IDE'], ['ko', '에이전트 IDE 연결하기'], ['zh', '连接智能体 IDE'], ['ja', 'エージェント対応 IDE を接続']]) {
     const page = await (await call(env, req('/account/keys', { cookie: owner.cookie, headers: { 'Accept-Language': lang } }))).text();
     assert.ok(page.includes(title));
     assert.match(page, /<textarea id="mcp-prompt"[^>]+>[^<]*design_solution[^<]*estimate_solution/);
@@ -345,4 +345,67 @@ test('MCP calls use the ordinary account quota and retries of a rejected call ne
     assert.match(body.result.content[0].text, /quota-exceeded/);
   }
   assert.equal(await turnsToday(env.DB, owner.user.id, Date.now()), 0);
+});
+
+
+test('Japanese MCP input enums, pending and failed PDF pages and cache language identity', async () => {
+  const env = makeEnv();
+  const owner = await signIn(env, 'ja-mcp@example.org', { status: 'approved', lang: 'ja' });
+  const peer = await signIn(env, 'ja-peer@example.org', { status: 'approved' });
+  const token = (await issueKey(env.DB, owner.user.id, 'Japanese', 'write', 30, Date.now()))!;
+  const tools = (await (await call(env, rpc('tools/list', {}, token))).json()).result.tools;
+  for (const name of ['prepare_workshop', 'export_proposal_pdf', 'estimate_solution']) {
+    const tool = tools.find((tool: {name: string}) => tool.name === name);
+    assert.deepEqual(tool.inputSchema.properties.lang.enum, ['en','ko','zh','ja']);
+  }
+  const designId = crypto.randomUUID();
+  const snapshot = JSON.stringify({ title: '顧客ポータル', mode: 'cloud', memory: createMemory(), summary: '構成案です。' });
+  await env.DB.prepare("INSERT INTO mcp_revisions(user_id,request_id,fingerprint,design_id,revision,status,snapshot,created_at) VALUES (?,?,?,?,1,'done',?,?)")
+    .bind(owner.user.id, 'ja-pdf', '', designId, snapshot, Date.now()).run();
+  const invoke = async (lang: string) => (await (await call(env, rpc('tools/call', { name: 'export_proposal_pdf', arguments: { designId, revision: 1, lang } }, token))).json()).result;
+  const japanese = (await invoke('ja')).structuredContent;
+  assert.equal(japanese.status, 'preparing');
+  assert.equal((await invoke('ja')).structuredContent.url, japanese.url);
+  const path = new URL(japanese.url).pathname;
+  const page = await call(env, req(path, { cookie: owner.cookie }));
+  assert.equal(page.status, 202);
+  assert.equal(page.headers.get('Refresh'), '15');
+  assert.match(await page.text(), /<html lang="ja"[\s\S]*提案書を作成中/);
+  assert.equal((await call(env, req(path, { cookie: peer.cookie }))).status, 404);
+  await env.DB.prepare("UPDATE mcp_pdf_exports SET writing_since=NULL,write_error='The writing pass was interrupted.' WHERE user_id=?").bind(owner.user.id).run();
+  const failed = await call(env, req(path, { cookie: owner.cookie }));
+  assert.equal(failed.status, 503);
+  const failedHtml = await failed.text();
+  assert.match(failedHtml, /<h1>提案書を完成できませんでした。エージェントに再試行を依頼してください。<\/h1><p>The writing pass was interrupted\.<\/p>/,
+    'as in the other languages, the stored reason follows the localized heading');
+  const english = (await invoke('en')).structuredContent;
+  assert.notEqual(english.url, japanese.url, 'different language gets a different report cache key');
+  assert.equal(await turnsToday(env.DB, owner.user.id, Date.now()), 0, 'queuing does not spend a writing turn');
+});
+
+test('Japanese workflow words select workflow mode, cloud instructions take precedence, and pricing retains the account language', async () => {
+  const env = makeEnv(), { user } = await signIn(env, 'ja-design@example.org', { status: 'approved', lang: 'ja' });
+  const memory = createMemory();
+  memory.turns = [{ role: 'user', text: '在庫を確認してください。' }, { role: 'assistant', text: '月の処理件数を教えてください。' }];
+  const modes: string[] = [];
+  const runners = {
+    turn: async (request: Request) => {
+      modes.push((await request.json()).mode);
+      return Response.json({ type: 'commit', memory, changes: '+review' });
+    },
+    price: async (request: Request) => {
+      assert.equal((await request.json()).lang, 'ja');
+      return Response.json({ pricing: { designKey: pricingDesignKey(memory), messages: [{ role: 'assistant', text: '処理時間を確認してください。' }],
+        estimate: { currency: 'USD', monthlyUsd: null, oneTimeUsd: null, items: [], assumptions: [], unknowns: [] } } });
+    },
+  };
+  let design;
+  for (const [i, ask] of ['ワークフローを作成', '業務フローを作成', '自動化を検討', '購入には承認が必要', 'クラウドアーキテクチャで承認ワークフローを構成'].entries()) {
+    design = await changeDesign('design_solution', { ask, requestId: 'ja-mode-' + i }, env, makeCtx(), user, runners);
+  }
+  // "Automation" alone stays the cloud default, as it does in English, Korean and Chinese.
+  assert.deepEqual(modes, ['workflow', 'workflow', 'cloud', 'workflow', 'cloud']);
+  assert.ok(design);
+  const priced = await changeDesign('estimate_solution', { ask: 'Use the current scope', requestId: 'ja-price', designId: design.designId, revision: design.revision }, env, makeCtx(), user, runners);
+  assert.equal(priced.pricingReply, '処理時間を確認してください。');
 });

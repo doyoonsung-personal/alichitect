@@ -146,3 +146,20 @@ test('legacy snapshots without optional context arrays still produce a workshop 
   assert.deepEqual(brief.snapshot.assumptions, []);
   assert.deepEqual(brief.snapshot.constraints, []);
 });
+
+
+test('Japanese workshop schemas, explicit selection and account fallback preserve the evidence', async () => {
+  const { env, owner, designId, memory } = await fixture();
+  for (const args of [{ designId }, { designId, lang: 'ja' as const }]) {
+    const result = await prepareWorkshop(env, { ...owner.user, lang: 'ja' }, args);
+    assert.equal(result.lang, 'ja');
+    assert.ok(workshopInputSchema.safeParse(args).success);
+    assert.ok(workshopOutputSchema.safeParse(result).success);
+    assert.match(result.authoring.instructions[0], /Japanese.*です・ます.*USD/);
+    assert.match(result.discussion[0].question as string, /ミーティング/);
+    assert.ok(result.authoring.suggestedOutline.every(line => /[ぁ-んァ-ヶ一-龯]/.test(line)));
+    assert.deepEqual(result.snapshot.workflow, memory.workflow);
+    assert.equal(result.snapshot.pricing.status, 'current');
+  }
+  assert.equal((await prepareWorkshop(env, { ...owner.user, lang: 'ja' }, { designId, lang: 'en' })).lang, 'en');
+});

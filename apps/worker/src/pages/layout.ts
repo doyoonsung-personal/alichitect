@@ -18,6 +18,7 @@ const LOGO: Record<Lang, { file: string; w: number }> = {
   en: { file: '/brand/alibaba-cloud-logo-en.svg', w: 237 },
   ko: { file: '/brand/alibaba-cloud-logo-en.svg', w: 237 },
   zh: { file: '/brand/alibaba-cloud-logo-zh.svg', w: 135 },
+  ja: { file: '/brand/alibaba-cloud-logo-en.svg', w: 237 },
 };
 
 export function shell(c: PageCtx, o: { title: string; bodyClass: string; body: string; previewRelease?: boolean }): string {
@@ -50,7 +51,7 @@ export function lockup(c: PageCtx, size: 'landing' | 'header', o: { href?: strin
   return `<${tag} class="lockup lockup--${size}">${inner}</${tag}>`;
 }
 
-/** EN | 한국어 | 中文 as links that set the language (the server stores the choice in a cookie). */
+/** Language links that set the language (the server stores the choice in a cookie). */
 export function langSwitch(c: PageCtx): string {
   const links = LANGS.map((l) => {
     const u = new URL(c.here, 'https://x.invalid');
@@ -83,7 +84,7 @@ const fmts = new Map<Lang, Intl.DateTimeFormat>();
 function formatUtc(lang: Lang, ms: number): string {
   let f = fmts.get(lang);
   if (!f) {
-    f = new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : lang === 'ko' ? 'ko-KR' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
+    f = new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : lang === 'ko' ? 'ko-KR' : lang === 'ja' ? 'ja-JP' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
     fmts.set(lang, f);
   }
   return `${f.format(new Date(ms))} UTC`;

@@ -97,7 +97,7 @@ function parseJson<T>(s: string | null): T | null {
   }
 }
 
-const isLang = (v: string): v is Lang => v === 'en' || v === 'ko' || v === 'zh';
+const isLang = (v: string): v is Lang => v === 'en' || v === 'ko' || v === 'zh' || v === 'ja';
 const isOrigin = (v: string): v is VersionOrigin => v === 'initial' || v === 'generated' || v === 'edit' || v === 'notes-review';
 const isRequestState = (v: string): v is RequestRow['state'] => v === 'in-progress' || v === 'completed' || v === 'failed';
 

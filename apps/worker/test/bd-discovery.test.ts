@@ -12,7 +12,7 @@ const snapshot = (key = 'first-meeting'): BriefSnapshot => ({ schemaVersion: 1, 
 const prefix = '/api/features/bd-brief';
 
 test('0012 preserves existing briefs, notes, versions, cached candidates and host data with FKs enabled', async () => {
-  const env = makeEnv({ DB: makeD1Without('0012_') });
+  const env = makeEnv({ DB: makeD1Without('0012_', '0014_') });
   const a = await makeUser(env, 'migration@example.org', { status: 'approved' });
   const d = env.DB.sqlite;
   d.prepare(`INSERT INTO bd_briefs(id,owner_id,source_kind,source_key,lang,version,content,created_at,updated_at) VALUES('old',?,'browser-session','s','ko',1,?,1,2)`).run(a.id, JSON.stringify(makeEmptyContent()));
@@ -79,4 +79,20 @@ test('empty discovery survives create, generate, explicit save and reopen withou
   assert.deepEqual(env.DB.sqlite.prepare('SELECT * FROM usage').all(), before);
   assert.equal((await call(`/briefs/${brief.id}`, 'DELETE')).status, 204);
   assert.deepEqual((await (await call('/discovery-briefs')).json() as { briefs: unknown[] }).briefs, []);
+});
+
+
+test('Japanese discovery starts with its localized title and persists its Japanese snapshot', async () => {
+  const env = makeEnv({ BD_BRIEF_ENABLED: '1', BD_BRIEF_ALLOWLIST: 'ja-discovery@example.org' });
+  const user = await makeUser(env, 'ja-discovery@example.org', { status: 'approved' });
+  const source = { ...snapshot('ja-meeting'), lang: 'ja' as const };
+  const request = req(prefix + '/briefs', { method: 'POST', type: 'application/json', body: JSON.stringify({ sourceKey: 'ja-meeting', lang: 'ja', snapshot: source }) });
+  const ctx = makeCtx();
+  const res = await handleBdBrief(request, env, ctx, user, new URL(request.url));
+  await ctx.flush();
+  assert.equal(res.status, 200);
+  const { brief } = await res.json() as { brief: BriefRecord };
+  assert.equal(brief.discovery?.title, '初回のお客様ミーティング');
+  assert.equal(brief.discovery?.snapshot.lang, 'ja');
+  assert.equal((await findActiveBySource(env.DB, user.id, 'discovery', 'ja-meeting'))?.lang, 'ja');
 });

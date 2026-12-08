@@ -83,7 +83,7 @@ test('management shows the localized active count, metadata and collapsed histor
   for (let i = 0; i < 2; i++) await legacyKey(env, owner.user.id, `Revoked ${i}`, now - 1, now);
   await legacyKey(env, owner.user.id, 'Expired example', now - 2, null, now - 1);
   await env.DB.prepare('UPDATE mcp_keys SET last_used_at=? WHERE user_id=? AND name=?').bind(now, owner.user.id, 'Active <1>').run();
-  for (const lang of ['en', 'ko', 'zh'] as const) {
+  for (const lang of ['en', 'ko', 'zh', 'ja'] as const) {
     const html = await page(env, owner.cookie, lang);
     assert.ok(html.includes(translate(lang, 'mcp.activeCount', { count: 3, max: 3 })));
     assert.ok(html.indexOf('id="mcp-active"') < html.indexOf('id="mcp-create"'));
