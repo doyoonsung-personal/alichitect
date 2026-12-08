@@ -6,6 +6,7 @@ import type { EstimateEdit } from '../workflow/settings.ts';
 import type { StringKey } from '../i18n/t.ts';
 import { usd, monthlyUsd, workflowCostDrivers, unitText, costLineLabel, assumptionText, unpricedReason } from '../workflow/panel-model.ts';
 import type { CostDriver } from '../workflow/panel-model.ts';
+import { modelScopeLabel } from '@ali/core/models.ts';
 export function WorkflowCost(p: WorkflowCostProps) {
   const { t, estimate: e } = p;
   const drivers = workflowCostDrivers(p.workflow, p.estimateSettings, e, t);
@@ -15,6 +16,8 @@ export function WorkflowCost(p: WorkflowCostProps) {
     <p>{t('workflow.cost.oneRun', { trigger: e.oneRun.map((id) => p.workflow.nodes[id])
       .filter((n) => n?.kind === 'trigger').map((n) => n.label).join(', ') || t('workflow.unspecified') })}</p>
     <p>{t('workflow.cost.runsValue', { value: e.runsPerMonth.toLocaleString(p.lang) })}</p>
+    {!!e.priceBasis?.length && <p>{t('workflow.cost.priceBasis', { value: e.priceBasis.map(b =>
+      `${b.region} · ${modelScopeLabel(b.scope, b.region)} · ${b.asOf}`).join('; ') })}</p>}
     <table><thead><tr><th></th><th>{t('workflow.cost.perRun')}</th><th>{t('workflow.cost.perMonth')}</th></tr></thead>
       <tbody>{(['typical', 'upper'] as const).map((s) => <tr key={s}>
         <th scope="row">{t('workflow.cost.' + s as 'workflow.cost.typical')}</th>

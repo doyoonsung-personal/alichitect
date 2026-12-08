@@ -29,3 +29,12 @@ test('opening questions use the known region or configuration in each language',
     assert.equal(startPricing(design('Qwen3.8'), lang).messages[0].text, t('pricing.askFleet'));
   }
 });
+
+test('opening prices prefer the drawn deployment and ninth-generation references in thin regions', () => {
+  const memory = design('We previously used Singapore');
+  memory.graph.groups.region = { id: 'region', kind: 'region', label: 'London', parent: null };
+  assert.equal(regionalEcsExample(memory)?.region, 'eu-west-1');
+  assert.match(regionalEcsExample(memory)!.description, /ecs\.g9i\.large/);
+  memory.turns[0].text += ' ecs.g9i.large';
+  assert.ok(openingRates(memory).every(r => r.region === 'eu-west-1'));
+});

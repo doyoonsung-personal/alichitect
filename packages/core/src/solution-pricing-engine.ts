@@ -1,6 +1,6 @@
 import { complete, QWEN_HIGH_REASONING } from './llm.ts';
 import type { Catalog } from './types.ts';
-import { infrastructureRatesForContext } from './infrastructure-rates.ts';
+import { infrastructureRatesForContext, pricingPlacementRegions } from './infrastructure-rates.ts';
 import { offeringRates } from './solution-offering-rates.ts';
 import { regionMentions } from './regions.ts';
 import modelsFile from '../catalog/models.json' with { type: 'json' };
@@ -39,7 +39,7 @@ const workflowTerms = {
 
 function workflowReference(req: PricingRequest, catalog: Catalog) {
   if (!req.memory.workflow || Object.keys(req.memory.workflow.nodes).length === 0) return undefined;
-  const w = estimateWorkflow(req.memory.workflow, models, catalog, req.memory.estimate);
+  const w = estimateWorkflow(req.memory.workflow, models, catalog, req.memory.estimate, req.memory.workflowSettings);
   if (!w.lines.length) return undefined;
   return { typicalUsdPerRun: w.typical.perRunUsd, upperUsdPerRun: w.upper.perRunUsd,
     runsPerMonth: w.runsPerMonth, volumeIsDefault: req.memory.estimate?.runsPerMonth === undefined,
@@ -99,6 +99,8 @@ export class PricingTurnError extends Error {
 export async function runPricingTurn(req: PricingRequest, catalog: Catalog, opts: {
   apiKey: string; baseUrl?: string; signal?: AbortSignal; fetchImpl?: typeof fetch;
 }): Promise<{ pricing: PricingSession; costUsd: number }> {
+  if (req.pricing) req = { ...req, pricing: { ...req.pricing,
+    estimate: calculateSolutionEstimate(req.pricing.estimate, req.memory, req.lang) } };
   const cached = cachedPricingReview(req);
   if (cached) return { pricing: cached, costUsd: 0 };
   const m = req.memory;
@@ -109,10 +111,10 @@ export async function runPricingTurn(req: PricingRequest, catalog: Catalog, opts
   const scope = JSON.stringify({ graph: m.graph, workflow: m.workflow, placement: m.workflowSettings, constraints: m.constraints,
     requirements: m.requirements, originalBrief: m.turns.find(t => t.role === 'user')?.text, turns: m.turns.slice(-6), pricing: req.pricing?.messages, ask: req.ask });
   const activeTopics = scope.toLowerCase();
-  const rates = [...infrastructureRatesForContext(scope), ...offeringRates.filter(rate =>
+  const rates = [...infrastructureRatesForContext(scope, m), ...offeringRates.filter(rate =>
     rate.product === 'ai-guardrails' ? /guardrail|가드레일|护栏/i.test(activeTopics) : activeTopics.includes(rate.product.split('-')[0]))];
   const stale = !!req.pricing && req.pricing.designKey !== designKey;
-  const previous = req.pricing?.estimate;
+  const previous = req.pricing ? calculateSolutionEstimate(req.pricing.estimate, m, req.lang) : undefined;
   const base = stale ? undefined : previous;
   const context = {
     language: req.lang, requirements: m.requirements, constraints: m.constraints, assumptions: m.assumptions, questions: m.questions,
@@ -166,7 +168,7 @@ export async function runPricingTurn(req: PricingRequest, catalog: Catalog, opts
 
   function estimateFromEdits(raw: Record<string, unknown>) {
     const edits = applyPricingEdits(base, raw);
-    let estimate = calculateSolutionEstimate({ ...edits, items: normalizeRows(edits.items, workflowUsage, req) });
+    let estimate = calculateSolutionEstimate({ ...edits, items: normalizeRows(edits.items, workflowUsage, req) }, m, req.lang);
     const foreign = estimate.items.filter(needsUsdRate);
     if (foreign.length) {
       const labels = foreign.map(item => item.label).join(', ').slice(0, 300);
@@ -181,7 +183,8 @@ export async function runPricingTurn(req: PricingRequest, catalog: Catalog, opts
       ...(m.workflowSettings?.region ? [m.workflowSettings.region] : []),
       ...m.turns.filter(t => t.role === 'user').map(t => t.text),
       ...(req.pricing?.messages.filter(t => t.role === 'user').map(t => t.text) ?? [])].join('\n');
-    const regions = new Set(regionMentions(confirmedScope));
+    const placed = pricingPlacementRegions(m);
+    const regions = new Set(placed.length ? placed : regionMentions(confirmedScope));
     const inferredRegions = new Set<string>();
     for (const item of estimate.items) {
       if (item.basis === 'catalog') {

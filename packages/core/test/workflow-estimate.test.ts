@@ -25,7 +25,7 @@ const graph = (nodes: WorkflowNode[], edges?: WorkflowEdge[]): WorkflowGraph => 
 });
 const table = (tiers: PriceTier[] = [{ in: 1, out: 2 }], extra: Partial<ModelEntry> = {}) => createModelTable({
   version: 'test', scope: 'international', tools: [...models.tools.values()],
-  models: [{ ...models.models[0], id: 'test', price: { unit: 'mtok', tiers }, ...extra }],
+  models: [{ ...models.models[0], id: 'test', scopes: undefined, price: { unit: 'mtok', tiers }, ...extra }],
 });
 const fixtureDir = new URL('./fixtures/workflows/', import.meta.url);
 function fixture(file: string): WorkflowGraph {
@@ -42,7 +42,7 @@ test('Wan video output costs 15 seconds times $0.10 = $1.50 per run, with a 30-s
   close(e.typical.perRunUsd, 1.50); close(e.upper.perRunUsd, 6);
   close(e.typical.monthlyUsd, 150); close(e.upper.monthlyUsd, 600);
   assert.deepEqual(e.unpriced, []); assert.equal(e.lines[0].unit, 'second');
-  assert.match(e.lines[0].source, /NOTES Video models: wan3.0-video/);
+  assert.match(e.lines[0].source, /https:\/\/www.alibabacloud.com\/help\/en\/model-studio\/model-pricing/);
   assert.ok(e.assumptions.some((a) => /one output clip.*15 s at 720P.*30 s at 1080P/.test(a.text)));
   assert.ok(e.assumptions.some((a) => /no promotional, free-quota or batch deductions/.test(a.text)));
   assert.ok(!e.assumptions.some((a) => /thinking|input tokens|output tokens/.test(a.text)));
@@ -303,13 +303,13 @@ test('unpriced resources and fixed monthly capacity stay outside per-run and mon
   assert.deepEqual(e.latency.humanWaits, ['d']);
 });
 
-test('global keeps International prices; human waits break automated paths; modalities are unpriced', () => {
+test('models without Global fall back to International; human waits break automated paths; modalities are unpriced', () => {
   const wf = graph([node('a'), node('b', { kind: 'human', ai: undefined }), node('c'), node('d')]);
   const international = estimateWorkflow(wf, unitModel, catalog, costSettings);
   const global = estimateWorkflow(wf, unitModel, catalog, { ...costSettings, scope: 'global' });
   assert.deepEqual(global.typical, international.typical);
   assert.equal(global.scope, 'global');
-  assert.ok(global.assumptions.some((a) => a.text.includes('Global is usually lower')));
+  assert.ok(global.assumptions.some((a) => a.text.includes('scope switched to International')));
   assert.equal(global.latency.modelStepsOnLongestPath, 2);
   for (const task of ['see', 'transcribe', 'speak', 'create'] as WorkflowTask[]) {
     const e = estimateWorkflow(graph([node('a', { task, ai: 'qwen3.7-plus' })]), models, catalog);
