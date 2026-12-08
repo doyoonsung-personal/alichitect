@@ -8,7 +8,7 @@ import { loadCatalog } from '../../../packages/core/src/catalog-node.ts';
 import { DEFAULT_BASE_URL, createCacheTracker } from '../../../packages/core/src/llm.ts';
 import { buildSystemPrompt, createMemory } from '../../../packages/core/src/prompt.ts';
 import { createClaudeBackup } from '../../../packages/core/src/claude.ts';
-import { FATAL_COPY, fatalMessage } from '../src/messages.ts';
+import { FATAL_COPY, STATUS_COPY, PROPOSAL_FATAL_COPY, PROPOSAL_STATUS_COPY, fatalMessage, langOf } from '../src/messages.ts';
 import type { Lang } from '../src/messages.ts';
 import { executeTurn } from '../src/turn.ts';
 import type { TurnDeps, WireEvent } from '../src/turn.ts';
@@ -76,7 +76,7 @@ const REST = [line({ t: 'node', id: 'db', product: 'rds', label: 'DB' }), line({
 const claudeOk: Handler = (c) => sse(c, claudeText(REST));
 const claudeHttp = (status: number, type: string): Handler => () => new Response(JSON.stringify({ type: 'error', error: { type, message: 'upstream says no' } }), { status, headers: { 'content-type': 'application/json' } });
 
-const ASKS: Record<Lang, string> = { en: 'a web tier with a database', ko: '싱가포르에 웹 서비스와 데이터베이스를 설계해 주세요', zh: '请在新加坡设计一个带数据库的网站' };
+const ASKS: Record<Lang, string> = { en: 'a web tier with a database', ko: '싱가포르에 웹 서비스와 데이터베이스를 설계해 주세요', zh: '请在新加坡设计一个带数据库的网站', ja: 'シンガポールにデータベース付きのウェブサービスを設計してください。' };
 
 async function run(ask: string, fetchImpl: typeof fetch, over: Partial<TurnDeps> = {}) {
   const events: WireEvent[] = [];
@@ -102,10 +102,22 @@ async function run(ask: string, fetchImpl: typeof fetch, over: Partial<TurnDeps>
 }
 
 describe('the fatal when the second pass cannot be used', () => {
-  test('both new codes have English, Korean and Chinese copy, distinct from content-filtered and from each other', () => {
-    const script: Record<Lang, RegExp> = { en: /[A-Za-z]/, ko: /[가-힣]/, zh: /[一-鿿]/ };
+  test('all 34 server messages include Japanese and detected Japanese stays Japanese', () => {
+    const rows = [FATAL_COPY, STATUS_COPY, PROPOSAL_FATAL_COPY, PROPOSAL_STATUS_COPY].flatMap(table => Object.values(table));
+    assert.equal(rows.length, 34);
+    for (const row of rows) {
+      assert.deepEqual(Object.keys(row).sort(), ['en', 'ja', 'ko', 'zh']);
+      assert.match(row.ja, /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u);
+      assert.doesNotMatch(row.ja, /claude|anthropic|qwen|openai/i);
+    }
+    for (const lang of ['en', 'ko', 'zh', 'ja'] as const) assert.equal(langOf(ASKS[lang]), lang);
+    assert.equal(langOf('Bonjour'), 'en');
+  });
+
+  test('both new codes have English, Korean, Chinese and Japanese copy, distinct from content-filtered and from each other', () => {
+    const script: Record<Lang, RegExp> = { en: /[A-Za-z]/, ko: /[가-힣]/, zh: /[一-鿿]/, ja: /[\p{Script=Hiragana}\p{Script=Katakana}]/u };
     for (const code of ['request-limit', 'not-completed']) {
-      for (const lang of ['en', 'ko', 'zh'] as Lang[]) {
+      for (const lang of ['en', 'ko', 'zh', 'ja'] as Lang[]) {
         const m = fatalMessage(code, lang);
         assert.notEqual(m, fatalMessage('unknown', lang), `${code}/${lang} is its own message`);
         assert.notEqual(m, fatalMessage('content-filtered', lang));
@@ -113,13 +125,13 @@ describe('the fatal when the second pass cannot be used', () => {
         assert.doesNotMatch(m, /claude|anthropic|backup|model|filter|qwen/i, 'the words name nobody and say nothing about a second pass');
       }
     }
-    for (const lang of ['en', 'ko', 'zh'] as Lang[]) assert.notEqual(FATAL_COPY['request-limit'][lang], FATAL_COPY['not-completed'][lang]);
+    for (const lang of ['en', 'ko', 'zh', 'ja'] as Lang[]) assert.notEqual(FATAL_COPY['request-limit'][lang], FATAL_COPY['not-completed'][lang]);
     assert.match(FATAL_COPY['request-limit'].en, /tomorrow/i, 'the daily limit keeps its meaning');
   });
 
   test('a cap that blocks the rescue: fatal backup-limit in the language of the ask, Claude never called, no status line', async () => {
     for (const qwen of [qwenFilteredHttp, qwenFilteredMid]) {
-      for (const lang of ['en', 'ko', 'zh'] as Lang[]) {
+      for (const lang of ['en', 'ko', 'zh', 'ja'] as Lang[]) {
         const calls: Call[] = [];
         const { out, events, fatal } = await run(ASKS[lang], router([qwen], [claudeOk], calls), { backupGate: () => ({ ok: false, reason: 'limit', detail: 'user-cap' }) });
         assert.equal(out.outcome, 'fatal');

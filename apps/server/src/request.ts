@@ -325,7 +325,7 @@ export function checkProposalRequest(body: unknown): ProposalCheck {
     const sessionId = own(o, 'sessionId');
     if (typeof sessionId !== 'string' || !SESSION_RE.test(sessionId)) fail('sessionId', `expected 1-${LIMITS.sessionId} characters of A-Z, a-z, 0-9, _ or -`);
     const lang = own(o, 'lang');
-    if (lang !== 'en' && lang !== 'ko' && lang !== 'zh') fail('lang', "expected 'en', 'ko' or 'zh'");
+    if (lang !== 'en' && lang !== 'ko' && lang !== 'zh' && lang !== 'ja') fail('lang', "expected 'en', 'ko', 'zh' or 'ja'");
     const title = str(own(o, 'title') ?? '', 'title', LIMITS.proposalTitle)!;
     const customer = str(own(o, 'customer') ?? '', 'customer', LIMITS.proposalCustomer)!;
     const editorialNotes = str(own(o, 'editorialNotes'), 'editorialNotes', 12000, { optional: true });
@@ -348,7 +348,7 @@ export function checkPricingRequest(body: unknown): PricingCheck {
     const o = obj(body, 'body');
     const sessionId = own(o, 'sessionId');
     if (typeof sessionId !== 'string' || !SESSION_RE.test(sessionId)) fail('sessionId', 'invalid session id');
-    const lang = choice(own(o, 'lang'), 'lang', ['en', 'ko', 'zh']);
+    const lang = choice(own(o, 'lang'), 'lang', ['en', 'ko', 'zh', 'ja']);
     const ask = str(own(o, 'ask'), 'ask', PRICING_ASK_LIMIT, { nonEmpty: true })!.trim();
     const memoryValue = memory(own(o, 'memory'), 'memory');
     const previous = own(o, 'pricing');

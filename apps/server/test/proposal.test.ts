@@ -323,6 +323,15 @@ describe('checkProposalRequest and the end event', () => {
     assert.ok(!bad.ok && /customer/.test(bad.message));
     const lang = checkProposalRequest({ ...proposal(), lang: 'EN' });
     assert.ok(!lang.ok && /lang/.test(lang.message));
+    for (const lang of ['en', 'ko', 'zh', 'ja'] as const) {
+      const checked = checkProposalRequest(proposal({ lang }));
+      assert.ok(checked.ok);
+      assert.equal(checked.value.lang, lang);
+    }
+    for (const lang of ['fr', 'JA', 'ja-JP', '', null]) {
+      const checked = checkProposalRequest({ ...proposal(), lang });
+      assert.ok(!checked.ok && /lang/.test(checked.message));
+    }
   });
 
   test('proposalEndEvent: done, timeouts, failures, and nothing when the browser left', () => {

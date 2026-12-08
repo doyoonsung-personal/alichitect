@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadCatalog } from '../src/catalog-node.ts';
-import { calculateSolutionEstimate, pricingDesignKey, validatePricingSession, type PricingRequest } from '../src/solution-pricing.ts';
+import { calculateSolutionEstimate, pricingDesignKey, pricingReviewKey, validatePricingSession, type PricingRequest } from '../src/solution-pricing.ts';
 import { PricingTurnError, runPricingTurn } from '../src/solution-pricing-engine.ts';
 import type { SessionMemory } from '../src/types.ts';
 
@@ -114,6 +114,54 @@ test('Max reviews the current figures once and a new pricing answer invalidates 
   assert.deepEqual(correction.pricing.estimate.items, previous.estimate.items);
   assert.equal(validatePricingSession({ ...cached.pricing, estimate: correction.pricing.estimate }).review, undefined);
   await assert.rejects(runPricingTurn({ ...reviewReq, memory: { ...memory, requirements: [] } }, cat, { apiKey: 'test', fetchImpl: async () => assert.fail() }), PricingTurnError);
+});
+
+test('reviews round-trip and cache in all four languages while unsupported stored languages are discarded', async () => {
+  const previous = validatePricingSession({ designKey: pricingDesignKey(memory), messages: [],
+    estimate: { items: [quote], assumptions: [], unknowns: [] } });
+  for (const lang of ['en', 'ko', 'zh', 'ja'] as const) {
+    const reviewReq = { ...req, lang, pricing: previous, intent: 'review' as const };
+    const result = await runPricingTurn(reviewReq, cat, { apiKey: 'test', fetchImpl: model(JSON.stringify({ reply: '確認が必要な事項を確認してください。' }), {
+      observe(body) {
+        const messages = body.messages as Array<{ role: string; content: string }>;
+        assert.equal(JSON.parse(messages.find(message => message.role === 'user')!.content).language, lang);
+      },
+    }) });
+    const restored = validatePricingSession(JSON.parse(JSON.stringify(result.pricing)));
+    assert.equal(restored.review?.lang, lang);
+    assert.equal(restored.review?.key, pricingReviewKey(restored, lang));
+    const cached = await runPricingTurn({ ...reviewReq, pricing: restored }, cat, { apiKey: 'test', fetchImpl: async () => assert.fail('cached review called the model') });
+    assert.equal(cached.costUsd, 0);
+    assert.deepEqual(cached.pricing.review, restored.review);
+    assert.equal(validatePricingSession({ ...restored, review: { ...restored.review, lang: 'fr' } }).review, undefined);
+    assert.equal(validatePricingSession({ ...restored, review: { ...restored.review, key: 'stale' } }).review, undefined);
+  }
+});
+
+test('Japanese pricing notes preserve USD confirmation, allowances and regional assumptions', async () => {
+  const graph = { ...memory.graph, groups: { sg: { id: 'sg', kind: 'region' as const, label: 'Singapore', parent: null } } };
+  const result = await runPricingTurn({ ...req, lang: 'ja', ask: 'KRW 100 per GB', memory: { ...memory, graph, turns: [], requirements: [] } }, cat, {
+    apiKey: 'test', fetchImpl: model(JSON.stringify({ reply: '単価を確認してください。', changes: [
+      { ...quote, unitUsd: 100, source: 'KRW 100 per GB' },
+      { ...quote, label: 'Temporary labor', unitUsd: 125, source: 'USD 125 per GB' },
+      { ...ecs, quantity: 730 },
+    ] })),
+  });
+  assert.match(result.pricing.estimate.unknowns[0], /米ドル建ての単価または換算額/);
+  assert.equal(result.pricing.estimate.items[0].basis, 'assumption');
+  assert.equal(result.pricing.estimate.items[0].source, '計画用の前提です。提供元にこの単価を確認してください。');
+  assert.equal(result.pricing.estimate.assumptions[0], 'ap-southeast-1 のリージョン料金を前提としています。デプロイ先を確認してください。');
+  assert.equal(result.pricing.estimate.currency, 'USD');
+});
+
+test('Japanese scenario labels retain monthly and one-time USD subtotals', async () => {
+  const previous = validatePricingSession({ designKey: pricingDesignKey(memory), messages: [],
+    estimate: { items: [quote], assumptions: [], unknowns: [] } });
+  const result = await runPricingTurn({ ...req, lang: 'ja', ask: 'Compare the current and subscription scenarios.', pricing: previous }, cat, {
+    apiKey: 'test', fetchImpl: model(JSON.stringify({ reply: '単価を確認してください。', changes: [{ ...ecs, rateId: 'sg-g7-large-subscription', quantity: 1 }] })),
+  });
+  assert.deepEqual(result.pricing.estimate, previous.estimate);
+  assert.match(result.pricing.messages.at(-1)!.text, /シナリオ小計\n月額 · USD[^\n]+\n一時費用 · USD[^\n]*160\.00/);
 });
 
 test('a fee quoted only in won stays unpriced until a USD equivalent is available', async () => {

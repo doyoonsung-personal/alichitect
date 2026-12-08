@@ -35,7 +35,7 @@ export interface PricingSession {
 }
 export interface PricingRequest {
   sessionId: string;
-  lang: 'en' | 'ko' | 'zh';
+  lang: 'en' | 'ko' | 'zh' | 'ja';
   memory: SessionMemory;
   ask: string;
   pricing?: PricingSession;
@@ -156,7 +156,7 @@ export function validatePricingSession(value: unknown): PricingSession {
   const session: PricingSession = { messages, estimate: calculateSolutionEstimate(raw.estimate), designKey };
   if (raw.review != null) {
     const review = record(raw.review);
-    if ((review.lang === 'en' || review.lang === 'ko' || review.lang === 'zh') && review.key === pricingReviewKey(session, review.lang)) {
+    if ((review.lang === 'en' || review.lang === 'ko' || review.lang === 'zh' || review.lang === 'ja') && review.key === pricingReviewKey(session, review.lang)) {
       session.review = { lang: review.lang, key: review.key, text: text(review.text, 4000) };
     }
   }

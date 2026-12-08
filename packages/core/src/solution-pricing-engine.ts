@@ -33,6 +33,8 @@ const workflowTerms = {
     allowance: '예산 수립용 가정입니다. 공급자에게 단가를 확인해 주세요.' },
   zh: { unit: '次工作流运行', source: '按已保存的工作流设置，从费用面板取典型场景的每次运行用量小计。不包含未计价服务或固定容量。',
     allowance: '预算假设。请向供应商确认此单价。' },
+  ja: { unit: 'ワークフロー実行', source: '保存済みのワークフロー設定に基づき、費用パネルで算定した標準シナリオの 1 回の実行あたりの使用量小計です。未算定のサービスと固定容量は含みません。',
+    allowance: '計画用の前提です。提供元にこの単価を確認してください。' },
 } as const;
 
 function workflowReference(req: PricingRequest, catalog: Catalog) {
@@ -148,7 +150,8 @@ export async function runPricingTurn(req: PricingRequest, catalog: Catalog, opts
       if (Array.isArray(raw.changes) && raw.changes.length) {
         const projected = estimateFromEdits(raw);
         const labels = { en: ['Scenario subtotal', 'Monthly', 'One-time', 'Unpriced'],
-          ko: ['시나리오 소계', '월 비용', '일회성 비용', '미산정'], zh: ['情景小计', '每月', '一次性', '未计价'] }[req.lang];
+          ko: ['시나리오 소계', '월 비용', '일회성 비용', '미산정'], zh: ['情景小计', '每月', '一次性', '未计价'],
+          ja: ['シナリオ小計', '月額', '一時費用', '未算定'] }[req.lang];
         const usd = new Intl.NumberFormat(req.lang, { style: 'currency', currency: 'USD', currencyDisplay: 'code' });
         const amount = (n: number | null) => n === null ? labels[3] : usd.format(n);
         reply += '\n\n' + labels[0] + '\n' + labels[1] + ' · ' + amount(projected.monthlyUsd) + '\n' + labels[2] + ' · ' + amount(projected.oneTimeUsd);
@@ -169,7 +172,8 @@ export async function runPricingTurn(req: PricingRequest, catalog: Catalog, opts
       const labels = foreign.map(item => item.label).join(', ').slice(0, 300);
       const note = { en: 'Confirm a USD unit price or conversion for ' + labels + '.',
         ko: labels + ' 항목의 미국 달러 단가 또는 환산 금액을 확인해 주세요.',
-        zh: '请确认以下项目的美元单价或换算金额：' + labels + '。' }[req.lang];
+        zh: '请确认以下项目的美元单价或换算金额：' + labels + '。',
+        ja: labels + ' の米ドル建ての単価または換算額を確認してください。' }[req.lang];
       estimate = calculateSolutionEstimate({ ...estimate, items: estimate.items.filter(item => !foreign.includes(item)),
         unknowns: [note, ...estimate.unknowns].slice(0, 24) });
     }
@@ -197,7 +201,8 @@ export async function runPricingTurn(req: PricingRequest, catalog: Catalog, opts
       const locations = [...inferredRegions].join(', ');
       const note = { en: 'Regional pricing assumes ' + locations + '. Confirm the deployment location.',
         ko: locations + ' 리전의 요금을 가정했습니다. 배포할 위치를 확인해 주세요.',
-        zh: '估算假设使用 ' + locations + ' 的区域价格。请确认部署位置。' }[req.lang];
+        zh: '估算假设使用 ' + locations + ' 的区域价格。请确认部署位置。',
+        ja: locations + ' のリージョン料金を前提としています。デプロイ先を確認してください。' }[req.lang];
       estimate.assumptions = [note, ...estimate.assumptions.filter(a => a !== note)].slice(0, 24);
     }
     return estimate;

@@ -523,6 +523,39 @@ describe('lintSection', () => {
     assert.equal(lint({ k: 'why', product: 'rds', text: '彻底消除结算页面的阻塞。' }, zh), 'hard absolute');
     assert.equal(lint({ k: 'why', product: 'rds', text: '跨境零售大促期间降低结算阻塞的风险。' }, zh), null);
   });
+  for (const text of [
+    '安定した運用を保証します。',
+    '注文を必ず保存します。',
+    '障害は絶対に発生しません。',
+    '注文を確実に保存します。',
+    'データ損失はゼロです。',
+    'ダウンタイムをゼロにします。',
+    'ゼロのデータ損失を実現します。',
+    '無停止で運用できます。',
+    '注文は一切失われない設計です。',
+    'データは一切失われません。',
+    '可用性は 100% です。',
+    '可用性は１００％です。',
+  ]) test(`Japanese absolute promise is refused: ${text}`, () => {
+    const ctx = proposalCtx(request({ lang: 'ja' }), CAT);
+    assert.equal(lint({ k: 'why', product: 'rds', text }, ctx), 'hard absolute');
+  });
+
+  for (const text of [
+    '複数のゾーンに分散し、障害の影響を減らします。',
+    'ゼロトラストの考え方に基づき、アクセスを確認します。',
+    'この構成が必ずしも最適とは限らないため、負荷試験で確認します。',
+  ]) test(`ordinary Japanese prose remains accepted: ${text}`, () => {
+    const ctx = proposalCtx(request({ lang: 'ja' }), CAT);
+    assert.equal(ctx.lang, 'ja');
+    const section: ProposalSection = { k: 'why', product: 'rds', text };
+    assert.equal(lint(section, ctx), null);
+    assert.deepEqual(parseProposalLine(line(section), ctx), section);
+    const draft = assembleDraft([section], ctx);
+    assert.equal(draft.lang, 'ja');
+    assert.equal(draft.why.rds, text);
+  });
+
   test('prices and other parts of the document: refused when no product of the design has a catalog price', () => {
     assert.equal(CTX.hasPrice, false);
     assert.equal(lint({ k: 'next', text: 'Review the catalog prices attached below to approve the estimated monthly budget.' }), 'hard price');
@@ -661,9 +694,15 @@ describe('buildProposalMessages', () => {
     assert.deepEqual(CTX.products, PRODUCTS);
   });
 
-  test('Korean and Chinese drafts are asked in their business register', () => {
+  test('Korean, Chinese and Japanese drafts are asked in their business register', () => {
     assert.match(String(buildProposalMessages(request({ lang: 'ko' }), CAT)[1].content), /WRITE IN: Korean, in the formal 합니다체/);
     assert.match(String(buildProposalMessages(request({ lang: 'zh' }), CAT)[1].content), /WRITE IN: Simplified Chinese/);
+    const ja = String(buildProposalMessages(request({ lang: 'ja' }), CAT)[1].content);
+    assert.match(ja, /WRITE IN: Japanese/);
+    assert.match(ja, /です・ます体/);
+    assert.match(ja, /120 Japanese characters/);
+    assert.match(ja, /names in Latin script/);
+    assert.match(ja, /US dollars/);
   });
 
   test('a long history is trimmed from the middle: the first customer message and the last six entries stay', () => {

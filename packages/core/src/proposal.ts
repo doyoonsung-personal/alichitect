@@ -121,7 +121,7 @@ export function proposalCtx(req: ProposalRequest, catalog: Catalog): ProposalCtx
   // "Elastic Compute Service (ECS)" is also written "Elastic Compute Service" and "ECS"
   const names = [...new Set(entries.flatMap((e) => [e.name, e.name.replace(/\s*\([^)]*\)$/, ''), e.short]).map((n) => n.trim()).filter((n) => Array.from(n).length >= 2))];
   return {
-    lang: req.lang === 'ko' || req.lang === 'zh' ? req.lang : 'en',
+    lang: req.lang === 'ko' || req.lang === 'zh' || req.lang === 'ja' ? req.lang : 'en',
     audience: req.audience ?? 'client',
     authored: req.audience !== undefined,
     products,
@@ -329,6 +329,7 @@ const ABSOLUTE: Record<ProposalCtx['lang'], RegExp> = {
   en: /\b(?:never|zero(?!-trust)\b|instant(?:ly)?\b|in seconds\b|guarantee[sd]?\b|eliminat\w*|always\b(?!-on)|without (?:any )?interruption|(?:every|all) components?\b|(?:does|do|will) not (?:drop|lose|go down|fail|crash|stall)\b|no (?:order|orders|downtime|risk|outage|outages|sale|sales)\b(?! (?:is |are )?(?:needed|required)))|100 ?%/i,
   ko: /제거|해소|완전히|절대|즉시|보장|없앱|원천 ?차단/,
   zh: /彻底|消除|杜绝|绝不|瞬间|不再|万无一失|百分之百|100 ?%|零(?:停机|宕机|风险|丢失|丢单|延迟|故障|中断)/,
+  ja: /保証|必ず(?!しも)|絶対|確実に|無停止|(?:損失|喪失|消失|停止時間|ダウンタイム|障害|中断)(?:が|は|を)?\s*ゼロ|ゼロ(?:の)?(?:データ)?(?:損失|喪失|消失|停止時間|ダウンタイム|障害|中断)|一切[^。！？\n]{0,24}(?:ない|ません)|100 ?%|１００[ 　]?％/,
 };
 const PRICE_ALWAYS = /\b(?:attached|appendix|enclosed|(?:listed|shown|see|set out|detailed) below)\b|아래(?:의|에)? ?(?:표|내용|참고)|첨부|附件|附录|见下|如下表/i;
 // In a workflow an agent's tools are "attached" (첨부된 도구): only an attached document or file is a cross-reference.
