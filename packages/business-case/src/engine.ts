@@ -171,7 +171,7 @@ export function calculateBusinessCase(document: BusinessCaseDocument): BusinessC
 export function validateExplanation(value: unknown): BusinessCaseExplanation | null {
   if (!object(value)) return null;
   const plain = (v: unknown, max: number): v is string => text(v, max, true)
-    && !/[\p{N}\p{Sc}%<>]|```|\b(?:USD|KRW|CNY|RMB|EUR|dollars?|euros?|yuan)\b/iu.test(v);
+    && !/[\p{N}\p{Sc}%％<>]|```|\b(?:USD|KRW|CNY|RMB|EUR|JPY|dollars?|euros?|yuan)\b|米?ドル|(?:[〇零一二三四五六七八九十百千万億兆壱弐参拾]+\s*[万億兆]?\s*円)|日本円/iu.test(v);
   if (!plain(value.summary, 900)) return null;
   const list = (v: unknown): v is string[] => Array.isArray(v) && v.length >= 1 && v.length <= 5 && v.every(x => plain(x, 500));
   if (!list(value.questions) || !list(value.validationSteps)) return null;

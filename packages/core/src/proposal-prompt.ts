@@ -108,7 +108,7 @@ export function designProducts(input: Graph, catalog: Catalog, workflow?: Workfl
 // ---------- the correction prefix and quotable text ----------
 
 /** The assumption editor's correction prefix in each UI language (apps/web i18n asm.answerAsk / asm.suggestAsk). */
-const CORRECTION_PREFIX = /^\s*(?:About the assumption\s*“[^”]*”|가정\s*“[^”]*”에 대해|关于假设\s*“[^”]*”)\s*[:：]\s*/u;
+const CORRECTION_PREFIX = /^\s*(?:About the assumption\s*“[^”]*”|가정\s*“[^”]*”에 대해|关于假设\s*“[^”]*”|前提「[^」]*」について)\s*[:：]\s*/u;
 
 /** A customer message without the quoted assumption of a correction: the quote is the architect's words, not the customer's. */
 export function customerWords(text: string): string {
@@ -117,7 +117,7 @@ export function customerWords(text: string): string {
 
 // ---------- token estimate ----------
 
-const CJK_RE = /[\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]/gu;
+const CJK_RE = /[\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff\uff61-\uff9f\p{Script=Han}]/gu;
 
 /** Rough token count for budgeting: one per CJK character, one per 3.5 other characters. */
 export function estimateProposalTokens(text: string): number {
@@ -147,7 +147,7 @@ export function regionWords(s: string): string {
 }
 
 /** Customer words that ask for data to stay in a place (any UI language): only then is a region a residency requirement. */
-export const RESIDENCY_ASK = /resid|stays? in\b|must not leave|never leave|밖으로|국외|해외로|境内|出境|不出|留在/i;
+export const RESIDENCY_ASK = /resid|stays? in\b|must not leave|never leave|밖으로|국외|해외로|境内|出境|不出|留在|データ所在地|データ(?:の)?保管場所|(?:国内|国外|海外)(?:保存|保管|転送|移転|移行)|(?:国外|海外)(?:へ|への|に)(?:の)?(?:転送|移転|移行)|(?:内|のみ|だけ)(?:に|で)(?:データを)?(?:保存|保管|格納|処理)|(?:から|外に)(?:出さない|出してはいけない|持ち出さない)/i;
 
 interface HistoryLine {
   turn: number;

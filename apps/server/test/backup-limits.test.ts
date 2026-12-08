@@ -206,3 +206,13 @@ describe('what the wire carries about Claude', () => {
     assert.deepEqual(out.backupLog.filter((e) => e.type === 'error').map((e) => (e as { code: string }).code), ['overloaded']);
   });
 });
+
+test('short Japanese and Latin product requests retain Japanese server fatal messages', async () => {
+  for(const ask of ['WAFも','Alibaba Cloud ECS ALB と RDS','ﾃﾞｰﾀを保存']) {
+    assert.equal(langOf(ask),'ja');
+    const calls: Call[]=[];
+    const {out,fatal}=await run(ask,router([qwenFilteredHttp],[claudeOk],calls),{backupGate:()=>({ok:false,reason:'limit',detail:'user-cap'})});
+    assert.equal(out.lang,'ja');
+    assert.equal(fatal?.message,fatalMessage('request-limit','ja'));
+  }
+});

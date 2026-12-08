@@ -561,7 +561,7 @@ test('summary counts workflow diagrams, separates modes and reports the five wor
 
 test('the cloud system prompt remains pinned', () => {
   assert.equal(createHash('sha256').update(buildSystemPrompt(catalog)).digest('hex'),
-    '998fab223daba0a4407930f0f6f61e90cf100d7783ca4b13008636526d049313');
+    'f2d2fe6f0d06770d5948a4ca1b8785791205859a2f2e52f91d9b7791b6f749c8');
 });
 
 test('C16: model approve and action takeover cannot satisfy human tasks', () => {

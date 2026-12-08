@@ -103,7 +103,7 @@ function toNonNegativeNumber(v: unknown, fallback: number): number {
   return fallback;
 }
 
-const LANG_VALUES: readonly string[] = ['en', 'ko', 'zh'];
+const LANG_VALUES: readonly string[] = ['en', 'ko', 'zh', 'ja'];
 const PRICING_STATUSES: readonly string[] = ['missing', 'current', 'stale'];
 
 function normalizePricing(raw: unknown): SnapshotPricing {

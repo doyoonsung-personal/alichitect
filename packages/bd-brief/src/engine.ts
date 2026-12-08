@@ -193,9 +193,10 @@ type Attempt =
  * of every qualitative claim. Financial arithmetic belongs to pricing/business
  * case, and job titles must not be presented as individual person names. */
 function modelGroundingIssues(value: BriefContent | ProposedChange[]): string[] {
-  const serialized = JSON.stringify(value);
-  const amount = /(?:[$€£₩¥￥]|\b(?:USD|KRW|CNY|RMB|EUR)\b)\s*[\d０-９]|[\d０-９][\d０-９.,]*(?:\s*(?:[kmb]|thousand|million|만|억|천|千|万|亿))?\s*(?:\b(?:USD|KRW|CNY|RMB|EUR|dollars?|euros?|yuan)\b|달러|원|美元|人民币|元)/iu;
-  const issues = amount.test(serialized) ? ['Model prose must not contain monetary amounts; refer to the separate pricing panel without quoting figures.'] : [];
+  const serialized = JSON.stringify(value).normalize('NFKC');
+  const amount = /(?:[$€£₩¥￥]|\b(?:USD|KRW|CNY|RMB|EUR|JPY)\b)\s*[\d０-９]|[\d０-９][\d０-９.,]*(?:\s*(?:[kmb]|thousand|million|만|억|천|千|万|亿))?\s*(?:\b(?:USD|KRW|CNY|RMB|EUR|JPY|dollars?|euros?|yuan)\b|달러|원|美元|人民币|元|円|米?ドル)/iu;
+  const japaneseAmount = /(?:\d+(?:[.,]\d+)*|[〇零一二三四五六七八九十百千万億兆壱弐参拾]+)\s*[万億兆]?\s*(?:円|米?ドル)|(?:削減|節約|ROI|投資利益率)[^。]{0,12}[\d〇零一二三四五六七八九十百]+\s*%|[\d〇零一二三四五六七八九十百]+\s*%[^。]{0,12}(?:削減|節約|ROI|投資利益率)/iu;
+  const issues = amount.test(serialized) || japaneseAmount.test(serialized) ? ['Model prose must not contain monetary amounts; refer to the separate pricing panel without quoting figures.'] : [];
   if (!Array.isArray(value)) for (const person of value.stakeholders) {
     if (person.kind === 'named' && /^(?:C[EFITO]O|CISO|CDO|SA|BD|CEO|CFO|CTO|CIO|COO)$/i.test(person.name?.trim() ?? '')) {
       issues.push('Job titles such as CTO/CFO are suggested-role stakeholders with name null, not named people.');

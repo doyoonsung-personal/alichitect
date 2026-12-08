@@ -1341,3 +1341,52 @@ test('live export: the cloud proposal still refuses a bare "attached" cross-refe
   assert.equal(lintSection({ k: 'tradeoff', text: 'Pricing is in the attached sheet.' }, proposalCtx(request(), CAT))?.rule, 'price');
   assert.equal(lintSection({ k: 'tradeoff', text: 'Details are attached.' }, proposalCtx(request(), CAT))?.rule, 'price');
 });
+
+describe('Japanese proposal grounding', () => {
+  const ctx = () => proposalCtx(request({lang:'ja', audience:'client'}), CAT);
+  const section = (text:string): ProposalSection => ({k:'section',title:'設計の説明',text});
+  test('Japanese money forms are rejected in every authored field; counters and qualitative cost prose stay valid', () => {
+    for (const amount of ['100円','3万円','2億円','三万円','一億円','３０，０００円','500ドル','500米ドル','三万米ドル','JPY 500','￥５００']) {
+      for(const part of [section('費用は '+amount+' です。'), {k:'next' as const,text:amount}, {k:'section' as const,title:'説明',text:'確認します。',points:[{title:'詳細',text:amount}]}]) {
+        assert.equal(lintSection(part,ctx())?.rule,'price',amount);
+      }
+    }
+    for(const text of ['三件を確認します。','三人で確認します。','三回確認します。','3つの候補を比較します。','費用は使用量によって変わります。','円滑に運用します。']) assert.equal(lintSection(section(text),ctx()),null,text);
+  });
+  test('Japanese attached documents and appendix claims are blocked while attached workflow tools remain valid', () => {
+    for(const text of ['添付資料を参照してください。','添付した見積もりを参照してください。','付録に記載しています。','別紙を参照してください。','下記の表に記載しています。']){
+      assert.equal(lintSection(section(text),ctx())?.rule,'price',text);
+      assert.equal(lintSection(section(text),{...ctx(),workflow:true})?.rule,'price',text);
+    }
+    for(const text of ['レビュー用の資料を作成します。','エージェントに添付したツールを呼び出します。']) assert.equal(lintSection(section(text),{...ctx(),workflow:true}),null,text);
+  });
+  test('Japanese copied price labels and unsupported budget vocabulary are blocked with negative controls', () => {
+    for(const label of ['料金','価格','単価']) assert.equal(lintSection(section(label+'：個別確認'),ctx())?.rule,'price',label);
+    const noPrice={...ctx(),authored:false,hasPrice:false,pricing:'none' as const};
+    for(const text of ['料金を確認します。','予算を確認します。','見積もりを作成します。','月額費用を確認します。']) assert.equal(lintSection(section(text),noPrice)?.rule,'price',text);
+    assert.equal(lintSection(section('運用負担を確認します。'),noPrice),null);
+    assert.equal(lintSection(section('見積もりを確認します。'),{...ctx(),hasPrice:true}),null);
+  });
+  test('Japanese regulation and requirement claims need customer evidence, not the quoted assistant assumption', () => {
+    for(const term of ['法令','規制','準拠','遵守','コンプライアンス','個人情報保護法','要件','義務','必須','データ所在地']){
+      const text=term+'を確認します。';
+      assert.equal(lintSection(section(text),ctx())?.rule,'requirement',term);
+      const grounded={...ctx(),customerWords:term};
+      assert.equal(lintSection(section(text),grounded),null,term+' grounded');
+      const req=request({lang:'ja'});req.memory.turns=[{role:'user',text:'前提「'+term+'」について：その条件は不要です。'}];
+      assert.equal(lintSection(section(text),proposalCtx(req,CAT))?.rule,'requirement',term+' wrapper');
+    }
+    assert.equal(lintSection(section('設計内容を確認します。'),ctx()),null);
+    assert.equal(lintSection(section('データ所在地の要件を確認します。'),{...ctx(),customerWords:'日本国内で保存してください。'}),null);
+  });
+  test('Japanese author attribution is blocked without rejecting a workflow that produces documents', () => {
+    for(const text of ['この提案書は AI が作成しました。','本文書は自動生成されました。','作成者：AI','執筆者：AI','著者：AI','AI によって生成された報告書です。']){
+      assert.equal(lintSection(section(text),{...ctx(),workflow:true})?.rule,'model',text);
+    }
+    for(const text of ['このワークフローは提案書を作成します。','顧客向けの報告書を生成します。']) assert.equal(lintSection(section(text),{...ctx(),workflow:true}),null,text);
+  });
+  test('Japanese absolute promises are rejected; measured aims and non-promise words are allowed', () => {
+    for(const text of ['完全に防止します。','即座に復旧します。','瞬時に復旧します。','１００％の可用性です。']) assert.equal(lintSection(section(text),ctx())?.rule,'absolute',text);
+    for(const text of ['復旧時間の短縮を目指します。','必ずしも改善するとは限りません。']) assert.equal(lintSection(section(text),ctx()),null,text);
+  });
+});

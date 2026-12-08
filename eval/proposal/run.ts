@@ -1,6 +1,6 @@
 // Live check of the proposal writer (packages/core/src/proposal.ts) against the real Model Studio API.
 //
-//   node eval/proposal/run.ts --id ticketing --ask "first message" [--correct "answer to the first assumption"] [--ask "..."] [--lang en|ko|zh]
+//   node eval/proposal/run.ts --id ticketing --ask "first message" [--correct "answer to the first assumption"] [--ask "..."] [--lang en|ko|zh|ja]
 //   node eval/proposal/run.ts --session eval/proposal/sessions/ticketing.json [--lang ko] [--id ticketing-ko]
 //
 // The first form builds a session by running real turns (the local server's executeTurn over core runTurn, exactly as
@@ -63,6 +63,7 @@ async function main(): Promise<void> {
   if (!apiKey) throw new Error('DASHSCOPE_API_KEY is not set');
   const catalog = loadCatalog();
   const lang = (str(flags.lang) ?? 'en') as ProposalRequest['lang'];
+  if (!['en', 'ko', 'zh', 'ja'].includes(lang)) throw new Error('lang must be en, ko, zh or ja');
   const sessionFile = str(flags.session);
   const id = str(flags.id) ?? (sessionFile ? `${path.basename(sessionFile, '.json')}-${lang}` : `draft-${Date.now()}`);
   const label = `proposal-${id}`;

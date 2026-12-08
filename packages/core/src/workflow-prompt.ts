@@ -3,7 +3,7 @@ import type { Catalog, SessionMemory, WorkflowEdge, WorkflowGraph, WorkflowGroup
 import type { ModelTable } from './models.ts';
 import { approvalRuleText } from './approval.ts';
 import { isRecommendable, PROMPT_ROW_FORMAT } from './catalog.ts';
-import { detectReplyLanguage, fence, formatAssumptions, formatQuestions, formatRequirements } from './prompt.ts';
+import { detectReplyLanguage, JAPANESE_STYLE, fence, formatAssumptions, formatQuestions, formatRequirements } from './prompt.ts';
 import { makeLink, makeStep } from './workflow.ts';
 
 // Fixed subset: all recommendable international rows in these six lanes, plus these runtime, messaging and support ids.
@@ -296,6 +296,7 @@ export function workflowUserContent(memory: SessionMemory, ask: string): string 
   if (Object.keys(memory.graph.nodes).length) parts.push('A cloud deployment diagram exists for this session.');
   const text = fence(ask.trim());
   const lang = detectReplyLanguage(text);
+  if (lang === 'Japanese') parts.push(JAPANESE_STYLE);
   if (lang) parts.push(`REPLY LANGUAGE: ${lang}`);
   parts.push(`USER MESSAGE:\n<user_message>\n${text}\n</user_message>`);
   return parts.join('\n\n');

@@ -219,9 +219,9 @@ const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 // ---------- say lines ----------
 
-/** Words that move, store or keep a copy of data somewhere (English, Korean, Chinese). */
+/** Words that move, store or keep a copy of data somewhere (English, Korean, Chinese, Japanese). */
 const DATA_WORDS =
-  /\b(?:replicat\w*|replicas?|back(?:s|ed|ing)?[\s-]?up\w*|backups?|cop(?:y|ies|ied|ying)|disaster[\s-]recovery|fail(?:s|ed|ing)?[\s-]?over\w*|migrat\w*|sync(?:s|ed|ing)?|synchroni[sz]\w*|stor(?:e|es|ed|ing|age)|standby|mirror\w*|secondary|snapshots?|archiv\w*|forward(?:s|ed|ing)?|retention|(?:send|sends|sent|sending|ship|ships|shipped|shipping|push|pushes|pushed|upload|uploads|uploaded|export|exports|exported|transfer|transfers|transferred|stream|streams|streamed)\s+(?:\w+\s+){0,3}(?:data|records|logs?|backups?|snapshots?|files|copies|archives?|events|messages|datasets?|objects?)|mov(?:e|es|ed|ing)\s+(?:\w+\s+){0,2}(?:data|records|backups|files|copies)|aggregat\w*|stream(?:s|ed|ing)?|push(?:es|ed|ing)?|ship(?:s|ped|ping)?|export\w*|ingest\w*|extract\w*|passive|located|situated|housed|hosted|deployed|maintain\w*|vault|warehouse|data[\s-]?lake|shadow|active[\s-]active|balanced|distributed|kept|keep(?:s|ing)?\s+(?:all\s+)?(?:\w+\s+){0,2}(?:data|records|backups))\b|복제|백업|복사|재해\s?복구|장애\s?조치|페일오버|마이그레이션|이관|동기화|저장|아카이브|스냅샷|보관|스탠바이|미러링|사본|전송|옮[겨기깁겼]|이전(?:했|합|하)|대기\s?(?:인스턴스|서버|DB|데이터베이스|사이트|환경|노드)|复制|複製|备份|備份|拷贝|拷貝|容灾|容災|灾备|災備|灾难恢复|災難恢復|灾难复原|災難復原|待命|待机|待機|切换到|切換到|故障转移|故障轉移|迁移|遷移|同步|存储|存儲|存放|保存|副本|备用|備用|转移|轉移|移动到|移動到|移到|传输|傳輸|归档|歸檔|备援|備援|传送|傳送|发送|發送|推送|写入|寫入|放到|放在|抽取|汇聚|匯聚|传至|傳至|传到|傳到|分发|分發|建立|维护|維護|搭建|热备|熱備|冷备|冷備|影子|数据湖|數據湖|位于|位於|设在|設在|设于|設於|建在|落地|落在|灌入|加载|加載|导入|導入|导出|導出|聚合|넘기|넘겨|아카이빙|스트리밍|전달|전환|구축|배치|분산|적재|수집|위치|호스팅|포워딩|포워드|내보내|내보낸|덤프|이중화|보조|转发|轉發|转送|镜像|鏡像|发往|發往|发到|發到|送往|送到|转至|轉至|转入|轉入|发出|發出/gi;
+  /\b(?:replicat\w*|replicas?|back(?:s|ed|ing)?[\s-]?up\w*|backups?|cop(?:y|ies|ied|ying)|disaster[\s-]recovery|fail(?:s|ed|ing)?[\s-]?over\w*|migrat\w*|sync(?:s|ed|ing)?|synchroni[sz]\w*|stor(?:e|es|ed|ing|age)|standby|mirror\w*|secondary|snapshots?|archiv\w*|forward(?:s|ed|ing)?|retention|(?:send|sends|sent|sending|ship|ships|shipped|shipping|push|pushes|pushed|upload|uploads|uploaded|export|exports|exported|transfer|transfers|transferred|stream|streams|streamed)\s+(?:\w+\s+){0,3}(?:data|records|logs?|backups?|snapshots?|files|copies|archives?|events|messages|datasets?|objects?)|mov(?:e|es|ed|ing)\s+(?:\w+\s+){0,2}(?:data|records|backups|files|copies)|aggregat\w*|stream(?:s|ed|ing)?|push(?:es|ed|ing)?|ship(?:s|ped|ping)?|export\w*|ingest\w*|extract\w*|passive|located|situated|housed|hosted|deployed|maintain\w*|vault|warehouse|data[\s-]?lake|shadow|active[\s-]active|balanced|distributed|kept|keep(?:s|ing)?\s+(?:all\s+)?(?:\w+\s+){0,2}(?:data|records|backups))\b|복제|백업|복사|재해\s?복구|장애\s?조치|페일오버|마이그레이션|이관|동기화|저장|아카이브|스냅샷|보관|스탠바이|미러링|사본|전송|옮[겨기깁겼]|이전(?:했|합|하)|대기\s?(?:인스턴스|서버|DB|데이터베이스|사이트|환경|노드)|复制|複製|备份|備份|拷贝|拷貝|容灾|容災|灾备|災備|灾难恢复|災難恢復|灾难复原|災難復原|待命|待机|待機|切换到|切換到|故障转移|故障轉移|迁移|遷移|同步|存储|存儲|存放|保存|副本|备用|備用|转移|轉移|移动到|移動到|移到|传输|傳輸|归档|歸檔|备援|備援|传送|傳送|发送|發送|推送|写入|寫入|放到|放在|抽取|汇聚|匯聚|传至|傳至|传到|傳到|分发|分發|建立|维护|維護|搭建|热备|熱備|冷备|冷備|影子|数据湖|數據湖|位于|位於|设在|設在|设于|設於|建在|落地|落在|灌入|加载|加載|导入|導入|导出|導出|聚合|넘기|넘겨|아카이빙|스트리밍|전달|전환|구축|배치|분산|적재|수집|위치|호스팅|포워딩|포워드|내보내|내보낸|덤프|이중화|보조|转发|轉發|转送|镜像|鏡像|发往|發往|发到|發到|送往|送到|转至|轉至|转入|轉入|发出|發出|保管|格納|レプリケーション|バックアップ|転送|移行|移転|デプロイ|処理|(?<=[\u3041-\u309f])(?:同期|配置)|(?:同期|配置)(?=[\u3041-\u309f])/gi;
 
 /** "DR" counts only in upper case (not "Dr." or an id such as dr-db). */
 const DR_WORD = /\bDR\b/g;
@@ -240,6 +240,7 @@ const BENIGN: readonly RegExp[] = [
   /\bzero[\s-]+(?:downtime|data[\s-]loss|loss)\b/gi,
   /\b(?:do|does|did|will|would|can|could|should)(?:\s+not|n['’]t)\s+(?:need|require|cause|incur|add|affect|impact|interrupt|break|lose|block|slow|delay|take)\b/gi,
   /(?:지연|끊김|중단|손실|다운타임|수동\s?작업|수동|장애|중복|오류|문제|걱정|추가\s?비용)\s?(?:없이도|없이|없는|없음)/g,
+  /(?:遅延|停止|中断|ダウンタイム|損失|影響|手動操作)(?:を伴わず|なしで|なく|せずに)|だけでなく/g,
   /不如|与其|與其|不间断|不間斷|无中断|無中斷|无间断|無間斷|不中断|不中斷|不停机|不停機|无损|無損|无缝|無縫|零停机|零停機|无停机|無停機|没有延迟地?|沒有延遲地?|无延迟|無延遲|无感知?|無感知?|不仅|不僅|不但|不只|不光|不止|不同|不影响|不影響|不丢失|不丟失|不会丢失|不會丟失|不会中断|不會中斷|无需人工|無需人工|无需手动|無需手動|无数据丢失|無數據丟失/g,
 ];
 const blank = (clause: string): string => BENIGN.reduce((s, re) => s.replace(re, (m) => ' '.repeat(m.length)), clause);
@@ -264,13 +265,24 @@ const ZH_NEG_BEFORE =
 const ZH_NEG_STRONG = /(?:不会|不會|不能|不可以|不再|不予|不支持|不支援|禁止|避免|严禁|嚴禁|拒绝|拒絕|取消|停止|关闭|關閉|禁用|停用|不要|无需|無需|无法|無法)/;
 const ZH_NEG_AFTER = /^.{0,12}?(?:仅考虑|僅考慮|仅评估|僅評估|暂不|暫不|尚未|还未|還未|仍在评估|仍在評估|而非|而不是|取代|已?(?:禁用|停用|关闭|關閉|取消)|不在|未啟用|未启用|不支持|不支援|不予|不做|不需要|不必|不需|范围外|範圍外|不适用|不適用|不涉及|並未|并未|不採用|不采用|不允许|不允許|不启用|不啟用|被禁止|已禁止|不使用|不会发生|不會發生)/;
 
+// Japanese predicates follow their object. Limit the reach to one action so a later refusal cannot hide an earlier transfer.
+const JA_NEGATIVE = /(?:しない|しません|行わない|行いません|せず|禁止|不可|対象外|見送り|見送(?:る|り|った)|取りやめ|中止|却下|無効|しなかった|していません|されません)/;
+const JA_ACTION_BREAK = /して|しつつ|しながら|および|及び|かつ|また|ただし|一方|しかし|が、/;
+function jaNegated(before: string, after: string): boolean {
+  const preceding = /(?:禁止|不可|対象外|見送り|取りやめ)(?:の|となった|にした)?\s*$/.test(before);
+  const match = JA_NEGATIVE.exec(after.slice(0, 36));
+  const bridge = match ? after.slice(0, match.index) : '';
+  return preceding || !!(match && !JA_ACTION_BREAK.test(bridge)
+    && /^(?:\s|は|が|を|も|の|に|で|と|する|した|される|こと|案|計画|方針|実施|設定|運用)*$/.test(bridge));
+}
+
 /** A clause that rejects what the clause before it proposed ("but rejected immediately", "decided against it", "we confirmed everything stays in Seoul"). */
 const REJECT_NEXT =
   /^\s*(?:(?:but|and|so|yet|though|however|although)\s+)?(?:(?:we|it|they|i|that|this|which|the\s+\w+)\s+)?(?:(?:was|were|is|are|got|been|has\s+been|have\s+been)\s+)?(?:\w+ly\s+)?(?:turned\s+off|switched\s+off|shut\s+down|scrapped|axed|abandoned|decided\s+against|chose\s+not|(?:contains?|carr(?:y|ies)|includ\w+)\s+no\s+(?:customer|personal|user|real)|(?:with|has|have)\s+no\s+(?:customer|personal|user)\s+data|without\s+(?:any\s+)?(?:customer|personal|user)\s+data|(?:does|do)\s+not\s+(?:include|contain|carry)|(?:chose|decided|opted)\s+to\s+(?:keep|stay|remain)|(?:kept|keeping|keep)\s+(?:everything|all|it|the\s+data|data)\s+(?:local|in|inside)|opted\s+(?:against|not)|rejected|declined|dropped|shelved|cancell?ed|ruled\s+out|vetoed|postponed|deferred|abandoned|put\s+on\s+hold|denied|refused|blocked|prohibited|forbidden|(?:\w+\s+){0,3}forced\s+us\s+to\s+(?:keep|stay)|confirmed\s+(?:that\s+)?(?:everything|all|it|the\s+data|data)\s+(?:should\s+|would\s+|will\s+)?(?:stays?|remains?|be\s+kept|be\s+stored))\b/i;
 
 /** The same in Korean and Chinese: the clause after "but" refuses, cancels or confines the plan ("但最终否决了该方案", "최종적으로 철회되었습니다", "싱가포르 단일 리전으로 결정"). */
 const REJECT_NEXT_CJK =
-  /^\s*[^。！？.!?]{0,10}?(?:没有采纳|沒有採納|未采纳|未採納|不采纳|不採納|否决|否決|取消|放弃|放棄|拒绝|拒絕|驳回|駁回|搁置|擱置|撤销|撤銷|作罢|不予|不批准|未批准|不通过|未通过|지\s?않|未采用|未採用|不采用|不採用|未被采用|未实施|未實施|不实施|未落实|不包含|不含|不涉及|不包括|不携带|不攜帶|철회|기각|거절|보류|반려|폐기|수용할\s?수\s?없|수용하지|허용되지|불가능|단일\s?리전|유지하기로|고수하기로|에서만|한정|로\s?제한)/;
+  /^\s*[^。！？.!?]{0,10}?(?:没有采纳|沒有採納|未采纳|未採納|不采纳|不採納|否决|否決|取消|放弃|放棄|拒绝|拒絕|驳回|駁回|搁置|擱置|撤销|撤銷|作罢|不予|不批准|未批准|不通过|未通过|지\s?않|未采用|未採用|不采用|不採用|未被采用|未实施|未實施|不实施|未落实|不包含|不含|不涉及|不包括|不携带|不攜帶|철회|기각|거절|보류|반려|폐기|수용할\s?수\s?없|수용하지|허용되지|불가능|단일\s?리전|유지하기로|고수하기로|에서만|한정|로\s?제한|(?:その|この)?(?:計画|案|方針|提案)(?:は|を)?(?:見送り|見送|取りやめ|中止|却下)|^(?:見送り|取りやめ|中止|却下))/;
 
 /** A clause that is only a negation ("but will not", "not that"): it negates the clause before it. */
 const BARE_NEG =
@@ -278,14 +290,15 @@ const BARE_NEG =
 
 /** "Another region" without naming one: an error with a data word when exactly one region is allowed. */
 const CROSS_REGION =
-  /\b(?:cross[\s-]?region|inter[\s-]?region|multi[\s-]?region|second\s+(?:region|country|site|location|geograph\w+)|another region|other regions?|different regions?|secondary region|standby region|DR region|remote regions?|geo[\s-]?(?:redundan\w*|replicat\w*|distribut\w*)|geographically\s+(?:redundant|distributed|separate\w*)|off[\s-]?site|another\s+(?:country|geograph\w+|continent|data\s?cent(?:er|re)|site)|different\s+(?:country|countries|geograph\w+|continent|data\s?cent(?:er|re))|other\s+(?:countries|geograph\w+|continents)|overseas|abroad|offshore|secondary\s+(?:site|data\s?cent(?:er|re)|location)|multi[\s-]?site|global\s+(?:replication|backup|sync|distribution)|(?:across|in|to)\s+(?:all|every|multiple|several|many)\s+regions)\b|모든\s?리전|여러\s?리전|전\s?세계|全球(?:复制|複製|同步|多地域)|所有(?:区域|地域|區域)|교차\s?리전|리전\s?간|다른\s?(?:리전|지역|국가|나라|대륙)|두 번째 리전|원격\s?(?:리전|지역|사이트)|해외|오프\s?사이트|지리(?:적)?\s?(?:중복|이중화|분산|복제)|글로벌\s?복제|跨地域|跨区域|跨區域|跨国|跨國|异地|異地|另一个地域|另一個地域|第二地域|不同地域|不同地区|不同地區|另一个区域|另一個區域|另一个地区|另一個地區|其他地域|其他区域|其它地域|海外|境外|国外|國外|地理冗余|地理冗餘|地理分布|多地域/i;
+  /\b(?:cross[\s-]?region|inter[\s-]?region|multi[\s-]?region|second\s+(?:region|country|site|location|geograph\w+)|another region|other regions?|different regions?|secondary region|standby region|DR region|remote regions?|geo[\s-]?(?:redundan\w*|replicat\w*|distribut\w*)|geographically\s+(?:redundant|distributed|separate\w*)|off[\s-]?site|another\s+(?:country|geograph\w+|continent|data\s?cent(?:er|re)|site)|different\s+(?:country|countries|geograph\w+|continent|data\s?cent(?:er|re))|other\s+(?:countries|geograph\w+|continents)|overseas|abroad|offshore|secondary\s+(?:site|data\s?cent(?:er|re)|location)|multi[\s-]?site|global\s+(?:replication|backup|sync|distribution)|(?:across|in|to)\s+(?:all|every|multiple|several|many)\s+regions)\b|모든\s?리전|여러\s?리전|전\s?세계|全球(?:复制|複製|同步|多地域)|所有(?:区域|地域|區域)|교차\s?리전|리전\s?간|다른\s?(?:리전|지역|국가|나라|대륙)|두 번째 리전|원격\s?(?:리전|지역|사이트)|해외|오프\s?사이트|지리(?:적)?\s?(?:중복|이중화|분산|복제)|글로벌\s?복제|跨地域|跨区域|跨區域|跨国|跨國|异地|異地|另一个地域|另一個地域|第二地域|不同地域|不同地区|不同地區|另一个区域|另一個區域|另一个地区|另一個地區|其他地域|其他区域|其它地域|海外|境外|国外|國外|地理冗余|地理冗餘|地理分布|多地域|リージョン間|クロスリージョン|マルチリージョン|(?:別|他|異なる|複数|すべて)の?(?:リージョン|地域|国)|国外|地理冗長|遠隔地|オフサイト/i;
 
 /** The clause says the copy stays inside one region (between zones, 同一区域, 동일 리전), so "cross-region" or 异地 there is the contrast, not the plan. */
-const SAME_REGION = /\b(?:never\s+leaves?\s+the\s+(?:country|region)|does\s+not\s+leave|without\s+leaving|same[\s-]region|within\s+(?:the\s+)?(?:same\s+)?(?:region|singapore)|inside\s+(?:the\s+)?(?:same\s+)?region|cross[\s-]zone|multi[\s-]?az|between\s+zones)\b|리전\s?내|(?:반출|유출|이동|전송)\s?없이|동일\s?리전|같은\s?리전|동일\s?지역|가용\s?영역\s?간|(?<!不)同一(?:个)?(?:区域|地域|地区|區域|地區)|(?<!不)同(?:区域|地域|地区|區域|地區)|同城|跨可用区|跨可用區|可用区之间|可用區之間/i;
+const SAME_REGION = /\b(?:never\s+leaves?\s+the\s+(?:country|region)|does\s+not\s+leave|without\s+leaving|same[\s-]region|within\s+(?:the\s+)?(?:same\s+)?(?:region|singapore)|inside\s+(?:the\s+)?(?:same\s+)?region|cross[\s-]zone|multi[\s-]?az|between\s+zones)\b|리전\s?내|(?:반출|유출|이동|전송)\s?없이|동일\s?리전|같은\s?리전|동일\s?지역|가용\s?영역\s?간|(?<!不)同一(?:个)?(?:区域|地域|地区|區域|地區)|(?<!不)同(?:区域|地域|地区|區域|地區)|同城|跨可用区|跨可用區|可用区之间|可用區之間|(?<!不)(?:同一|同じ)(?:リージョン|地域)|単一リージョン|リージョン内|ゾーン間/i;
 
 /** The first cross-region phrase in a clause that the clause does not negate or confine to one region; `blank`ed text is used for negation. */
 function crossRegionIn(clause: string): boolean {
-  if (SAME_REGION.test(clause)) return false;
+  const japanese = /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(clause);
+  if (!japanese && SAME_REGION.test(clause)) return false;
   const re = new RegExp(CROSS_REGION.source, 'gi');
   const s = blank(clause);
   for (let m = re.exec(clause); m; m = re.exec(clause)) {
@@ -294,6 +307,8 @@ function crossRegionIn(clause: string): boolean {
     const negated =
       EN_NEG_BEFORE.test(before.split(/\s+/).filter(Boolean).slice(-4).join(' ')) ||
       INSTEAD_BEFORE.test(before) ||
+      (japanese && jaNegated(before, after)) ||
+      (japanese && /^(?:へ|に|は|で|を|の)*(?:ではなく|でなく|ではない|出さない|出ず|持ち出さない|転送しない|移転しない)/.test(after)) ||
       ZH_NEG_BEFORE.test(before.trimEnd().slice(-10)) ||
       ZH_NEG_STRONG.test(before.trimEnd().slice(-16)) ||
       KO_NEG_BEFORE.test(before) ||
@@ -309,6 +324,8 @@ const PEOPLE_EN = '(?:parents?(?!\\s+(?:facilit\\w+|sites?|data\\s?cent\\w+|regi
 const USERS_BEFORE = new RegExp(`\\b${PEOPLE_EN}\\s+(?:(?:located\\s+|based\\s+|living\\s+|working\\s+)?(?:in|from|across|within|at|of|near)\\s+)(?:the\\s+)?$`, 'i');
 const USERS_AFTER = new RegExp(`^(?:['’]s)?\\s+${PEOPLE_EN}\\b`, 'i');
 const USERS_AFTER_CJK = /^(?:의|에서\s?오는|에\s?있는|발|쪽|지역|현지|的|地区的|地區的|境内的|境內的)?\s?(?:사용자|고객|유저|이용자|시장|트래픽|팀|직원|방문자|소비자|요청|거래처|파트너|用户|用戶|客户|客戶|使用者|市场|市場|流量|团队|團隊|员工|員工|访客|訪客|请求|請求|消费者|消費者)/;
+const USERS_AFTER_JA = /^(?:の|にいる|に住む|在住の|からの|に拠点を置く)\s*(?:ユーザー|利用者|顧客|お客様|社員|従業員|チーム|本社|支社|支店|事務所|市場|リクエスト)/;
+const USERS_BEFORE_JA = /(?:ユーザー|利用者|顧客|お客様|社員|従業員|チーム|本社|支社|支店|事務所)(?:は|が|の所在地は|の拠点は)\s*$/;
 const USERS_BEFORE_CJK = /(?:来自|來自|(?:客户端?|客戶端?|用户端?|用戶端?|员工|員工|团队|團隊|办公室|辦公室|分公司|总部|總部|访客|訪客)(?:位于|位於|在|设在|設在|都在|多在))$/;
 
 /**
@@ -316,27 +333,28 @@ const USERS_BEFORE_CJK = /(?:来自|來自|(?:客户端?|客戶端?|用户端?|�
  * plan. The negator must touch the region name; "do not replicate to Tokyo" is handled by the data word's own negation.
  */
 const REGION_RULED_BEFORE = /(?:\b(?:instead\s+of|rather\s+than|other\s+than|not|except(?:\s+for)?|excluding|as\s+opposed\s+to|versus|vs\.?)\s+(?:the\s+|in\s+|to\s+|into\s+|at\s+)?|(?:而不是|不是|而非|并非|並非|除了|除去|而不)\s*(?:在|到|于|於)?)$/i;
+const REGION_RULED_AFTER_JA = /^\s*(?:ではなく|でなく|以外|を除く|を除外|の代わりに|は対象外|は見送り)/;
 const REGION_RULED_AFTER = /^\s*(?:이|가|은|는|을|를|에|로|으로)?\s*(?:대신|말고|아니라|아닌|제외)/;
 
 function ruledOut(clause: string, m: RegionMention): boolean {
   const folded = foldText(clause);
-  return REGION_RULED_BEFORE.test(folded.slice(0, m.start)) || REGION_RULED_AFTER.test(folded.slice(m.end));
+  return REGION_RULED_BEFORE.test(folded.slice(0, m.start)) || REGION_RULED_AFTER.test(folded.slice(m.end)) || REGION_RULED_AFTER_JA.test(folded.slice(m.end));
 }
 
 function userLocation(clause: string, m: RegionMention): boolean {
   const folded = foldText(clause);
   const before = folded.slice(0, m.start);
   const after = folded.slice(m.end);
-  return USERS_BEFORE.test(before) || USERS_BEFORE_CJK.test(before) || USERS_AFTER.test(after) || USERS_AFTER_CJK.test(after);
+  return USERS_BEFORE.test(before) || USERS_BEFORE_CJK.test(before) || USERS_AFTER.test(after) || USERS_AFTER_CJK.test(after) || USERS_AFTER_JA.test(after) || USERS_BEFORE_JA.test(before);
 }
 
 // A full stop after a single capital letter is an abbreviation ("N. Virginia", "U.S. East"), not a sentence end.
 const SENTENCE = /(?<!\b[A-Z])\.+|[!?。！？;；\n]+/;
-const CLAUSE = /[,，、:：]|(?<=[었았였했])(?:고|으며)\s|\s(?:but|while|whereas|although|though|however|so|yet)\s|\s[-–—]\s|(?<=[가-힣])(?:지만|으나)\s|(?:但是|但|不过|不過|然而|可是)/i;
+const CLAUSE = /[,，、:：]|(?<=[었았였했])(?:고|으며)\s|\s(?:but|while|whereas|although|though|however|so|yet)\s|\s[-–—]\s|(?<=[가-힣])(?:지만|으나)\s|(?:ただし|一方で|しかし|が、|但是|但|不过|不過|然而|可是)/i;
 
 /** The sentence after a question that answers it "yes": the question was a plan ("Do we need a backup in Tokyo? Absolutely, it is configured."). */
 const AFFIRM =
-  /^\s*(?:yes|yeah|yep|absolutely|correct|right|indeed|sure|certainly|confirmed(?![,:]?\s+(?:no|not|never)\b)|of\s+course|that['’]?s\s+(?:right|correct|the\s+plan)|맞습니다|맞아요|네[,，]?|예[,，]|그렇습니다|그렇게\s?(?:진행|하겠)|是的|是啊|已执行|已執行|已完成|已配置|对[,，]|對[,，]|没错|沒錯|确实|確實|正确|正確)/i;
+  /^\s*(?:yes|yeah|yep|absolutely|correct|right|indeed|sure|certainly|confirmed(?![,:]?\s+(?:no|not|never)\b)|of\s+course|that['’]?s\s+(?:right|correct|the\s+plan)|맞습니다|맞아요|네[,，]?|예[,，]|그렇습니다|그렇게\s?(?:진행|하겠)|是的|是啊|已执行|已執行|已完成|已配置|对[,，]|對[,，]|没错|沒錯|确实|確實|正确|正確|はい|そのとおり|実施済み|設定済み)/i;
 
 /** Sentences of a text, each with whether it is a question ("Should we move cold data to Sydney?" asks; it places nothing). */
 function sentencesOf(text: string): Array<[string, boolean]> {
@@ -372,11 +390,12 @@ interface DataHit {
 }
 
 /** Conjunctions that start a new action: a negation after one does not reach back over it. */
-const SPLIT_ACTION = /\b(?:and|then|also|plus)\b|和|并且|並且|而且|并|及|및|그리고/i;
+const SPLIT_ACTION = /\b(?:and|then|also|plus)\b|和|并且|並且|而且|并|及|및|그리고|して|しつつ|および|及び|かつ|また/i;
 
 /** Every data-moving word in a clause, each marked negated or not (negation binds to the word it is next to). */
 function dataHits(clause: string, nextBare: boolean): DataHit[] {
   const s = blank(clause);
+  const japanese = /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(clause);
   const tailNeg = KO_NEG_TAIL.test(s.slice(-26));
   const hits: DataHit[] = [];
   for (const re of [DATA_WORDS, DR_WORD]) {
@@ -390,6 +409,7 @@ function dataHits(clause: string, nextBare: boolean): DataHit[] {
         tailNeg ||
         EN_NEG_BEFORE.test(words + ' ' + m[0]) || // the data word itself is tested too: "block storage" is a noun phrase, not a negation
         INSTEAD_BEFORE.test(before) ||
+        (japanese && jaNegated(before, after)) ||
         ZH_NEG_BEFORE.test(before.trimEnd().slice(-10)) ||
         ZH_NEG_STRONG.test(before.trimEnd().slice(-16)) ||
         KO_NEG_BEFORE.test(before) ||
@@ -430,7 +450,7 @@ export function sayRegionFindings(text: string, allowed: readonly string[]): Say
   if (typeof text !== 'string' || !text.trim()) return [];
   const ok = new Set(allowed);
   const out: SayFinding[] = [];
-  for (const [sentence, question] of sentencesOf(text)) {
+  for (const [sentence, question] of sentencesOf(text.normalize('NFKC'))) {
     const clauses = sentence.split(CLAUSE).filter((c) => c && c.trim());
     for (let i = 0; i < clauses.length; i++) {
       const clause = clauses[i];

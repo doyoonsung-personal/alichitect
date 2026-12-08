@@ -436,7 +436,7 @@ function checkNodeStructure(s: CheckState, n: WorkflowNode, outs: WorkflowEdge[]
   if (((n.kind === 'ai' || n.kind === 'agent') && (!n.ai || !s.models.model(n.ai)))
     || (n.kind === 'knowledge' && n.ai && !s.models.model(n.ai))) {
     add(s, 'wf-ai-missing', n, 'Choose a model from the model table.', 'error');
-  } else if (n.task === 'create' && !n.ai && /\bvideos?\b|영상|비디오|视频|視頻|影片|影像/iu.test(n.label)) {
+  } else if (n.task === 'create' && !n.ai && /\bvideos?\b|영상|비디오|视频|視頻|影片|影像|動画|ビデオ|映像/iu.test(n.label)) {
     add(s, 'wf-ai-missing', n, 'Choose a video-output model from the model table and use an ai create step.');
   }
   // Unsupported hosts and attachment cycles cannot be drawn as valid agent capabilities.

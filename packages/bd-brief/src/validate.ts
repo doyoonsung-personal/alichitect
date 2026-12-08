@@ -51,7 +51,7 @@ function inUnion(v: unknown, union: readonly string[]): v is string {
   return typeof v === 'string' && union.includes(v);
 }
 
-const LANGS: readonly string[] = ['en', 'ko', 'zh'];
+const LANGS: readonly string[] = ['en', 'ko', 'zh', 'ja'];
 const REVIEWS: readonly string[] = ['unreviewed', 'confirmed', 'rejected', 'conflicted'];
 const ORIGINS: readonly string[] = ['user', 'model', 'edit'];
 const MODES: readonly string[] = ['initial', 'regenerate', 'review-notes'];
