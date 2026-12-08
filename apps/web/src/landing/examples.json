@@ -8,7 +8,7 @@
    "leadsTo": "Pins \"Customer data must stay in Singapore\", then ESA, ALB with WAF and a TLS certificate, ECS with Auto Scaling, Tair, RDS, OSS, KMS, NAT Gateway, Cloud Firewall and SLS, all in Singapore",
    "en": "We're a Singapore fintech and customer data must stay in Singapore. Design a web app with a database for our customer portal.",
    "ko": "저희는 싱가포르의 핀테크 기업이며 고객 데이터는 반드시 싱가포르 안에 있어야 합니다. 고객 포털용 데이터베이스를 포함한 웹 앱을 설계해 주세요.",
-   "zh": "我们是一家新加坡的金融科技公司，客户数据必须保留在新加坡境内。请为客户门户设计一个包含数据库的 Web 应用。",
+   "zh": "我们是一家新加坡的金融科技公司，客户数据必须保留在新加坡境内。请为客户门户设计一个包含数据库的 Web 应用。", "ja": "当社はシンガポールのフィンテック企業で、顧客データは必ずシンガポール国内に置く必要があります。顧客ポータル向けに、データベースを備えたウェブアプリを設計してください。",
    "source": "eval mt-03-data-in-singapore; ko and zh drafted by Qwen and corrected by hand"
   },
   {
@@ -18,7 +18,7 @@
    "leadsTo": "DNS, ESA, ALB with WAF, ECS with Auto Scaling across two zones, Tair, RDS, OSS and SLS",
    "en": "We run an online store in Southeast Asia with about 30,000 daily users and big sales peaks. Design a highly available web architecture.",
    "ko": "동남아시아에서 일일 사용자가 약 3만 명이고 세일 기간에 트래픽이 크게 몰리는 온라인 쇼핑몰을 운영합니다. 고가용성 웹 아키텍처를 설계해 주세요.",
-   "zh": "我们在东南亚运营一家网上商店，每天大约 3 万用户，大促期间流量激增。请设计一个高可用的 Web 架构。",
+   "zh": "我们在东南亚运营一家网上商店，每天大约 3 万用户，大促期间流量激增。请设计一个高可用的 Web 架构。", "ja": "東南アジアでオンラインストアを運営しており、1 日のユーザー数は約 30,000 人で、セール時にはアクセスが大きく集中します。高可用性のウェブアーキテクチャを設計してください。",
    "source": "eval pat-01-web-ha; ko and zh are the eval cases ko-pat-01-web-ha and zh-pat-01-web-ha"
   },
   {
@@ -28,7 +28,7 @@
    "leadsTo": "A solution map: Qoder Teams (recommended, $40/seat/month as of 2026-10-31), with Token Plan and Model Studio as options",
    "en": "I need an AI agent my team of 15 software developers can use for coding.",
    "ko": "개발자 15명으로 구성된 우리 팀이 코딩에 쓸 수 있는 AI 에이전트가 필요해요.",
-   "zh": "我需要一个 AI 智能体，给我们 15 人的软件开发团队写代码用。",
+   "zh": "我需要一个 AI 智能体，给我们 15 人的软件开发团队写代码用。", "ja": "ソフトウェア開発者 15 人のチームがコーディングに使える AI エージェントが必要です。",
    "source": "eval need-01-dev-team; ko and zh are the eval cases ko-need-01-dev-team and zh-need-01-dev-team"
   },
   {
@@ -38,7 +38,7 @@
    "leadsTo": "AgentCore, Model Studio, Milvus as the vector store, OSS for the documents, and SLS",
    "en": "We want an internal assistant that answers employees' questions from our policy documents and wiki, using Qwen models.",
    "ko": "직원들이 사내 정책 문서와 위키를 바탕으로 질문하면 답해 주는 사내 어시스턴트를 Qwen 모델로 만들고 싶습니다.",
-   "zh": "我们想用通义千问（Qwen）模型做一个内部助手，根据公司的制度文档和 Wiki 回答员工的问题。",
+   "zh": "我们想用通义千问（Qwen）模型做一个内部助手，根据公司的制度文档和 Wiki 回答员工的问题。", "ja": "社内のポリシー文書と Wiki をもとに社員の質問に答える社内アシスタントを、Qwen モデルを使って作りたいです。",
    "source": "eval pat-04-rag; ko and zh are the eval cases ko-pat-04-rag and zh-pat-04-rag"
   },
   {
@@ -48,7 +48,7 @@
    "leadsTo": "ACK, MSE, the cloud-native API gateway, ALB, RocketMQ, Tair, PolarDB and SLS",
    "en": "We're moving 20 Java microservices to Kubernetes. We need service discovery and configuration, one API entry point, async messaging between services, a cache and a relational database.",
    "ko": "Java 마이크로서비스 20개를 Kubernetes로 옮기려고 합니다. 서비스 디스커버리와 구성 관리, 단일 API 진입점, 서비스 간 비동기 메시징, 캐시, 관계형 데이터베이스가 필요합니다.",
-   "zh": "我们正在将 20 个 Java 微服务迁移到 Kubernetes。需要服务发现与配置、统一的 API 入口、服务间的异步消息传递、缓存以及关系型数据库。",
+   "zh": "我们正在将 20 个 Java 微服务迁移到 Kubernetes。需要服务发现与配置、统一的 API 入口、服务间的异步消息传递、缓存以及关系型数据库。", "ja": "Java のマイクロサービス 20 個を Kubernetes に移行します。サービスディスカバリーと構成管理、単一の API 入口、サービス間の非同期メッセージング、キャッシュ、リレーショナルデータベースが必要です。",
    "source": "eval pat-02-k8s; ko and zh drafted by Qwen and corrected by hand"
   }
  ],
@@ -58,35 +58,35 @@
    "tag": "example.tag.supportEmail",
    "en": "Sort our support emails, draft replies from our help articles, and let a teammate review each reply before it goes out.",
    "ko": "고객 문의 메일을 분류하고 도움말을 바탕으로 답변 초안을 작성해 주세요. 발송 전에는 담당자가 검토하게 해 주세요.",
-   "zh": "帮我们把客服邮件分类，根据帮助文档起草回复，发送前交给同事审核。"
+   "zh": "帮我们把客服邮件分类，根据帮助文档起草回复，发送前交给同事审核。", "ja": "サポートメールを分類し、ヘルプ記事をもとに返信の下書きを作成してください。送信前に、各返信をチームメンバーがレビューできるようにしてください。"
   },
   {
    "id": "wf-video-ad",
    "tag": "example.tag.videoAd",
    "en": "Turn a product description into a 15-second vertical video ad with a voice-over. Let me approve it before posting.",
    "ko": "제품 설명으로 내레이션이 들어간 15초짜리 세로 영상 광고를 만들고, 게시 전에 제가 승인할 수 있게 해 주세요.",
-   "zh": "根据产品介绍制作一条带配音的 15 秒竖屏视频广告，发布前先让我审核。"
+   "zh": "根据产品介绍制作一条带配音的 15 秒竖屏视频广告，发布前先让我审核。", "ja": "商品説明から、ナレーション付きの 15 秒の縦型動画広告を作成してください。投稿前に承認できるようにしてください。"
   },
   {
    "id": "wf-invoice-three-way-match",
    "tag": "example.tag.invoices",
    "en": "Match emailed invoices to purchase orders and delivery receipts. Send mismatches to finance for review.",
    "ko": "메일로 받은 청구서를 발주서와 입고 내역에 대조하고, 일치하지 않는 건은 재무팀에 검토를 요청해 주세요.",
-   "zh": "把邮件里的发票与采购订单和收货单核对，有差异的交给财务复核。"
+   "zh": "把邮件里的发票与采购订单和收货单核对，有差异的交给财务复核。", "ja": "メールで届いた請求書を発注書と納品受領書に照合してください。不一致のものは財務チームに送ってレビューしてもらってください。"
   },
   {
    "id": "wf-meeting-notes-to-crm-update",
    "tag": "example.tag.salesCalls",
    "en": "Summarize each sales call and suggest changes to the deal in Salesforce. Let the rep approve the changes first.",
    "ko": "영업 통화를 요약하고 Salesforce의 영업 기회에 반영할 변경 사항을 제안해 주세요. 적용 전에는 영업 담당자가 승인하게 해 주세요.",
-   "zh": "总结每次销售通话，列出 Salesforce 商机记录中需要更新的内容，等销售代表确认后再更新。"
+   "zh": "总结每次销售通话，列出 Salesforce 商机记录中需要更新的内容，等销售代表确认后再更新。", "ja": "営業電話をそれぞれ要約し、Salesforce の商談に対する変更を提案してください。変更の前に、担当者が承認できるようにしてください。"
   },
   {
    "id": "wf-it-helpdesk-triage-and-remediation",
    "tag": "example.tag.itHelpdesk",
    "en": "Triage IT tickets, look up known fixes, and test them in a sandbox. Ask a manager before changing production.",
    "ko": "IT 지원 요청을 분류하고 알려진 해결책을 찾아 테스트 환경에서 검증해 주세요. 운영 환경을 변경하기 전에는 관리자 승인을 받게 해 주세요.",
-   "zh": "给 IT 工单分类，查找已有的解决办法并在沙箱中测试，改动生产环境前请经理批准。"
+   "zh": "给 IT 工单分类，查找已有的解决办法并在沙箱中测试，改动生产环境前请经理批准。", "ja": "IT チケットをトリアージし、既知の修正方法を調べてサンドボックスでテストしてください。本番環境を変更する前に、管理者に確認してください。"
   }
  ]
 }

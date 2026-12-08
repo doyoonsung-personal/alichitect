@@ -61,3 +61,11 @@ test('empty answers, a stale branch selection and unknown IDs cannot produce a b
     assert.equal(buildDiscoveryBrief('en', first, second), '');
   }
 });
+
+test('Japanese topic hints distinguish support, documents, knowledge and mixed work', () => {
+  for (const [topic, text] of [['support', 'お客様からの問い合わせを整理したいです。'], ['documents', '請求書と領収書を処理したいです。'], ['knowledge', '同僚からの質問に答えたいです。']]) {
+    assert.deepEqual(discoveryQuestion('ja', write(text)), discoveryQuestion('ja', choose(topic)));
+  }
+  assert.deepEqual(discoveryQuestion('ja', write('顧客のメールにある請求書を処理します。')).choices.map(c => c.id), ['gather', 'prepare', 'handover']);
+  assert.match(buildDiscoveryBrief('ja', choose('support'), choose('draft')), /草案/);
+});

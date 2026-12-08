@@ -16,7 +16,7 @@ body {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
-:root:lang(ko) body, :root:lang(zh) body { line-height: calc(1em * var(--lh-cjk)); }
+:root:lang(ko) body, :root:lang(zh) body, :root:lang(ja) body { line-height: calc(1em * var(--lh-cjk)); }
 :root:lang(ko) p, :root:lang(ko) .example__brief { word-break: keep-all; }
 #root { min-height: 100vh; }
 
@@ -121,3 +121,5 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, [tabindex]:focus-
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+:lang(ja), :root:lang(ko) :lang(ja) { word-break: normal; line-break: strict; overflow-wrap: anywhere; }

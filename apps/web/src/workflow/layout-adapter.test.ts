@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { layoutWorkflow } from '@ali/core/workflow-layout.ts';
-import { normalizeWorkflowLayout, WORKFLOW_WEB_SLOT, WORKFLOW_CARD_H } from './layout-adapter.ts';
+import { normalizeWorkflowLayout, WORKFLOW_WEB_SLOT, WORKFLOW_CARD_H, workflowTitle, workflowCardTitle } from './layout-adapter.ts';
 test('adapter changes geometry only and leaves the source immutable', () => {
   const wf = { nodes: { a: { id: 'a', kind: 'trigger' as const, label: 'A' } }, edges: {}, groups: {} };
   const l = layoutWorkflow(wf), before = structuredClone(l), r = normalizeWorkflowLayout(wf, l);
@@ -207,4 +207,43 @@ test('splitting a repeat run retains its height without overlapping the resultin
   const op: WorkflowOp = { t: 'step', ...node };
   const nextWf = applyWorkflowOp(wf, op).workflow, next = layoutWorkflow(nextWf, state, { op });
   motion(wf, state, nextWf, next);
+});
+
+const japaneseMeasure = (text: string) => Array.from(text).length * 10;
+const forbiddenStart = /^[、。」』）ーぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ]/u;
+const forbiddenEnd = /[「『（]$/u;
+
+test('Japanese titles keep punctuation and small kana inside legal line boundaries', () => {
+  for (const suffix of ['、', '。', '」', '』', '）', 'ー', 'ゃ', 'っ', 'ァ', 'ヵ']) {
+    for (const room of [20, 30, 40, 50]) {
+      const text = `確認する${suffix}次のステップへ進みます`;
+      const { lines } = workflowTitle(text, japaneseMeasure, room);
+      assert.equal(lines.join(''), text);
+      assert.ok(lines.every(line => !forbiddenStart.test(line) && !forbiddenEnd.test(line)), lines.join('|'));
+      assert.ok(lines.every(line => japaneseMeasure(line) <= room), lines.join('|'));
+    }
+  }
+  for (const open of ['「', '『', '（']) {
+    const text = `確認${open}お客様のメールをレビューする`;
+    const { lines } = workflowTitle(text, japaneseMeasure, 30);
+    assert.equal(lines.join(''), text);
+    assert.ok(lines.every(line => !forbiddenStart.test(line) && !forbiddenEnd.test(line)), lines.join('|'));
+  }
+});
+
+test('Japanese voiced graphemes and Latin product names survive narrow wrapping', () => {
+  const text = 'か\u3099くにんとｶﾞｲﾄﾞ Alibaba Cloud OSS';
+  const { lines } = workflowTitle(text, japaneseMeasure, 40);
+  assert.equal(lines.join('').replace(/\s/g, ''), text.replace(/\s/g, ''));
+  assert.ok(lines.every(line => !/^[\u3099\u309a\uff9e\uff9f]/u.test(line)));
+});
+
+test('Japanese cards stay at two lines while full titles remain available', () => {
+  const text = 'お客様の問い合わせ「請求書の内容」をレビューして承認します。';
+  const full = workflowTitle(text, japaneseMeasure, 80);
+  const card = workflowCardTitle(text, japaneseMeasure, 80);
+  assert.ok(full.lines.length > 2);
+  assert.equal(card.lines.length, 2);
+  assert.ok(card.lines[1].endsWith('…'));
+  assert.ok(card.lines.every(line => japaneseMeasure(line) <= 80));
 });

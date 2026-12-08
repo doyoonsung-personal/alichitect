@@ -1,5 +1,7 @@
 # src/canvas and src/routing
 
+Canvas labels support English, Korean, Chinese and Japanese. Official product names stay in Latin script.
+
 The live diagram. `index.tsx` exports `Canvas(props: CanvasProps)` (contract: `src/app/contracts.ts`). Everything below is
 pure unless it says otherwise, and the pure parts have `node:test` tests beside them.
 

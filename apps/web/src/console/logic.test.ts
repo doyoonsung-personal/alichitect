@@ -38,6 +38,7 @@ import {
 const t = makeT('en');
 const ko = makeT('ko');
 const zh = makeT('zh');
+const ja = makeT('ja');
 
 const line = (p: Partial<ChangeLine> & Pick<ChangeLine, 'kind' | 'name'>): ChangeLine => ({ key: p.kind + p.name, phase: 'main', cards: [], ghosts: [], ...p });
 
@@ -80,7 +81,7 @@ test('Enter sends, Shift+Enter is a newline, other keys are left alone', () => {
   assert.equal(enterAction(ev({ key: 'Escape' }), idle), 'default');
 });
 
-test('Enter during IME composition never sends (Korean and Chinese): flag, isComposing and keyCode 229', () => {
+test('Enter during IME composition never sends (Korean, Chinese and Japanese): flag, isComposing and keyCode 229', () => {
   assert.equal(enterAction(ev(), { ...idle, composing: true }), 'commit-ime');
   assert.equal(enterAction(ev({ isComposing: true }), idle), 'commit-ime');
   assert.equal(enterAction(ev({ keyCode: 229 }), idle), 'commit-ime');
@@ -115,10 +116,10 @@ test('the editor sends one sentence that names the assumption and the answer, in
 });
 
 test('the sentence is never the old "Change: X instead of Y", and it quotes the assumption text verbatim so the server can retire it', () => {
-  for (const [a, lang] of [[expo, t], [{ text: '외부 공개' }, ko], [{ text: '对外公开' }, zh]] as const) {
+  for (const [a, lang] of [[expo, t], [{ text: '외부 공개' }, ko], [{ text: '对外公开' }, zh], [{ text: '外部公開' }, ja]] as const) {
     for (const suggested of [true, false]) {
       const ask = correctionAsk(a, 'x', suggested, lang)!;
-      assert.ok(ask.includes(`“${a.text}”`), ask);
+      assert.ok(ask.includes(lang === ja ? `「${a.text}」` : `“${a.text}”`), ask);
       assert.ok(!/^(Change|변경|更改)[:：]/.test(ask), ask);
     }
   }
@@ -450,4 +451,9 @@ test('a finished answer looks like any other: the footer and the row carry no at
   assert.deepEqual(footerItems(rev({ finishing: true, truncated: true }), true, t).map((i) => i.key), ['done', 'held', 'cut'], 'an incomplete answer keeps the plain cut-off note');
   assert.equal(rowMeta(rev({ finishing: true }), t), rowMeta(rev(), t));
   assert.equal(rowMeta(rev({ finishing: true }), t), '+3 −1 · 9.5 s');
+});
+
+test('Japanese assumption corrections preserve quoted text and the answer', () => {
+  assert.equal(correctionAsk({ text: '外部公開' }, '社内専用', true, ja), ja('asm.suggestAsk', { text: '外部公開', answer: '社内専用' }));
+  assert.equal(correctionAsk({ text: '外部公開' }, '社員だけが接続します。', false, ja), ja('asm.answerAsk', { text: '外部公開', answer: '社員だけが接続します。' }));
 });

@@ -10,7 +10,7 @@ export type BdBriefKey = keyof typeof raw.en;
 export type BdBriefVars = Record<string, string | number>;
 export type BT = (key: BdBriefKey, vars?: BdBriefVars) => string;
 
-const tables: Record<Lang, Record<string, string>> = { en: raw.en, ko: raw.ko, zh: raw.zh };
+const tables: Record<Lang, Record<string, string>> = { en: raw.en, ko: raw.ko, zh: raw.zh, ja: raw.ja };
 
 export function bt(lang: Lang, key: BdBriefKey, vars?: BdBriefVars): string {
   const tpl = tables[lang][key] ?? tables.en[key] ?? key;

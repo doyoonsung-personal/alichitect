@@ -6,14 +6,14 @@ import assert from 'node:assert/strict';
 import data from './strings.json' with { type: 'json' };
 import { bt, bdbKeys, makeBT } from './strings.ts';
 
-test('all three languages have identical keys, placeholders and real translations', () => {
-  for (const lang of ['ko', 'zh'] as const) {
+test('all four languages have identical keys, placeholders and real translations', () => {
+  for (const lang of ['ko', 'zh', 'ja'] as const) {
     assert.deepEqual(Object.keys(data[lang]), Object.keys(data.en));
     for (const key of Object.keys(data.en) as Array<keyof typeof data.en>) {
       const value = data[lang][key];
       assert.ok(value.trim().length > 0, `${lang}/${key} is empty`);
       assert.deepEqual(value.match(/\{\w+\}/g), data.en[key].match(/\{\w+\}/g), `${lang}/${key} placeholder mismatch`);
-      assert.match(value, lang === 'ko' ? /[가-힣]/ : /[一-鿿]/, `${lang}/${key} is not translated`);
+      assert.match(value, lang === 'ko' ? /[가-힣]/ : lang === 'ja' ? /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u : /[一-鿿]/, `${lang}/${key} is not translated`);
     }
   }
 });
@@ -22,6 +22,7 @@ test('every key is namespaced under bdb. and the helper table stays in sync', ()
   for (const key of Object.keys(data.en)) assert.ok(key.startsWith('bdb.'), key);
   assert.deepEqual(bdbKeys('ko'), Object.keys(data.en));
   assert.deepEqual(bdbKeys('zh'), Object.keys(data.en));
+  assert.deepEqual(bdbKeys('ja'), Object.keys(data.en));
 });
 
 test('bt substitutes vars, falls back to EN and then to the key itself', () => {

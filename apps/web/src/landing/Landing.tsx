@@ -27,6 +27,7 @@ interface Example {
   en: string;
   ko: string;
   zh: string;
+  ja: string;
 }
 
 const selConn = (s: AppState) => s.conn;

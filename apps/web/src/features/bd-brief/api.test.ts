@@ -192,3 +192,17 @@ test('a per-call fetchImpl overrides the client default', async () => {
   assert.equal(def.calls.length, 0);
   assert.equal(per.calls.length, 1);
 });
+
+test('Japanese create and generate requests preserve language and snapshot in transport', async () => {
+  const snapshot = { ...thinSnapshot(), lang: 'ja' as const };
+  const h = harness(call => call.url.endsWith('/generate') ? json({ state: 'in-progress' }) : json({ brief: { ...emptyBriefRecord(), lang: 'ja' } }));
+  const api = createBdBriefApi({ fetchImpl: h.fetchImpl });
+  const created = await api.createBrief({ sourceKey: 'ja-session', lang: 'ja', snapshot });
+  assert.equal(created.brief.lang, 'ja');
+  await api.generate(created.brief.id, { requestId: 'ja-generation', mode: 'initial', expectedVersion: 0, lang: 'ja', snapshot, noteIds: null });
+  for (const call of h.calls) {
+    const body = JSON.parse(String(call.init.body));
+    assert.equal(body.lang, 'ja');
+    assert.equal(body.snapshot.lang, 'ja');
+  }
+});

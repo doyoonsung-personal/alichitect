@@ -19,7 +19,7 @@ import { makeT } from '../i18n/t.ts';
 import { planWorkflowEdges, drawWorkflowEdges } from './edges.ts';
 import { routeChannels } from '../routing/channel.ts';
 import type { WorkflowGraph } from '@ali/core/types.ts';
-test('same-endpoint branches keep identities and outcomes; left-pointing dependency stays non-loop', () => {
+for (const lang of ['en', 'ja'] as const) test(`same-endpoint branches keep identities and outcomes in ${lang}; left-pointing dependency stays non-loop`, () => {
   const wf: WorkflowGraph = { nodes: { a: { id: 'a', kind: 'trigger', label: 'A' },
     b: { id: 'b', kind: 'human', label: 'B' } }, edges: {}, groups: {} };
   const prev = layoutWorkflow(wf);
@@ -27,13 +27,14 @@ test('same-endpoint branches keep identities and outcomes; left-pointing depende
     f: { id: 'f', from: 'b', to: 'a', kind: 'branch', label: 'No', outcome: 'reject' } };
   const layout = normalizeWorkflowLayout(wf, layoutWorkflow(wf, prev));
   const scene = buildWorkflowScene({ workflow: wf, layout, catalog: loadCatalog(), models, settings: {},
-    lang: 'en', t: makeT('en'), measure: { title: (s) => s.length * 6, body: (s) => s.length * 6 } });
+    lang, t: makeT(lang), measure: { title: (s) => s.length * 6, body: (s) => s.length * 6 } });
   const plan = planWorkflowEdges({ workflow: wf, scene, layout });
   assert.equal(plan.request.edges.length, 2);
   assert.equal(plan.semantics.e.loop, false);
   const edges = drawWorkflowEdges({ plan, routes: routeChannels(plan.request).routes, measure: (s) => s.length * 6 });
   assert.deepEqual(edges.map((e) => e.id), ['e', 'f']);
-  assert.match(edges[0].label, /Approved/); assert.match(edges[1].label, /Rejected/);
+  assert.match(edges[0].label, lang === 'ja' ? /承認/ : /Approved/);
+  assert.match(edges[1].label, lang === 'ja' ? /却下/ : /Rejected/);
   assert.notEqual(edges[0].labelBox.y, edges[1].labelBox.y);
 });
 

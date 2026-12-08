@@ -72,7 +72,7 @@ function Chip({ ctx, a, i, live, open, setOpen }: { ctx: ConsoleCtx; a: Assumpti
       >
         <span className="asm__text prose">
           <span className="asm__label">{t('asm.label')}</span>
-          {ctx.lang === 'zh' ? '' : ' '}
+          {ctx.lang === 'zh' || ctx.lang === 'ja' ? '' : ' '}
           <span className="asm__what">{a.text}</span>
         </span>
         <span className="asm__sep" aria-hidden="true">

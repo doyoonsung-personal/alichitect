@@ -89,6 +89,7 @@
     "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
   --font-ui-ko: var(--font-latin), "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
   --font-ui-zh: var(--font-latin), "Alibaba PuHuiTi 3.0", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --font-ui-ja: var(--font-latin), "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
   --w-regular: 400;
   --w-medium: 500; /* Alibaba Sans Medium; falls back to 700 synthesis-free bold on Arial */
   --w-bold: 700;
@@ -99,7 +100,7 @@
   --t-16: 16px; --lh-16: 24px; /* composer text, popover title */
   --t-18: 18px; --lh-18: 28px; /* landing brief text, landing lead */
   --t-24: 24px; --lh-24: 32px; /* landing product name */
-  --lh-cjk: 1.6; /* body line-height multiplier for ko and zh paragraphs */
+  --lh-cjk: 1.6; /* body line-height multiplier for ko, zh and ja paragraphs */
   --num: tabular-nums; /* every count, timing, zoom value and revision number */
 
   /* Canvas type in world units (zoom 1). Rendered size = value x zoom. The zoom floor keeps titles at 12 px or more. */
@@ -317,6 +318,11 @@
 
 :root:lang(ko) { --font-ui: var(--font-ui-ko); }
 :root:lang(zh) { --font-ui: var(--font-ui-zh); }
+/* Japanese is also set on the element that carries the tag: a Japanese passage inside another language's page (the
+   language switch, a quoted request) would otherwise fall back to the Korean fonts of the default stack, which draw kanji
+   and kana in Korean forms. Only the tagged element is restyled, so a descendant's own font-family still applies. */
+:root:lang(ja), [lang|="ja"] { --font-ui: var(--font-ui-ja); }
+[lang|="ja"] { font-family: var(--font-ui-ja); }
 
 @media (prefers-reduced-motion: reduce) {
   :root {

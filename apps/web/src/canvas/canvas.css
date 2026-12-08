@@ -430,3 +430,5 @@ button.cv-pop__rev:hover { color: var(--ink); }
   .cv-badge[data-snap] { animation-name: m-fade; animation-timing-function: linear; }
   .cv-card::after { transition: opacity var(--d-hover) linear; }
 }
+
+:root:lang(ja) .cv-pop p, :root:lang(ja) .cv-pop__why { line-height: calc(1em * var(--lh-cjk)); line-break: strict; overflow-wrap: anywhere; }

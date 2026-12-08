@@ -111,7 +111,7 @@ for (const file of files) test('scene and routing: ' + file, () => {
   }
 });
 
-for (const lang of ['en', 'ko', 'zh'] as const) test('C38 repeat plural: ' + lang, () => {
+for (const lang of ['en', 'ko', 'zh', 'ja'] as const) test('C38 repeat plural: ' + lang, () => {
   const t = makeT(lang);
   assert.ok(!t('workflow.edge.loop', { n: 1 }).includes('{'));
   if (lang === 'en') {
@@ -120,7 +120,7 @@ for (const lang of ['en', 'ko', 'zh'] as const) test('C38 repeat plural: ' + lan
   }
 });
 
-for (const lang of ['en', 'ko', 'zh'] as const) test('C30 edge semantics without invented bounds: ' + lang, async () => {
+for (const lang of ['en', 'ko', 'zh', 'ja'] as const) test('C30 edge semantics without invented bounds: ' + lang, async () => {
   const { workflowEdgeText } = await import('./scene.ts'), t = makeT(lang);
   const branch = { id: 'l11', from: 'human', to: 'send', kind: 'branch' as const, outcome: 'approve' as const };
   assert.equal(workflowEdgeText(branch, false, t), t('workflow.outcome.approve'));
@@ -176,10 +176,10 @@ test('minimal cards leave the full repeat-bracket head clear', () => {
 });
 
 
-for (const lang of ['en', 'ko', 'zh'] as const) test(`uniform cards and folded details: all fixtures and long labels in ${lang}`, () => {
+for (const lang of ['en', 'ko', 'zh', 'ja'] as const) test(`uniform cards and folded details: all fixtures and long labels in ${lang}`, () => {
   const t = makeT(lang);
   const label = { en: 'A very long title with unbrokenwordsanddetails ', ko: '아주 긴 워크플로 단계 제목과 세부 정보 ',
-    zh: '包含许多细节的非常长的工作流步骤标题' }[lang].repeat(30);
+    zh: '包含许多细节的非常长的工作流步骤标题', ja: '詳細を含む長いワークフローのステップ名「お客様のメールを確認する」' }[lang].repeat(30);
   for (const file of files) {
     const fixture = JSON.parse(readFileSync(new URL(file, dir), 'utf8'));
     const ctx = createWorkflowCtx();

@@ -19,7 +19,7 @@ export const BD_BRIEF_SCHEMA_VERSION = 1;
 export type BriefSchemaVersion = 1;
 
 /** UI and stored-content languages; matches the app's Lang union. */
-export type Lang = 'en' | 'ko' | 'zh';
+export type Lang = 'en' | 'ko' | 'zh' | 'ja';
 
 // ---------------------------------------------------------------------------
 // Evidence and input snapshot (plan §6)

@@ -1,5 +1,7 @@
 # console
 
+The console supports English, Korean, Chinese and Japanese. Ask-language tags stay attached to each revision; Japanese IME composition does not submit an unfinished correction.
+
 The architecture's working record (spec 7.7 to 7.14, 7.29, 7.30), not a chat. `index.tsx` exports `Console(props: ConsoleProps)`; it renders props and calls `actions`, and never imports the store.
 
 | File | What it holds |

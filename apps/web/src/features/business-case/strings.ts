@@ -62,9 +62,9 @@ export function makeText(lang: BusinessCaseLang): BCText {
   return key => localized[key] ?? en[key as CopyKey] ?? key;
 }
 
-export function fieldText(key: string, t: BCText): string {
+export function fieldText(key: string, t: BCText, lang: BusinessCaseLang = 'en'): string {
   const m = /^scenarios\.(conservative|expected|optimistic)\.additionalBenefitMonthlyUsd$/.exec(key);
-  return m ? `${t(m[1])}: ${t('additionalBenefitMonthlyUsd')}` : t(key);
+  return m ? `${t(m[1])}${lang === 'ja' ? '：' : ': '}${t('additionalBenefitMonthlyUsd')}` : t(key);
 }
 
 export function formatNumber(value: number | null, lang: BusinessCaseLang, unknown: string, money = false): string {

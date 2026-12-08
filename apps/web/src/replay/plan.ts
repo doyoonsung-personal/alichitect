@@ -14,7 +14,7 @@ export interface FixtureTurn {
 export interface Fixture {
   id: string;
   title: string;
-  lang: 'en' | 'ko' | 'zh';
+  lang: 'en' | 'ko' | 'zh' | 'ja';
   recordedAt: string;
   source: string;
   model: string;
@@ -26,7 +26,7 @@ export interface Fixture {
 export interface FixtureInfo {
   id: string;
   title: string;
-  lang: 'en' | 'ko' | 'zh';
+  lang: 'en' | 'ko' | 'zh' | 'ja';
   recordedAt: string;
   synthetic: boolean;
   turns: number;
@@ -76,4 +76,13 @@ export function turnDuration(turn: FixtureTurn): number {
 export function scaled(ms: number, speed: ReplaySpeed): number {
   const f = SPEED_FACTOR[speed];
   return f === Infinity ? 0 : Math.round(ms / f);
+}
+
+/** No Japanese recording exists: Japanese deliberately uses the English recording for the chosen example. */
+export function defaultFixtureFor(lang: Fixture['lang'], exampleId?: string): string {
+  const recordedLanguage = { en: 'en', ko: 'ko', zh: 'zh', ja: 'en' } as const;
+  if (recordedLanguage[lang] === 'ko') return 'korean';
+  if (recordedLanguage[lang] === 'zh') return 'chinese';
+  const byExample: Record<string, string> = { residency: 'residency', ha: 'ha', need: 'ai-agent', k8s: 'ecommerce-k8s' };
+  return (exampleId && byExample[exampleId]) || 'ecommerce';
 }
