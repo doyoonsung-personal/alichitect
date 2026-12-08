@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "2026-10-31",
+  "catalogVersion": "2026-12-08",
   "provenance": "First pass by qwen3.8-max from the catalog and official icon lists; every row verified by Claude by rule (code and name overlap) and on the contact sheets. Rows Claude changed carry a note when the reason is not obvious.",
   "families": {
     "users": "fallback:users",
@@ -267,6 +267,11 @@
       "icon": "fallback:cpfs",
       "confidence": "exact",
       "note": "Draft used alidfs (HDFS file storage), a different product."
+    },
+    "kvcachestore": {
+      "icon": "official:kvstore",
+      "confidence": "close",
+      "note": "No KVCacheStore icon in the official set: shares the key-value store glyph with Tair, the closest match."
     },
     "tablestore": {
       "icon": "official:ots",

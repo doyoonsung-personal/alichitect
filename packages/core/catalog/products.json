@@ -1,5 +1,5 @@
 {
-  "version": "2026-10-31",
+  "version": "2026-12-08",
   "entries": [
     {
       "id": "users",
@@ -308,7 +308,7 @@
       "id": "waf",
       "name": "Web Application Firewall (WAF)",
       "short": "WAF",
-      "aliases": ["Web Application Firewall","WAF 3.0","Cloud WAF"],
+      "aliases": ["Web Application Firewall","WAF 3.0","Cloud WAF","Agentic WAF"],
       "kind": "service",
       "category": "Security",
       "icon": "shield",
@@ -324,8 +324,8 @@
       "pairsWith": ["alb","esa","certificate-management"],
       "alternatives": ["esa"],
       "docs": "https://www.alibabacloud.com/product/web-application-firewall",
-      "note": "Cloud-native mode attaches to ALB, API gateway or FC without DNS changes; draw it inline only in CNAME mode.",
-      "verified": "2026-10-31"
+      "note": "Cloud-native mode attaches to ALB, API gateway or FC without DNS changes; draw it inline only in CNAME mode. Since 2026-11-13 every new WAF 3.0 instance is Agentic WAF, which adds Agentic Protection Rules and an AI Engine against multi-step, agent-driven attacks; the subscription Basic Edition is closed to new purchases (notice 2278). Existing instances keep working and can upgrade.",
+      "verified": "2026-12-08"
     },
     {
       "id": "ens",
@@ -369,7 +369,7 @@
       "id": "alb",
       "name": "Application Load Balancer (ALB)",
       "short": "ALB",
-      "aliases": ["Application Load Balancer","L7 load balancer"],
+      "aliases": ["Application Load Balancer","L7 load balancer","ALB Extensible Edition"],
       "kind": "service",
       "category": "Networking & CDN",
       "icon": "loadbalancer",
@@ -385,7 +385,8 @@
       "pairsWith": ["waf","certificate-management","ecs","ack"],
       "alternatives": ["nlb","cloud-native-api-gateway"],
       "docs": "https://www.alibabacloud.com/product/server-load-balancer",
-      "verified": "2026-10-31"
+      "note": "ALB Extensible Edition adds dynamic forwarding (the destination is taken from the request, with no pre-registered backends), reaches the internet through EIPs and Internet Shared Bandwidth, and bills by LCU; its public preview has ended.",
+      "verified": "2026-12-08"
     },
     {
       "id": "nlb",
@@ -455,7 +456,7 @@
       "id": "eip",
       "name": "Elastic IP Address (EIP)",
       "short": "EIP",
-      "aliases": ["Elastic IP","Elastic IP Address","Public IP"],
+      "aliases": ["Elastic IP","Elastic IP Address","Public IP","Internet Shared Bandwidth","Shared Bandwidth"],
       "kind": "service",
       "category": "Networking & CDN",
       "icon": "network",
@@ -468,7 +469,8 @@
       "useWhen": "Any resource that needs a stable public address.",
       "pairsWith": ["nat","anti-ddos-native"],
       "docs": "https://www.alibabacloud.com/product/eip",
-      "verified": "2026-10-31"
+      "note": "Internet Shared Bandwidth pools bandwidth across the EIPs of one region; it is pay-as-you-go only, metered by data transfer.",
+      "verified": "2026-12-08"
     },
     {
       "id": "nat",
@@ -1070,7 +1072,7 @@
       "id": "oss",
       "name": "Object Storage Service (OSS)",
       "short": "OSS",
-      "aliases": ["Object Storage Service","Object storage","S3","Alibaba Cloud OSS"],
+      "aliases": ["Object Storage Service","Object storage","S3","Alibaba Cloud OSS","OSS Vectors","OSS vector bucket"],
       "kind": "service",
       "category": "Storage",
       "icon": "storage",
@@ -1085,14 +1087,14 @@
       "pairsWith": ["cdn","esa","dlf","maxcompute"],
       "alternatives": ["nas"],
       "docs": "https://www.alibabacloud.com/product/object-storage-service",
-      "note": "Regional service drawn outside the VPC; reach it through its internal endpoint.",
-      "verified": "2026-10-31"
+      "note": "Regional service drawn outside the VPC; reach it through its internal endpoint. OSS Vectors (vector buckets) stores and searches vectors beside the objects for cost-sensitive RAG and dataset retrieval, billed on vector storage and data scanned; Standard mode is commercially available. For low-latency, high-QPS vector search use Milvus or DashVector.",
+      "verified": "2026-12-08"
     },
     {
       "id": "nas",
       "name": "File Storage NAS",
       "short": "NAS",
-      "aliases": ["NAS","File Storage","Network Attached Storage","NFS","Shared file system"],
+      "aliases": ["NAS","File Storage","Network Attached Storage","NFS","Shared file system","AgenticFS"],
       "kind": "service",
       "category": "Storage",
       "icon": "filestore",
@@ -1102,12 +1104,13 @@
       "status": "ga",
       "availability": "intl",
       "purpose": "Managed NFS/SMB shared file system mounted by ECS, ACK or FC.",
-      "useWhen": "Shared files across instances or pods, such as CMS uploads.",
+      "useWhen": "Shared files across instances or pods, such as CMS uploads; per-agent workspaces for sandboxes (AgenticFS).",
       "avoidWhen": "Massive object data or static web assets; use OSS.",
-      "pairsWith": ["ecs","ack","fc"],
+      "pairsWith": ["ecs","ack","fc","agent-sandbox"],
       "alternatives": ["cpfs","oss"],
       "docs": "https://www.alibabacloud.com/product/nas",
-      "verified": "2026-10-31"
+      "note": "AgenticFS is the serverless NAS type for AI agents: one file system holds up to 1,000,000 isolated AgenticSpaces, each a workspace with its own quota, billed pay-as-you-go on peak hourly capacity. International zones: Hong Kong C, Singapore A, Johor A and Virginia A.",
+      "verified": "2026-12-08"
     },
     {
       "id": "cpfs",
@@ -1128,6 +1131,28 @@
       "alternatives": ["nas"],
       "docs": "https://www.alibabacloud.com/product/cpfs",
       "verified": "2026-10-31"
+    },
+    {
+      "id": "kvcachestore",
+      "name": "KVCacheStore",
+      "short": "KVCacheStore",
+      "aliases": ["KV Cache Store","KVCache storage"],
+      "kind": "service",
+      "category": "Storage",
+      "icon": "cache",
+      "scope": "vpc",
+      "lane": "filestore",
+      "pathRank": 70,
+      "status": "ga",
+      "availability": "intl",
+      "regions": ["ap-southeast-1"],
+      "purpose": "KV-cache storage tier that lets LLM inference engines reuse cached context.",
+      "useWhen": "Self-hosted LLM inference that needs a lower time to first token and less GPU memory pressure.",
+      "avoidWhen": "General storage or an application cache; use NAS, OSS or Tair.",
+      "pairsWith": ["pai-eas","ack"],
+      "docs": "https://www.alibabacloud.com/help/en/kvcachestore/",
+      "note": "Sits between GPU memory and remote shared storage, deployed apart from the compute nodes. Pay-as-you-go on configured capacity, settled hourly. The international endpoint list names Singapore only; confirm any other region.",
+      "verified": "2026-12-08"
     },
     {
       "id": "tablestore",
@@ -1244,7 +1269,7 @@
       "id": "polardb",
       "name": "PolarDB",
       "short": "PolarDB",
-      "aliases": ["PolarDB for MySQL","PolarDB for PostgreSQL","PolarDB-X","DRDS","Distributed Relational Database Service","PolarDB for Xscale"],
+      "aliases": ["PolarDB for MySQL","PolarDB for PostgreSQL","PolarDB-X","DRDS","Distributed Relational Database Service","PolarDB for Xscale","PolarDB Agent Memory","PolarDB Mem0"],
       "kind": "service",
       "category": "Database",
       "icon": "database",
@@ -1260,8 +1285,8 @@
       "pairsWith": ["tair","dts","das"],
       "alternatives": ["rds"],
       "docs": "https://www.alibabacloud.com/product/polardb",
-      "note": "PolarDB-X is the distributed edition (formerly DRDS).",
-      "verified": "2026-10-31"
+      "note": "PolarDB-X is the distributed edition (formerly DRDS). PolarDB Agent Memory (formerly PolarDB Mem0) is a managed long-term memory service for AI agents, compatible with open-source Mem0.",
+      "verified": "2026-12-08"
     },
     {
       "id": "rds",
@@ -2071,7 +2096,8 @@
       "pairsWith": ["nat","cen","vpc"],
       "alternatives": ["gwlb"],
       "docs": "https://www.alibabacloud.com/product/cfw",
-      "verified": "2026-10-31"
+      "note": "New purchases default to the Agentic mode of Billing Method 2.0 since 2026-12-01; existing customers can keep their original billing method.",
+      "verified": "2026-12-08"
     },
     {
       "id": "security-center",
