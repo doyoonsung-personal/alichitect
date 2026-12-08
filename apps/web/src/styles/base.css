@@ -122,4 +122,8 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, [tabindex]:focus-
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 
-:lang(ja), :root:lang(ko) :lang(ja) { word-break: normal; line-break: strict; overflow-wrap: anywhere; }
+/* Japanese wraps between characters without help; strict line breaking keeps small kana and closing punctuation off the
+   start of a line. No page-wide overflow-wrap: anywhere, which lets flex items (the language switch, a button label, a
+   hint beside a button) shrink to one character. A Japanese passage on a Korean page must not inherit keep-all. */
+:root:lang(ja), [lang|="ja"] { line-break: strict; }
+:root:lang(ko) :lang(ja) { word-break: normal; }
