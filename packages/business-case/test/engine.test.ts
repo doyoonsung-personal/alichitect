@@ -256,3 +256,14 @@ test('AI prose accepts bounded discussion prompts while rejecting numerical, cur
   assert.equal(validateExplanation({ ...prose, questions: ['Expected cost is 10.'] }), null);
   assert.equal(validateExplanation({ ...prose, summary: null }), null);
 });
+
+test('Japanese explanation guards reject currency and financial figures without rejecting ordinary kanji prose', () => {
+  const prose={summary:'前提を顧客と確認します。',questions:['現在の運用負担は何ですか？'],validationSteps:['実際の処理時間を計測します。']};
+  assert.deepEqual(validateExplanation(prose),prose);
+  for(const text of ['三万円','一億円','５００円','500 ドル','三万米ドル','JPY','３０％削減','三十％削減','日本円']){
+    for(const field of ['summary','questions','validationSteps']){
+      assert.equal(validateExplanation({...prose,[field]:field==='summary'?text:[text]}),null,text+' '+field);
+    }
+  }
+  for(const text of ['円滑に運用します。','費用は使用量によって変わります。','手順を一元化します。']) assert.ok(validateExplanation({...prose,summary:text}),text);
+});

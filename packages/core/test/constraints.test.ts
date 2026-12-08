@@ -53,9 +53,9 @@ describe('mergeConstraints', () => {
 });
 
 describe('say lines', () => {
-  test('72 drafted lines in English, Korean and Chinese: errors exactly for data actions in another region', () => {
+  test('99 drafted lines in English, Korean, Chinese and Japanese: errors exactly for data actions in another region', () => {
     const items: Array<{ lang: string; label: string; text: string }> = JSON.parse(readFileSync(path.join(HERE, 'fixtures/say-lines.json'), 'utf8')).items;
-    assert.equal(items.length, 72);
+    assert.equal(items.length, 99);
     for (const it of items) {
       const f = sayRegionFindings(it.text, ['ap-southeast-1']);
       const got = f.some((x) => x.severity === 'error') ? 'error' : f.length ? 'warn' : 'none';

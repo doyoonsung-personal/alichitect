@@ -7,7 +7,7 @@
 // Per draft it prints: lint hits by rule (hard / soft) over the arrived sections; the share of why lines with a
 // counterfactual tail ("Without it", "누락 시", "若缺失"; at most 30%); whether the first next step is homework
 // ("Confirm ...") rather than the decision asked of the customer; 'stated' needs whose text shares no content word with
-// their quote, or fewer than a quarter of its own (Latin script only); numbers in exec and needs that no customer message contains; raw region ids left.
+// their quote, or fewer than a quarter of its own (Latin script, or segmented Japanese); numbers in exec and needs that no customer message contains; raw region ids left.
 // --lines prints each hit. Drafts written before run.ts saved the cover name are checked without the name rule.
 // The lint hits on drafts the engine wrote are zero by construction (it refused those lines as they arrived): run it on
 // out/before-review to see what the rules catch, and read stats.lint in each draft for what was refused while drafting. The session of a draft is sessions/<id>.json, or the session it was drafted from (SESSION_OF).
@@ -28,8 +28,8 @@ const SESSION_OF: Record<string, string> = {
   'ticketing-en-final': 'ticketing-en',
 };
 
-const COUNTERFACTUAL = /without (?:it|them|this)\b|누락 ?시|미적용 ?시|미도입 ?시|없으면|없다면|若缺失|若无|如果没有|缺少该/i;
-const HOMEWORK = /^(?:Confirm|Provide|Share|Send|Tell us|확인|확정|제공|确认|提供)/i;
+const COUNTERFACTUAL = /without (?:it|them|this)\b|누락 ?시|미적용 ?시|미도입 ?시|없으면|없다면|若缺失|若无|如果没有|缺少该|導入しない(?:場合|と)|なければ|ない場合|未導入の場合/i;
+const HOMEWORK = /^(?:Confirm|Provide|Share|Send|Tell us|확인|확정|제공|确认|提供|確認|提供|共有|送付|教えて)/i;
 const REGION_ID = /\b(?:ap|cn|us|eu|me|na|sa)-[a-z]+-\d+\b/;
 const STOP = new Set('the and for with that this your you our are was were have has from into over will can not but they them their its which what when where who how all any more most such than then there these those about also just only very much many each other some time sale sales need needs want wants must stay keep'.split(' '));
 
@@ -54,6 +54,12 @@ const words = (s: string): Set<string> =>
       .map((w) => (/^\d/.test(w) ? w : w.slice(0, 5))),
   );
 
+const japaneseWords = (s: string): Set<string> => new Set(
+  Array.from(new Intl.Segmenter('ja', { granularity: 'word' }).segment(s.normalize('NFKC').toLowerCase()))
+    .filter(part => part.isWordLike && /[\p{Script=Han}\p{Script=Katakana}a-z]/u.test(part.segment))
+    .map(part => part.segment),
+);
+
 export function checkDraft(id: string, out: { lang: ProposalRequest['lang']; customer?: string; draft: ProposalDraft | null; sections?: Array<{ section: ProposalSection }> }, memory: SessionMemory): DraftCheck {
   const catalog = loadCatalog();
   const ctx = proposalCtx({ sessionId: id, lang: out.lang, title: '', customer: out.customer ?? '', memory }, catalog);
@@ -73,21 +79,27 @@ export function checkDraft(id: string, out: { lang: ProposalRequest['lang']; cus
   if (!d) return r;
   const whys = Object.values(d.why);
   r.whyCounterfactual = { n: whys.filter((w) => COUNTERFACTUAL.test(w)).length, of: whys.length };
-  r.nextHomework = !!d.next[0] && HOMEWORK.test(d.next[0].trim());
+  r.nextHomework = !!d.next[0] && (HOMEWORK.test(d.next[0].trim()) || /(?:確認|提供|共有|送付|教えて)(?:して)?ください/.test(d.next[0]));
   const said = (memory.turns ?? []).filter((t) => t.role === 'user').map((t) => customerWords(t.text)).join('\n');
   for (const n of d.needs) {
     if (n.source !== 'stated' || !n.quote) continue;
     const latin = /^[\x00-\x7f“”‘’–—…]*$/.test(n.need + n.quote);
-    if (!latin) continue;
+    if (!latin && out.lang !== 'ja') continue;
     // the review's measure (one shared content word) passes "internal" in a long invented pain, so a stated need also
     // fails when under a quarter of its own content words come from the quote
-    const q = words(n.quote);
-    const own = [...words(n.need)];
+    const tokenize = out.lang === 'ja' ? japaneseWords : words;
+    const q = tokenize(n.quote);
+    const own = [...tokenize(n.need)];
+    if (out.lang === 'ja' && !own.length) continue;
     const shared = own.filter((w) => q.has(w)).length;
     if (!shared || shared / Math.max(1, own.length) < 0.25) r.statedNoOverlap.push(`${n.need} <- "${n.quote}"`);
   }
-  const nums = [d.exec, ...d.needs.flatMap((n) => [n.need, n.answer])].join('\n').match(/\d+(?:[.,]\d+)?/g) ?? [];
-  r.unsourcedNumbers = [...new Set(nums)].filter((x) => !said.includes(x));
+  const drafted = [d.exec, ...d.needs.flatMap((n) => [n.need, n.answer])].join('\n');
+  const nums = out.lang === 'ja'
+    ? drafted.normalize('NFKC').match(/\d+(?:[.,]\d+)?|[〇零一二三四五六七八九十百千万億兆]+(?=\s*(?:円|米?ドル|件|人|回|時間|日|月|年|%))/g) ?? []
+    : drafted.match(/\d+(?:[.,]\d+)?/g) ?? [];
+  const customerText = out.lang === 'ja' ? said.normalize('NFKC') : said;
+  r.unsourcedNumbers = [...new Set(nums)].filter((x) => !customerText.includes(x));
   return r;
 }
 

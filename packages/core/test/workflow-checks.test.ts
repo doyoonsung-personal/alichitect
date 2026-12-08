@@ -385,8 +385,8 @@ test('generation repair follows output modalities, preserves tasks and leaves at
   assert.equal(r.workflow.nodes.work.task, 'generate');
 });
 
-test('video creation without a model warns without guessing one, including Korean and Chinese labels', () => {
-  for (const label of ['Create VIDEO ad', 'Create videos', '동영상 생성', '비디오 제작', '生成视频', '製作影片']) {
+test('video creation without a model warns without guessing one, including Korean, Chinese and Japanese labels', () => {
+  for (const label of ['Create VIDEO ad', 'Create videos', '동영상 생성', '비디오 제작', '生成视频', '製作影片', '動画を生成', 'ビデオを作成', '映像を生成']) {
     const wf = linear(start, node('create', 'tool', { task: 'create', label }), end);
     const before = structuredClone(wf); freeze(wf);
     const findings = checkWorkflow(wf, catalog, models);
@@ -399,6 +399,7 @@ test('video creation without a model warns without guessing one, including Korea
     assert.equal('ai' in r.workflow.nodes.create, false);
   }
   for (const step of [node('create', 'tool', { task: 'create', label: 'Create document' }),
+    node('create', 'tool', { task: 'create', label: '文書を作成' }),
     node('read', 'tool', { task: 'extract', label: 'Read video metadata' })]) {
     assert.deepEqual(checkWorkflow(linear(start, step, end), catalog, models), []);
   }

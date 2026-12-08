@@ -346,7 +346,7 @@ test('pure, stable key order regardless of graph insertion order; cloud prompt r
   assert.equal(JSON.stringify({ wf, settings, models: models.models, catalog: catalog.entries }), before);
   assert.equal(JSON.stringify(e).includes('null'), false);
   assert.equal(createHash('sha256').update(buildSystemPrompt(catalog)).digest('hex'),
-    '998fab223daba0a4407930f0f6f61e90cf100d7783ca4b13008636526d049313');
+    'f2d2fe6f0d06770d5948a4ca1b8785791205859a2f2e52f91d9b7791b6f749c8');
 });
 
 const files = readdirSync(fixtureDir).filter((f) => f.endsWith('.json')).sort();

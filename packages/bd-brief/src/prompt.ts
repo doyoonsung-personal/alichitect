@@ -7,7 +7,7 @@ import type { ChangeKind, GenerateInput, Lang } from './types.ts';
 import { BD_BRIEF_SCHEMA_VERSION, LIMITS } from './types.ts';
 import { canonicalJson, evidenceIds } from './evidence.ts';
 
-const LANG_NAMES: Record<Lang, string> = { en: 'English', ko: 'Korean', zh: 'Chinese' };
+const LANG_NAMES: Record<Lang, string> = { en: 'English', ko: 'Korean', zh: 'Chinese', ja: 'Japanese' };
 const CHANGE_KIND_LIST: readonly ChangeKind[] = ['new-fact', 'answered-question', 'conflict', 'proposed-action', 'update'];
 
 /** Cap on how much of an invalid output the repair round re-shows; the repair
@@ -24,6 +24,7 @@ function systemRules(langName: string): string {
   return [
     `You prepare an internal working brief for a business development (BD) person who will meet a customer. You are not writing a client-facing proposal.`,
     `Write every content field you produce in ${langName}. Keep product names, person names and quoted customer phrases in their original form.`,
+    ...(langName === 'Japanese' ? ['Use concise, polite business Japanese (です・ます体), without reader pronouns or honorific padding. Use 顧客 for the customer in this internal brief. Keep company, product and model names in Latin script, half-width digits and symbols, Japanese punctuation and one half-width space between Latin words or numbers and Japanese text. Money stays in US dollars (米ドル), but do not write monetary amounts in prose.'] : []),
     'Hard editorial rules:',
     '- Never invent a budget, buying intent, urgency, economic buyer, competitor, savings figure, probability of closing or an agreed next step. An IT contact is not automatically the budget approver.',
     '- Anything the evidence does not state stays unknown; write that it is unknown instead of guessing.',

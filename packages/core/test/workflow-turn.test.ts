@@ -102,7 +102,7 @@ test('alternating prompts keep the cloud hash and select workflow content', () =
     assert.equal(buildSystemPrompt(catalog, 'workflow', models), buildWorkflowSystemPrompt(catalog, models));
     assert.equal(buildSystemPrompt(catalog), cloud);
   }
-  assert.equal(createHash('sha256').update(cloud).digest('hex'), '998fab223daba0a4407930f0f6f61e90cf100d7783ca4b13008636526d049313');
+  assert.equal(createHash('sha256').update(cloud).digest('hex'), 'f2d2fe6f0d06770d5948a4ca1b8785791205859a2f2e52f91d9b7791b6f749c8');
   const memory = createMemory();
   const msgs = buildMessages(memory, 'Design', { catalog, models, mode: 'workflow' });
   assert.equal(msgs.at(-1)!.content, workflowUserContent(memory, 'Design'));

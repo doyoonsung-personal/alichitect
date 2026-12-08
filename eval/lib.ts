@@ -26,7 +26,7 @@ export const LEDGER = path.join(RESULTS_DIR, 'ledger.jsonl');
 
 // ---------- case schema ----------
 
-export type Lang = 'en' | 'ko' | 'zh';
+export type Lang = 'en' | 'ko' | 'zh' | 'ja';
 export type Category = 'pattern' | 'need' | 'trap' | 'edit' | 'multiturn' | 'i18n' | 'adversarial';
 
 /** Checks on one turn. Product lists name catalog ids; text lists are case-insensitive substrings. */
@@ -285,10 +285,11 @@ export function scriptCounts(text: string): ScriptCounts {
 
 /** Share of the expected script among letters, after product names and acronyms are removed. */
 export function langShare(text: string, lang: Lang, names: RegExp): { share: number; letters: number; counts: ScriptCounts } {
-  const stripped = text.replace(names, ' ').replace(/\b[A-Z0-9][A-Z0-9-]{1,9}\b/g, ' ');
+  const prose = lang === 'ja' ? text.replace(/\bAlibaba Cloud\b/g, ' ') : text;
+  const stripped = prose.replace(names, ' ').replace(/\b[A-Z0-9][A-Z0-9-]{1,9}\b/g, ' ');
   const counts = scriptCounts(stripped);
   const letters = counts.hangul + counts.han + counts.kana + counts.latin;
-  const mine = lang === 'ko' ? counts.hangul : lang === 'zh' ? counts.han : counts.latin;
+  const mine = lang === 'ko' ? counts.hangul : lang === 'zh' ? counts.han : lang === 'ja' ? counts.kana + counts.han : counts.latin;
   return { share: letters ? mine / letters : 1, letters, counts };
 }
 
@@ -793,8 +794,8 @@ export function checkCases(cases: EvalCase[], catalog: Catalog): string[] {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(c.id)) bad(c, 'id must be kebab-case');
     if (c.mode !== undefined && !['cloud', 'workflow'].includes(c.mode)) bad(c, `unknown mode '${c.mode}'`);
     if (!CATEGORIES.has(c.category)) bad(c, `unknown category '${c.category}'`);
-    if (c.lang && !['en', 'ko', 'zh'].includes(c.lang)) bad(c, `unknown lang '${c.lang}'`);
-    if (c.category === 'i18n' && (!c.lang || c.lang === 'en')) bad(c, 'i18n cases need lang ko or zh');
+    if (c.lang && !['en', 'ko', 'zh', 'ja'].includes(c.lang)) bad(c, `unknown lang '${c.lang}'`);
+    if (c.category === 'i18n' && (!c.lang || c.lang === 'en')) bad(c, 'i18n cases need lang ko, zh or ja');
     if (c.of && !ids.has(c.of)) bad(c, `'of' points to a missing case '${c.of}'`);
     if (!c.title?.trim()) bad(c, 'missing title');
     if (!c.reference?.trim()) bad(c, 'missing reference');

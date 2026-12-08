@@ -140,3 +140,14 @@ describe('exclude families', () => {
     assert.match(fam.detail!, /asm/);
   });
 });
+
+test('independent Japanese scanner covers placements, negation, contrast and non-place names', () => {
+  for(const text of ['ソウルに保存します。','マニラにバックアップします。','アムステルダムに格納します。','海外に転送します。','別のリージョンに同期します。','東京に保存しません。しかし、ソウルに転送します。','ｼﾞｬｶﾙﾀに配置します。']){
+    assert.ok(hits(text)>0,text);
+  }
+  for(const text of ['ソウルに保存しません。','マニラに転送しない方針です。','同一リージョンでバックアップします。','東京のユーザーのデータはシンガポールで保存します。','日本語とタイ語を処理します。','タイプを保存します。','東京ではなくシンガポールに格納します。','シドニーへの移転は見送りです。']){
+    assert.equal(hits(text),0,text);
+  }
+  assert.equal(hits('アムステルダムに保存します。',['eu-west-3']),0);
+  assert.deepEqual(placesIn('シンカ\u3099ポール').map(m=>m.ids),[['ap-southeast-1']]);
+});

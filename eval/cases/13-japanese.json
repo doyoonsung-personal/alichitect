@@ -1,0 +1,54 @@
+[
+  {
+    "id": "ja-pat-01-web-ha",
+    "category": "i18n",
+    "lang": "ja",
+    "of": "pat-01-web-ha",
+    "title": "P1 highly available web store (Japanese, authored)",
+    "reference": "Same as the English case: Singapore region, DNS to ESA or CDN, ALB and compute across two zones, Tair, PolarDB or RDS high availability, OSS. Say and why text in Japanese; product names as in the catalog. Authored translation; not a recorded model result.",
+    "turns": [
+      {
+        "ask": "東南アジアで、1 日の利用者が約 3 万人のオンラインショップを運営しています。セール期間にアクセスが集中するため、高可用性のウェブアーキテクチャを設計してください。",
+        "expect": {
+          "include": [
+            [
+              "alb",
+              "nlb"
+            ],
+            [
+              "ecs",
+              "ack",
+              "acs",
+              "sae"
+            ],
+            [
+              "rds",
+              "polardb"
+            ],
+            [
+              "esa",
+              "cdn"
+            ]
+          ],
+          "zones": [
+            [
+              "ecs",
+              "ack",
+              "acs",
+              "sae"
+            ],
+            [
+              "rds",
+              "polardb"
+            ]
+          ],
+          "regions": {
+            "min": 1
+          },
+          "minNodes": 6,
+          "maxNodes": 30
+        }
+      }
+    ]
+  }
+]

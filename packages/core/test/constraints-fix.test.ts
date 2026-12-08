@@ -56,9 +56,9 @@ describe('say lines: recall and precision on labelled fixtures', () => {
     });
   }
 
-  test('the fixture covers English, Korean and Chinese, violations and ok lines', () => {
+  test('the fixture covers English, Korean, Chinese and Japanese, violations and ok lines', () => {
     const all = sets.flatMap((s) => s.items);
-    for (const lang of ['en', 'ko', 'zh']) {
+    for (const lang of ['en', 'ko', 'zh', 'ja']) {
       for (const label of ['violation', 'ok']) assert.ok(all.filter((i) => i.lang === lang && i.label === label).length >= 25, `${lang} ${label}`);
     }
     assert.ok(all.length >= 400, `${all.length} lines`);
@@ -69,7 +69,7 @@ describe('say lines: out-of-sample floors (a fresh batch the fixes were never tu
   interface Item { lang: string; label: 'violation' | 'ok'; text: string }
   const fresh = JSON.parse(readFileSync(path.join(HERE, 'fixtures/say-recall-fresh.json'), 'utf8')) as { allowed: string[]; items: Item[] };
 
-  test('Tokyo pin, 179 fresh Qwen lines: recall at least 85% overall and 75% per language, false errors at most 10% (measured 88% / 77% Korean / 8%)', (t) => {
+  test('Tokyo pin, fresh Qwen and authored Japanese lines: recall at least 85% overall and 75% per language, false errors at most 10% (measured 88% / 77% Korean / 8%)', (t) => {
     const stat: Record<string, { v: number; hit: number; o: number; fp: number }> = {};
     for (const it of fresh.items) {
       const err = sayRegionFindings(it.text, fresh.allowed).some((x) => x.severity === 'error');
