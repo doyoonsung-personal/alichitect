@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Family, FontSource, Weight } from './fonts.ts';
 
-const PKG: Record<Family, string> = { kr: 'noto-sans-kr', sc: 'noto-sans-sc' };
+const PKG: Record<Family, string> = { kr: 'noto-sans-kr', sc: 'noto-sans-sc', jp: 'noto-sans-jp' };
 
 export function nodeFontSource(root: URL = new URL('../../node_modules/@fontsource/', import.meta.url)): FontSource {
   const url = (family: Family, rest: string): URL => new URL(`${PKG[family]}/${rest}`, root);

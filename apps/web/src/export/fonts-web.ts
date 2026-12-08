@@ -5,12 +5,14 @@ import type { Family, FontSource, Weight } from './fonts.ts';
 
 type Loader = () => Promise<string>;
 
-const css = import.meta.glob('/node_modules/@fontsource/noto-sans-{kr,sc}/400.css', { query: '?raw', import: 'default' }) as Record<string, Loader>;
-const latin = import.meta.glob('/node_modules/@fontsource/noto-sans-{kr,sc}/files/noto-sans-{kr,sc}-latin*-{400,500,700}-normal.woff', { query: '?url', import: 'default' }) as Record<string, Loader>;
+const css = import.meta.glob('/node_modules/@fontsource/noto-sans-{kr,sc,jp}/400.css', { query: '?raw', import: 'default' }) as Record<string, Loader>;
+const latin = import.meta.glob('/node_modules/@fontsource/noto-sans-{kr,sc,jp}/files/noto-sans-{kr,sc,jp}-latin*-{400,500,700}-normal.woff', { query: '?url', import: 'default' }) as Record<string, Loader>;
 const cjkKr = import.meta.glob('/node_modules/@fontsource/noto-sans-kr/files/noto-sans-kr-[0-9]*-{400,700}-normal.woff', { query: '?url', import: 'default' }) as Record<string, Loader>;
 const cjkSc = import.meta.glob('/node_modules/@fontsource/noto-sans-sc/files/noto-sans-sc-[0-9]*-{400,700}-normal.woff', { query: '?url', import: 'default' }) as Record<string, Loader>;
+const cjkJp = import.meta.glob('/node_modules/@fontsource/noto-sans-jp/files/noto-sans-jp-[0-9]*-{400,700}-normal.woff', { query: '?url', import: 'default' }) as Record<string, Loader>;
 
-const PKG: Record<Family, string> = { kr: 'noto-sans-kr', sc: 'noto-sans-sc' };
+const PKG: Record<Family, string> = { kr: 'noto-sans-kr', sc: 'noto-sans-sc', jp: 'noto-sans-jp' };
+const cjk: Record<Family, Record<string, Loader>> = { kr: cjkKr, sc: cjkSc, jp: cjkJp };
 
 function pick(table: Record<string, Loader>, path: string): Loader {
   const hit = table[path];
@@ -27,7 +29,7 @@ export function webFontSource(): FontSource {
       const isLatin = slice === 'latin' || slice === 'latin-ext';
       const w = isLatin ? weight : weight >= 600 ? 700 : 400;
       const path = `/node_modules/@fontsource/${PKG[family]}/files/${PKG[family]}-${slice}-${w}-normal.woff`;
-      const table = isLatin ? latin : family === 'kr' ? cjkKr : cjkSc;
+      const table = isLatin ? latin : cjk[family];
       const url = await pick(table, path)();
       const res = await fetch(url);
       if (!res.ok) throw new Error(`font ${path}: HTTP ${res.status}`);

@@ -1,5 +1,5 @@
-// Text for the PDF: line breaking that knows Latin words, Korean words (broken at spaces) and Chinese (broken between
-// characters, with the usual rules for punctuation), and drawing that splits each line into one pdfkit text call per font
+// Text for the PDF: Latin and Korean words, Chinese character breaks and Japanese kinsoku, with drawing split into
+// one pdfkit text call per font
 // face. Drawing is at explicit baselines, so pdfkit never paginates behind our back.
 import type PDFDocument from 'pdfkit';
 import type { FontSet, Weight } from './fonts.ts';
@@ -9,9 +9,22 @@ const CJK = /[\u2e80-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\
 const CLOSERS = new Set([...'，。、；：！？）」』】》〉”’…·、．,.;:!?)]}%）']);
 /** No line ends with one of these. */
 const OPENERS = new Set([...'（「『【《〈“‘([{（']);
+const JA_CLOSERS = new Set([...CLOSERS, ...'、。，．・：；？！）〕］｝〉》」』】ー々ゝゞヽヾぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ\u3099\u309a\uff9e\uff9f']);
+const JA_OPENERS = new Set([...OPENERS, ...'（〔［｛〈《「『【']);
+
+/** Keep prohibited boundaries together, including voiced kana sequences, even in oversized tokens. */
+function japaneseGroups(parts: string[]): string[] {
+  const out: string[] = [];
+  for (const part of parts) {
+    const last = out.length - 1;
+    if (last >= 0 && (JA_CLOSERS.has(part.trimStart()[0]) || JA_OPENERS.has(out[last].trimEnd().slice(-1)))) out[last] += part;
+    else out.push(part);
+  }
+  return out;
+}
 
 /** Splits text into pieces a line may break between. Spaces stay at the end of the piece they follow. */
-export function breakTokens(text: string): string[] {
+export function breakTokens(text: string, lang?: string): string[] {
   const out: string[] = [];
   let cur = '';
   const push = (): void => {
@@ -44,7 +57,7 @@ export function breakTokens(text: string): string[] {
     }
   }
   push();
-  return out;
+  return lang === 'ja' ? japaneseGroups(out) : out;
 }
 
 export interface TextStyle {
@@ -66,9 +79,11 @@ export interface Paragraph {
 export class Typesetter {
   readonly doc: PDFDocument;
   readonly fonts: FontSet;
-  constructor(doc: PDFDocument, fonts: FontSet) {
+  readonly lang?: string;
+  constructor(doc: PDFDocument, fonts: FontSet, lang?: string) {
     this.doc = doc;
     this.fonts = fonts;
+    this.lang = lang;
   }
 
   width(text: string, px: number, weight: Weight): number {
@@ -89,7 +104,7 @@ export class Typesetter {
     return chars.join('').trimEnd() + '…';
   }
 
-  /** Greedy wrap of `text` into lines no wider than `maxW` at `px`. A piece wider than a line is split by characters. */
+  /** Greedy wrap at `maxW`. Oversized tokens split by character, preserving Japanese prohibited boundaries. */
   wrap(text: string, maxW: number, px: number, weight: Weight): string[] {
     const lines: string[] = [];
     for (const para of text.replace(/\r\n?/g, '\n').split('\n')) {
@@ -100,15 +115,17 @@ export class Typesetter {
         line = '';
         lineW = 0;
       };
-      for (const tok of breakTokens(para.replace(/[\t ]+/g, ' ').trim())) {
+      for (const tok of breakTokens(para.replace(/[\t ]+/g, ' ').trim(), this.lang)) {
         const core = tok.trimEnd();
         const coreW = this.width(core, px, weight);
         const fullW = core === tok ? coreW : this.width(tok, px, weight);
         if (line && lineW + coreW > maxW + 0.01) flush();
         if (coreW > maxW + 0.01) {
-          // a link or a very long word: break it by characters
+          // Japanese prohibited boundaries remain indivisible. If one group itself exceeds maxW, let it overflow
+          // rather than detach a voiced mark, start a line with punctuation or strand an opening bracket.
           let piece = '';
-          for (const ch of core) {
+          const parts = this.lang === 'ja' ? japaneseGroups(Array.from(core)) : Array.from(core);
+          for (const ch of parts) {
             if (piece && this.width(piece + ch, px, weight) > maxW) {
               lines.push(piece);
               piece = '';

@@ -85,7 +85,7 @@ export function asSection(v: unknown): ProposalSection | null {
 /** The assembled draft from a 'done' event, with every part checked so a malformed field can never break the PDF. */
 export function asDraft(v: unknown): ProposalDraft | null {
   if (!isObj(v) || !str(v.exec)) return null;
-  const lang = v.lang === 'ko' || v.lang === 'zh' ? v.lang : 'en';
+  const lang = v.lang === 'ko' || v.lang === 'zh' || v.lang === 'ja' ? v.lang : 'en';
   const needs: ProposalNeed[] = [];
   for (const n of Array.isArray(v.needs) ? v.needs : []) {
     const s = asSection({ ...(isObj(n) ? n : {}), k: 'need' });

@@ -151,7 +151,7 @@ test('inventory workflow keeps return loops whole and continuation references cl
   assert.deepEqual(visible.full, [complete]);
   assert.deepEqual(visible.continued, [cutLoop, hiddenLabel], 'unowned route fragments disappear; clipped loops or labels get a reference');
 });
-for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) for (const lang of ['en', 'ko', 'zh'] as const) {
+for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) for (const lang of ['en', 'ko', 'zh', 'ja'] as const) {
 test(`SVG fixture: ${file} ${lang}`, async () => {
   const fixture = JSON.parse(readFileSync(new URL(file, dir), 'utf8'));
   const ctx = createWorkflowCtx(); let workflow = emptyWorkflow();

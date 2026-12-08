@@ -70,7 +70,7 @@ export async function generateProposalPdf(i: GenerateInput): Promise<GenerateRes
   const model = buildProposal({ session: i.session, graph: i.graph, layout: i.layout, catalog: i.catalog,
     lang: i.lang, title: i.title, customer: i.customer, audience: i.audience, now: i.now, draft: i.draft,
     ...(i.workflowLayout ? { workflowLayout: i.workflowLayout } : {}) });
-  const fonts = createFontSet(i.fontSource);
+  const fonts = createFontSet(i.fontSource, i.lang);
   const workflow = i.session.memory.workflow;
   if (i.workflow && JSON.stringify(i.workflow) !== JSON.stringify(workflow)) {
     throw new Error('Workflow export must use the committed session snapshot');
@@ -113,7 +113,7 @@ export async function generateProposalPdf(i: GenerateInput): Promise<GenerateRes
       autoFirstPage: false,
       bufferPages: true,
       font: null,
-      lang: i.lang === 'zh' ? 'zh-CN' : i.lang === 'ko' ? 'ko-KR' : 'en',
+      lang: i.lang === 'zh' ? 'zh-CN' : i.lang === 'ko' ? 'ko-KR' : i.lang === 'ja' ? 'ja' : 'en',
       displayTitle: true,
       info: { Title: model.title, Author: 'Architecture Builder', Creator: 'Architecture Builder', Subject: xt(i.lang, model.audience === 'alibaba' ? 'doc.alibaba' : 'doc.client'), Keywords: 'Alibaba Cloud, architecture, proposal' },
     });

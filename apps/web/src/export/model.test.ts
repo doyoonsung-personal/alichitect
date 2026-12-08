@@ -198,6 +198,20 @@ test('the Korean and Chinese source lines use their own quotation marks and word
   }
 });
 
+test('Japanese cover dates and source quotes preserve kana and use document language for Han-only text', () => {
+  const s = stateOf('residency', 'ja');
+  const quotes = ['データを保存します', '東京', 'ﾃﾞｰﾀ', '한국어', 'English quote'];
+  const draft = { lang: 'ja' as const, exec: '構成を確認します。', needs: quotes.map((quote, k) => ({
+    id: String(k), need: '要件', source: 'stated' as const, quote, answer: '確認します。', products: [],
+  })), outcomes: [], why: {}, tradeoffs: [], next: [], complete: true };
+  const m = buildProposal({ session: s.session, graph: s.display.graph, layout: s.display.layout, catalog, lang: 'ja', now: NOW, draft });
+  assert.equal(m.dateText, new Intl.DateTimeFormat('ja-JP', { dateStyle: 'long' }).format(NOW));
+  const xt = makeXT('ja');
+  assert.deepEqual(m.narrative!.needs.map(n => n.sourceText), quotes.map(quote => xt(quote === '한국어' ? 'needs.quoteOriginal' : 'needs.quote', { quote })));
+  const foreign = buildProposal({ session: s.session, graph: s.display.graph, layout: s.display.layout, catalog, lang: 'zh', now: NOW, draft });
+  assert.equal(foreign.narrative!.needs[0].sourceText, makeXT('zh')('needs.quoteOriginal', { quote: quotes[0] }));
+});
+
 test('with fewer than half of the needs stated the needs page is headed as typical; with no catalog price the next steps say who estimates the cost', () => {
   const s = stateOf('residency', 'en');
   const draft = { lang: 'en' as const, exec: 'x', needs: [{ id: 'a', need: 'Traffic can change quickly', source: 'general' as const, answer: 'a', products: [] }, { id: 'b', need: 'n', source: 'inferred' as const, answer: 'a', products: [] }], outcomes: [], why: {}, tradeoffs: [], next: ['Book a proof of concept.'], complete: true };
@@ -289,7 +303,7 @@ test('mixed exports include workflow catalog entries; cloud-only exports keep th
 });
 
 test('workflow data-boundary questions are localized without drafting', () => {
-  for (const lang of ['en', 'ko', 'zh'] as const) {
+  for (const lang of ['en', 'ko', 'zh', 'ja'] as const) {
     const s = workflowState();
     s.lang = lang;
     const m = modelOf(s);

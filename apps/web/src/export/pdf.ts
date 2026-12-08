@@ -77,7 +77,7 @@ const stripSize = (svg: string): string => svg.replace(/^(<svg[^>]*?)\s(?:width|
 export function buildDocument(i: PdfInput): PdfReport {
   const { model, fonts, doc } = i;
   const xt = makeXT(model.lang);
-  const ts = new Typesetter(doc, fonts);
+  const ts = new Typesetter(doc, fonts, model.lang);
   const cjk = model.lang !== 'en';
   const body: Pt = { px: 9.5, lh: cjk ? 15.5 : 14 };
   const small: Pt = { px: 8.5, lh: cjk ? 13 : 12 };
@@ -857,7 +857,7 @@ export function buildDocument(i: PdfInput): PdfReport {
     newPage(A4);
     outline(xt('needs.heading'));
     heading(xt(nv.mostlyTypical ? 'needs.headingTypical' : 'needs.heading'), xt('needs.intro'));
-    const list = model.lang === 'zh' ? '、' : ', ';
+    const list = model.lang === 'zh' || model.lang === 'ja' ? '、' : ', ';
     for (const need of nv.needs) {
       const sections: EntrySpec['sections'] = [{ label: xt('needs.answer'), paragraphs: [{ text: need.answer, color: COLOR.ink }] }];
       if (need.products.length) sections.push({ label: xt('needs.products'), paragraphs: [{ text: need.products.join(list), color: COLOR.ink2 }] });

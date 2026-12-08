@@ -6,10 +6,19 @@ import { build } from 'vite';
 const path = relative => fileURLToPath(new URL(relative, import.meta.url));
 const fonts = {};
 for (const file of await readdir(path('../../dist/assets/'))) {
-  const name = /^(noto-sans-(?:kr|sc)-.+-normal)-[\w-]+\.woff$/.exec(file);
+  const name = /^(noto-sans-(?:kr|sc|jp)-.+-normal)-[\w-]+\.woff$/.exec(file);
   if (name) fonts[name[1]] = '/assets/' + file;
 }
-if (!fonts['noto-sans-kr-latin-400-normal'] || !fonts['noto-sans-sc-latin-700-normal']) throw Error('Build the web fonts first');
+for (const family of ['kr', 'sc', 'jp']) {
+  for (const weight of [400, 500, 700]) {
+    if (!fonts[`noto-sans-${family}-latin-${weight}-normal`]) throw Error(`Build the web fonts first: ${family} Latin ${weight} missing`);
+  }
+  for (const weight of [400, 700]) {
+    if (!Object.keys(fonts).some(name => new RegExp(`^noto-sans-${family}-\\d+-${weight}-normal$`).test(name))) {
+      throw Error(`Build the web fonts first: ${family} CJK ${weight} missing`);
+    }
+  }
+}
 await build({
   configFile: false, publicDir: false,
   // PDFKit resolves an inlined ICC data URL against import.meta.url. workerd's module name is not a URL.

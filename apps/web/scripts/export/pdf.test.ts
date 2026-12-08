@@ -93,6 +93,21 @@ test('Chinese: simplified characters render with the Chinese family, and every c
   assert.ok(r.report.faces > 3);
 });
 
+test('Japanese: kana, kanji, cover date and language metadata survive PDF generation', async () => {
+  const state = playFixture('residency', 'ja').getState();
+  const title = '日本語の構成図';
+  const customer = '検証用サンプル';
+  const r = await generateFromState(state, { title, customer });
+  const check = await checkPdf(r.bytes, state, { title, customer });
+  assert.deepEqual(check.problems, []);
+  assert.equal(check.info.lang, 'ja');
+  const text = check.info.text.replace(/\s/g, '');
+  for (const word of [title, customer, '2026年10月31日', '構成要素', 'リビジョン履歴']) assert.ok(text.includes(word), word);
+  assert.ok(r.report.faces > 3);
+  assert.ok(r.report.fontBytes < 2_000_000);
+  assert.equal(r.fileName, '日本語の構成図-architecture-proposal-2026-10-31.pdf');
+});
+
 test('a product-need answer gets a recommendations page with dated prices and links', async () => {
   const state = playFixture('ai-agent', 'en').getState();
   const r = await generateFromState(state);
@@ -198,8 +213,8 @@ test('without a draft the document is exactly the basic one: same pages, same te
   assert.ok(!a.text.includes('Executive summary') && !a.text.includes('Why it') && !a.text.includes('Design record'));
 });
 
-test("Korean and Chinese drafts: CJK text, quotes in the customer's words, every check passes", async () => {
-  for (const [fx, lang, id, customer] of [['korean', 'ko', 'korean-ko', '한빛푸드'], ['chinese', 'zh', 'chinese-zh', '星河餐饮有限公司']] as const) {
+test("Korean, Chinese and Japanese drafts: CJK text, quotes in the customer's words, every check passes", async () => {
+  for (const [fx, lang, id, customer] of [['korean', 'ko', 'korean-ko', '한빛푸드'], ['chinese', 'zh', 'chinese-zh', '星河餐饮有限公司'], ['residency', 'ja', 'japanese-ja', '検証用サンプル']] as const) {
     const state = playFixture(fx, lang).getState();
     const draft = loadDraft(id);
     const r = await generateFromState(state, { title: fx, customer, draft });
@@ -239,7 +254,7 @@ test("a product the draft gave no reason for keeps the drawing's reason under Wh
 });
 
 test('a drafted proposal names nobody: no hidden word in its text, title, bytes or file name', async () => {
-  for (const [fx, lang, id] of [['residency', 'en', 'residency-en'], ['korean', 'ko', 'korean-ko'], ['chinese', 'zh', 'chinese-zh'], ['ecommerce', 'en', 'ecommerce-en-long']] as const) {
+  for (const [fx, lang, id] of [['residency', 'en', 'residency-en'], ['korean', 'ko', 'korean-ko'], ['chinese', 'zh', 'chinese-zh'], ['ecommerce', 'en', 'ecommerce-en-long'], ['residency', 'ja', 'japanese-ja']] as const) {
     const r = await generateFromState(playFixture(fx, lang).getState(), { title: 'Web tier', customer: 'Acme', draft: loadDraft(id) });
     const info = await inspectPdf(r.bytes);
     assert.doesNotMatch(info.text, HIDDEN, `${id}: text`);

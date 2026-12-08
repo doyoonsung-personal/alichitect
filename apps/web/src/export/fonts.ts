@@ -1,4 +1,4 @@
-// The PDF's fonts. Noto Sans KR and Noto Sans SC (SIL OFL 1.1, from the @fontsource npm packages) ship as unicode-range
+// The PDF's fonts. Noto Sans KR, SC and JP (SIL OFL 1.1, from the @fontsource npm packages) ship as unicode-range
 // slices: a Latin slice, a Latin-extended slice and one or two hundred CJK slices. A proposal uses a few hundred
 // distinct characters at most, so only the slices that hold them are fetched, and pdfkit then embeds just the glyphs
 // that were drawn (it subsets every TrueType face it embeds). Nothing here runs until an export is asked for.
@@ -11,7 +11,7 @@ import { create } from 'fontkit';
 import type { Font } from 'fontkit';
 import { woffToSfnt } from './woff.ts';
 
-export type Family = 'kr' | 'sc';
+export type Family = 'kr' | 'sc' | 'jp';
 export type Weight = 400 | 500 | 700;
 
 /** Where the bytes come from: node_modules in Node (tests, the sample script), Vite's asset URLs in the browser. */
@@ -49,7 +49,7 @@ export function parseSlices(css: string, family: Family): Slice[] {
   const re = /@font-face\s*\{([^}]*)\}/g;
   for (let m = re.exec(css); m; m = re.exec(css)) {
     const body = m[1];
-    const file = /files\/noto-sans-(?:kr|sc)-(.+?)-\d+-normal\.woff2/.exec(body);
+    const file = /files\/noto-sans-(?:kr|sc|jp)-(.+?)-\d+-normal\.woff2/.exec(body);
     const range = /unicode-range:\s*([^;]+);/.exec(body);
     if (!file || !range) continue;
     const ranges: Array<readonly [number, number]> = [];
@@ -65,6 +65,7 @@ export function parseSlices(css: string, family: Family): Slice[] {
 }
 
 const HANGUL = /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/;
+const KANA = /[\u3040-\u30ff\u31f0-\u31ff\uff66-\uff9f]/;
 
 /** Stand-ins for characters no slice covers. */
 const SUBSTITUTES: Readonly<Record<string, string>> = { '→': '->', '←': '<-', '↔': '<->', '✓': 'v', '✗': 'x', '•': '·' };
@@ -88,12 +89,12 @@ export interface FontSet {
   stats(): { faces: number; bytes: number };
 }
 
-export function createFontSet(source: FontSource): FontSet {
-  const slices: Record<Family, Slice[] | undefined> = { kr: undefined, sc: undefined };
+export function createFontSet(source: FontSource, lang?: 'en' | 'ko' | 'zh' | 'ja'): FontSet {
+  const slices: Record<Family, Slice[] | undefined> = { kr: undefined, sc: undefined, jp: undefined };
   const cssLoads: Partial<Record<Family, Promise<void>>> = {};
   const faces = new Map<FaceName, Font>();
   const pending = new Map<FaceName, { family: Family; id: string; weight: Weight }>();
-  let order: Family[] = ['kr', 'sc'];
+  let order: Family[] = ['kr', 'sc', 'jp'];
   let bytes = 0;
   let missing = false;
   const widthCache = new Map<string, number>();
@@ -104,14 +105,22 @@ export function createFontSet(source: FontSource): FontSet {
   const ensureCss = (family: Family): Promise<void> =>
     (cssLoads[family] ??= source.css(family).then((css) => {
       slices[family] = parseSlices(css, family);
+      sliceCache.clear();
     }));
+
+  // Han glyphs follow the document's locale. Unambiguous scripts in quotations retain their native family.
+  const orderFor = (cp: number): Family[] => {
+    const ch = String.fromCodePoint(cp);
+    const first = HANGUL.test(ch) ? 'kr' : KANA.test(ch) ? 'jp' : order[0];
+    return [first, ...order.filter(f => f !== first)];
+  };
 
   function sliceOf(cp: number): Slice | null {
     const key = `${order.join('')}:${cp}`;
     const hit = sliceCache.get(key);
     if (hit !== undefined) return hit;
     let found: Slice | null = null;
-    outer: for (const fam of order) {
+    outer: for (const fam of orderFor(cp)) {
       const list = slices[fam];
       if (!list) continue;
       // Latin before the numbered slices so that "a" never lands in a CJK slice that happens to repeat it
@@ -138,7 +147,7 @@ export function createFontSet(source: FontSource): FontSet {
     let out = '';
     for (const ch of text.replace(/[\t\r\n]+/g, ' ').replace(/[\u0000-\u001f\u007f\u200b-\u200d\ufeff]/g, '')) {
       const cp = ch.codePointAt(0)!;
-      if (!slices.kr && !slices.sc) {
+      if (!slices.kr && !slices.sc && !slices.jp) {
         out += ch;
         continue;
       }
@@ -223,18 +232,25 @@ export function createFontSet(source: FontSource): FontSet {
     },
     async load() {
       const all = [...wanted.values()];
-      // the script decides the order of the families: any Hangul puts Korean first, otherwise Chinese leads for Han text
+      // Explicit document language wins even for Han-only reports; English retains script-based preference.
       const text = all.map((w) => String.fromCodePoint(w.cp)).join('');
       const han = /[\u3400-\u9fff\uf900-\ufaff\u3000-\u303f\uff00-\uffef]/.test(text);
-      const next: Family[] = HANGUL.test(text) ? ['kr', 'sc'] : han ? ['sc', 'kr'] : ['kr', 'sc'];
+      const first: Family = lang === 'ja' ? 'jp' : lang === 'zh' ? 'sc' : lang === 'ko' ? 'kr'
+        : HANGUL.test(text) ? 'kr' : KANA.test(text) ? 'jp' : han ? 'sc' : 'kr';
+      const next: Family[] = first === 'jp' ? ['jp', 'sc', 'kr'] : [first, ...(['kr', 'sc', 'jp'] as const).filter(f => f !== first)];
       if (next.join() !== order.join()) {
         order = next;
         sliceCache.clear();
       }
-      await ensureCss(order[0]);
-      // the second family is read only when the first cannot cover everything
-      if (all.some((w) => !sliceOf(w.cp))) await ensureCss(order[1]);
-      sliceCache.clear();
+      // Load primary metadata for each script before resolving fallbacks, then walk every fallback level.
+      await Promise.all([...new Set([order[0], ...all.map(w => orderFor(w.cp)[0])])].map(ensureCss));
+      for (let level = 1; level < order.length; level++) {
+        // A later family's metadata may already be loaded for another script. It must not shadow an earlier fallback.
+        const families = new Set(all.filter(w => !orderFor(w.cp).slice(0, level).some(f =>
+          slices[f]?.some(s => s.ranges.some(([lo, hi]) => w.cp >= lo && w.cp <= hi)),
+        )).map(w => orderFor(w.cp)[level]));
+        await Promise.all([...families].map(ensureCss));
+      }
       for (const w of all) {
         const s = sliceOf(w.cp);
         if (s) need(s.family, s.id, w.weight);
