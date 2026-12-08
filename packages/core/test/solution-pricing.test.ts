@@ -150,7 +150,7 @@ test('Japanese pricing notes preserve USD confirmation, allowances and regional 
   assert.match(result.pricing.estimate.unknowns[0], /米ドル建ての単価または換算額/);
   assert.equal(result.pricing.estimate.items[0].basis, 'assumption');
   assert.equal(result.pricing.estimate.items[0].source, '計画用の前提です。提供元にこの単価を確認してください。');
-  assert.equal(result.pricing.estimate.assumptions[0], 'ap-southeast-1 のリージョン料金を前提としています。デプロイ先を確認してください。');
+  assert.deepEqual(result.pricing.estimate.assumptions, [], 'drawn placement is known, not an inferred regional assumption');
   assert.equal(result.pricing.estimate.currency, 'USD');
 });
 
@@ -187,13 +187,14 @@ test('an explicit scenario comparison uses Max with high reasoning and preserves
   assert.match(result.pricing.messages[2].text, /160\.00/);
 });
 
-test('a region inferred from the drawn graph is disclosed; a missing region cannot produce a catalog ECS rate', async () => {
+test('a drawn region is authoritative; a missing region cannot produce a catalog ECS rate', async () => {
   const graph = { ...memory.graph, groups: { sg: { id: 'sg', kind: 'region' as const, label: 'Singapore', parent: null } } };
   const noRegion = { ...memory, turns: [], requirements: [] };
   const ask = 'How much do two standard ECS instances cost monthly?';
   const reply = JSON.stringify({ reply: 'Is this the right region?', changes: [{ ...ecs, quantity: 1460 }], addUnknowns: ['Confirm SKU'] });
   const regional = await runPricingTurn({ ...req, ask, memory: { ...noRegion, graph } }, cat, { apiKey: 'test', fetchImpl: model(reply) });
-  assert.ok(regional.pricing.estimate.assumptions.some(a => a.includes('ap-southeast-1')));
+  assert.deepEqual(regional.pricing.estimate.assumptions, []);
+  assert.equal(regional.pricing.estimate.items[0].region, 'ap-southeast-1');
   await assert.rejects(runPricingTurn({ ...req, ask, memory: noRegion }, cat, { apiKey: 'test', fetchImpl: model(reply) }), PricingTurnError);
 });
 
@@ -206,4 +207,23 @@ test('new deployment facts invalidate the estimate; map key order does not', () 
   const workflow = { nodes: {}, edges: {}, groups: {} };
   assert.equal(pricingDesignKey({ ...memory, workflow, estimate: { loops: { deleted: { typical: 2, upper: 3 } } } }),
     pricingDesignKey({ ...memory, workflow, estimate: { loops: {} } }), 'orphaned loop settings disappear during request admission');
+});
+
+test('preserved base rows are corrected to drawn placement even when chat mentions the old region', async () => {
+  const placed: SessionMemory = { ...memory, graph: { ...memory.graph,
+    groups: { kl: { id: 'kl', kind: 'region', label: 'Kuala Lumpur', parent: null } },
+    nodes: { web: { ...memory.graph.nodes.web, group: 'kl' } } } };
+  const previous = { messages: [], designKey: pricingDesignKey(placed),
+    estimate: calculateSolutionEstimate({ items: [{ ...ecs, label: 'Web servers', quantity: 730 }], assumptions: [], unknowns: [] }) };
+  const result = await runPricingTurn({ ...req, memory: placed, ask: 'Keep the same quantities.', pricing: previous }, cat, {
+    apiKey: 'test', fetchImpl: model(JSON.stringify({ reply: 'Kept the quantities.', changes: [] }), {
+      observe(body) {
+        const context = JSON.parse((body.messages as Array<{ content: string }>)[1].content);
+        assert.ok(context.availableCatalogRates.every((r: { region: string }) => ['all', 'ap-southeast-3'].includes(r.region)));
+        assert.equal(context.baseEstimate.items[0].region, 'ap-southeast-3');
+      },
+    }),
+  });
+  assert.equal(result.pricing.estimate.monthlyUsd, 59.79);
+  assert.equal(result.pricing.estimate.items[0].region, 'ap-southeast-3');
 });

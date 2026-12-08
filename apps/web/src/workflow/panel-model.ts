@@ -116,6 +116,7 @@ export function edgeName(edge: WorkflowEdge, workflow: WorkflowGraph, t: TFn): s
 }
 
 export function assumptionText(a: { key: string; text: string }, workflow: WorkflowGraph, t: TFn): string {
+  if (a.key === 'platform:reference-prices') return t('workflow.cost.platformReference');
   if (a.key === 'scope:global') return t('workflow.cost.globalNote');
   if (['runsPerMonth', 'scope', 'roots', 'triggers'].includes(a.key)) {
     return t('workflow.assumption.' + a.key as 'workflow.assumption.scope');
@@ -124,6 +125,14 @@ export function assumptionText(a: { key: string; text: string }, workflow: Workf
   const id = parts.find((id) => workflow.nodes[id] || workflow.groups[id] || workflow.edges[id]) ?? parts[0];
   const step = workflow.nodes[id]?.label ?? workflow.groups[id]?.over
     ?? (workflow.edges[id] ? edgeName(workflow.edges[id], workflow, t) : t('workflow.cost.title'));
+  if (suffix === 'price-region') {
+    const region = /not offered in ([^;]+);/.exec(a.text)?.[1] ?? '';
+    return t('workflow.cost.priceRegionFallback', { step, region });
+  }
+  if (suffix === 'price-scope') {
+    const values = /scope switched to (.+) in ([^.]+)\./.exec(a.text);
+    return t('workflow.cost.priceScopeChanged', { step, scope: values?.[1] ?? '', region: values?.[2] ?? '' });
+  }
   const detail = a.text.startsWith(step + ':') ? a.text.slice(step.length + 1) : a.text.slice(a.text.lastIndexOf(':') + 1);
   if (parts[1] === 'video') {
     if (suffix === 'list') return t('workflow.cost.assumption.videoList', { step });

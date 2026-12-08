@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
-import { PRICING_ASK_LIMIT, pricingDesignKey, type SolutionEstimate } from '@ali/core/solution-pricing.ts';
+import { PRICING_ASK_LIMIT, pricingDesignKey, solutionPriceBasis, validatePricingSession, type SolutionEstimate } from '@ali/core/solution-pricing.ts';
 import { askLength, enterAction, preventsDefault } from '../console/logic.ts';
 import { useAppState, useController, useT } from '../store/react.tsx';
 import { monthlyUsd } from '../workflow/panel-model.ts';
@@ -13,10 +13,12 @@ function Estimate({ estimate, stale }: { estimate?: SolutionEstimate; stale: boo
   // A unit price can be a fraction of a cent. Only round the extended amount to currency precision.
   const number = new Intl.NumberFormat(lang, { maximumSignificantDigits: 17 });
   const amount = (value?: number | null) => value == null ? t('pricing.unpriced') : monthlyUsd(value, lang);
+  const basis = solutionPriceBasis(estimate);
   return (
     <section className="pricing-summary" aria-labelledby="estimate-title" id="estimate" tabIndex={-1}>
       <h2 id="estimate-title">{t('pricing.breakdown')}</h2>
       <p>{t('pricing.coverage')}</p>
+      {!!basis.length && <p>{t('pricing.priceBasis', { value: basis.map(b => `${b.region} · ${b.asOf}`).join('; ') })}</p>}
       {stale && <p className="pricing-warning" role="status">{t('pricing.stale')}</p>}
       <dl className="pricing-totals">
         <div><dt>{t('pricing.monthly')}</dt><dd>{amount(estimate?.monthlyUsd)}</dd></div>
@@ -34,7 +36,7 @@ function Estimate({ estimate, stale }: { estimate?: SolutionEstimate; stale: boo
               {item.quantityNote && <p>{item.quantityNote}</p>}
               <p className="pricing-source">
                 <strong>{t(item.basis === 'catalog' ? 'pricing.catalog' : item.basis === 'user' ? 'pricing.customerRate' : 'pricing.assumedRate')}</strong>
-                {' · '}{citation ? <>{item.source.slice(0, citation.index)}{' '}
+                {' · '}{citation ? <>{item.source.slice(0, citation.index).replace(/ · [^·]+ · \d{4}-\d{2}-\d{2}$/, '')}{' '}
                   <a href={citation[1]} target="_blank" rel="noreferrer">{t('workflow.cost.source')}</a></> : item.source}
               </p>
             </li>
@@ -58,7 +60,15 @@ export function PricingStage({ open }: { open: boolean }): ReactElement {
   const [composing, setComposing] = useState(false);
   const log = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const pricing = session.pricing;
+  // The saved estimate is checked against where the design now deploys; a session that fails the check is shown as saved.
+  const pricing = useMemo(() => {
+    if (!session.pricing) return undefined;
+    try {
+      return validatePricingSession(session.pricing, session.memory, lang);
+    } catch {
+      return session.pricing;
+    }
+  }, [session.pricing, session.memory, lang]);
   const refs = useMemo(() => open ? openingRates(session.memory) : [], [open, session.memory]);
   const hasAnswers = pricing?.messages.some(m => m.role === 'user');
   const example = useMemo(() => open && !hasAnswers ? regionalEcsExample(session.memory) : undefined, [open, hasAnswers, session.memory]);

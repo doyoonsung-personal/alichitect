@@ -12,7 +12,7 @@ test('model file loads with unique model and tool ids', () => {
   assert.equal(new Set([...table.byId.keys(), ...table.tools.keys()]).size, table.models.length + table.tools.size);
   for (const m of table.models) {
     assert.equal(table.model(m.id), m);
-    assert.equal(m.family, m.id.startsWith('wan') ? 'wan' : m.id.startsWith('happyhorse') ? 'happyhorse' : 'qwen');
+    assert.equal(m.family, m.id.startsWith('wan') ? 'wan' : m.id.startsWith('happyhorse') ? 'happyhorse' : m.id.startsWith('happywan') ? 'happywan' : 'qwen');
     for (const id of m.tools ?? []) assert.ok(table.tool(id));
   }
 });
@@ -22,13 +22,13 @@ test('model and tool dates and prices are valid', () => {
     assert.match(entry.verified, /^\d{4}-\d{2}-\d{2}$/);
     assert.equal(new Date(entry.verified).toISOString().slice(0, 10), entry.verified);
   }
-  for (const m of table.models) for (const tier of m.price?.tiers ?? []) for (const price of Object.values(tier)) assert.ok(Number.isFinite(price) && price > 0);
+  for (const m of table.models) for (const tier of m.price?.tiers ?? []) for (const [key, price] of Object.entries(tier)) { if (key === 'imageResolution') assert.ok(['1K', '2K'].includes(String(price))); else assert.ok(Number.isFinite(price) && Number(price) > 0); }
   for (const tool of table.tools.values()) if (tool.fee) { assert.ok(tool.fee.usd > 0); assert.ok(tool.fee.per > 0); }
 });
 test('prompt rows omit prices and have the documented columns', () => {
   const table = loadModels();
-  assert.equal(table.promptRows().split('\n').length, table.models.length);
-  for (const m of table.models) assert.ok(table.promptRows().includes(`${m.id} | ${m.tier} | ${m.in.join(',')}>${m.out.join(',')} | ${m.roles.join(',')} | ${m.note ?? ''}`));
+  assert.equal(table.promptRows().split('\n').length, table.models.filter(m => m.status !== 'retiring').length + 1);
+  for (const m of table.models.filter(m => m.status !== 'retiring')) assert.ok(table.promptRows().includes(`${m.id} | ${m.tier} | ${m.in.join(',')}>${m.out.join(',')} | ${m.roles.join(',')} | ${m.note ?? ''}`));
   const changed = file(); for (const m of changed.models) delete m.price;
   assert.equal(createModelTable(changed).promptRows(), table.promptRows());
 });
@@ -58,7 +58,7 @@ test('prompt rows contain no monetary notation or price field labels', () => {
   assert.doesNotMatch(loadModels().promptRows(), /\$|\bUSD\b|cacheHit|thinkingOut|perUnit/);
 });
 
-test('all seven video rows expose International creation capabilities, duration and list rates with NOTES provenance', () => {
+test('original seven video rows retain International capabilities and list prices with refreshed official provenance', () => {
   const expected = [
     ['wan3.0-video', ['text', 'image', 'video', 'audio'], 30, [0.05, 0.10, 0.20]],
     ['wan3.0-video-prime', ['text', 'image', 'video', 'audio'], 30, [0.068, 0.14, 0.28]],
@@ -70,15 +70,15 @@ test('all seven video rows expose International creation capabilities, duration 
   ] as const;
   const table = loadModels();
   const notes = readFileSync(new URL('../../../research/ai-workflows/verify/NOTES.md', import.meta.url), 'utf8');
-  assert.equal(table.models.filter((m) => m.out.includes('video')).length, 7);
+  assert.equal(table.models.filter((m) => m.out.includes('video')).length, 9);
   for (const [id, input, max, prices] of expected) {
     const m = table.model(id)!;
     assert.deepEqual(m.in, input); assert.deepEqual(m.out, ['video', 'audio']); assert.deepEqual(m.roles, ['create']);
-    assert.deepEqual(m.regions, ['ap-southeast-1']); assert.equal(m.price?.unit, 'second');
-    assert.equal(m.video?.maxSeconds, max); assert.equal(m.verified, '2026-11-03');
+    assert.ok(m.regions.includes('ap-southeast-1')); assert.equal(m.price?.unit, 'second');
+    assert.equal(m.video?.maxSeconds, max); assert.equal(m.verified, '2026-12-08');
     assert.deepEqual(m.price?.tiers.map((t) => t.resolution), prices.length === 3 ? [480, 720, 1080] : [720, 1080]);
     assert.deepEqual(m.price?.tiers.map((t) => t.perUnit), prices);
-    assert.equal(m.source, `NOTES Video models: ${id} (checked 2026-11-03)`);
+    assert.equal(m.source, 'https://www.alibabacloud.com/help/en/model-studio/model-pricing');
     const section = notes.split(`### Video models: ${id}\n`)[1]?.split('\n### ')[0];
     assert.ok(section, id); assert.match(section, /2026-11-03/);
     assert.match(section, /https:\/\/www.alibabacloud.com\/help\/en\/model-studio\/model-pricing/);

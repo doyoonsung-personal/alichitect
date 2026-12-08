@@ -19,5 +19,5 @@ export async function requestPricing(request: PricingRequest, signal: AbortSigna
     throw new PricingError(typeof code === 'string' ? code : `http-${response.status}`,
       typeof body?.message === 'string' ? body.message : '');
   }
-  return validatePricingSession(body?.pricing);
+  return validatePricingSession(body?.pricing, request.memory, request.lang);
 }
