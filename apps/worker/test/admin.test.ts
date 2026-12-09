@@ -324,3 +324,16 @@ describe('declining old requests in bulk', () => {
     assert.equal((await db.userById(env.DB, old.id))?.status, 'pending');
   });
 });
+
+
+test('approval uses the Japanese account language even when the administrator uses English', async () => {
+  const env = makeEnv();
+  const admin = await signIn(env, ADMIN);
+  const applicant = await signIn(env, 'ja-applicant@example.org', { lang: 'ja', name: '山田', requested: true });
+  assert.equal((await api(env, admin.cookie, applicant.user.id, 'approve')).status, 200);
+  const mail = env.mails.find(m => m.to === applicant.user.email)!;
+  assert.equal(mail.subject, '[Architecture Builder] アクセスが承認されました');
+  assert.match(mail.text, /山田 様、Architecture Builder へのアクセスが承認されました。/);
+  assert.match(mail.html, /<html lang="ja"/);
+  assert.equal((await db.userById(env.DB, applicant.user.id))?.status, 'approved');
+});

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createFontSet, parseSlices } from './fonts.ts';
+import { createFontSet, parseSlices, type Family } from './fonts.ts';
 import { nodeFontSource } from './fonts-node.ts';
 import { isWoff, woffToSfnt } from './woff.ts';
 
@@ -87,4 +87,76 @@ test('woffToSfnt turns a WOFF into an uncompressed font with the same tables', a
   const n = (woff[12] << 8) | woff[13];
   assert.equal((sfnt[4] << 8) | sfnt[5], n);
   assert.ok(sfnt.length > woff.length, 'inflated');
+});
+
+test('JP CSS exposes all 124 slices, including kana, kanji, voiced marks and Latin', () => {
+  const slices = parseSlices(css('jp'), 'jp');
+  assert.equal(slices.length, 124);
+  assert.ok(slices.some(s => s.id === 'latin'));
+  assert.ok(slices.some(s => s.id === 'latin-ext'));
+  for (const ch of 'あア漢字東京か\u3099は\u309aｶﾞﾊﾟ') {
+    assert.ok(slices.some(s => s.ranges.some(([lo, hi]) => ch.codePointAt(0)! >= lo && ch.codePointAt(0)! <= hi)), ch);
+  }
+});
+
+for (const [lang, family] of [['ja', 'jp'], ['zh', 'sc'], ['ko', 'kr']] as const) {
+  test(`Han-only ${lang} selects ${family} glyph forms from the document language`, async () => {
+    const fonts = createFontSet(nodeFontSource(), lang);
+    fonts.runs('東京漢字', 400);
+    await fonts.load();
+    assert.ok(fonts.runs('東京漢字', 400).every(r => r.face.startsWith(family)));
+    assert.equal(fonts.clean('東京漢字'), '東京漢字');
+  });
+}
+
+test('Japanese loads only needed JP slices, maps medium to regular, and keeps bold and Latin medium', async () => {
+  const source = nodeFontSource();
+  const requests: string[] = [];
+  const metadata: Family[] = [];
+  const fonts = createFontSet({
+    css: async f => { metadata.push(f); return source.css(f); },
+    file: async (f, id, w) => { requests.push(`${f}:${id}:${w}`); return source.file(f, id, w); },
+  }, 'ja');
+  const text = '日本語のサーバー';
+  for (const weight of [400, 500, 700] as const) fonts.runs(text + ' PDF', weight);
+  await fonts.load();
+  assert.deepEqual(metadata, ['jp']);
+  assert.ok(requests.length < 30, `${requests.length} faces, not the entire family`);
+  assert.ok(requests.every(r => r.startsWith('jp:')));
+  assert.ok(requests.includes('jp:latin:500'));
+  assert.ok(!requests.some(r => /^jp:\d+:500$/.test(r)));
+  assert.deepEqual(fonts.runs(text, 500), fonts.runs(text, 400));
+  assert.ok(fonts.runs(text, 700).every(r => r.face.endsWith('w700')));
+  assert.equal(fonts.clean(text), text);
+  assert.equal(fonts.missing, false);
+  const count = requests.length;
+  await fonts.load();
+  assert.equal(requests.length, count, 'already loaded subsets are reused');
+});
+
+test('Japanese mixed with Korean and a Han character absent from JP uses all three families', async () => {
+  const tables = { jp: parseSlices(css('jp'), 'jp'), sc: parseSlices(css('sc'), 'sc'), kr: parseSlices(css('kr'), 'kr') };
+  const covers = (family: Family, cp: number) => tables[family].some(s => s.ranges.some(([lo, hi]) => cp >= lo && cp <= hi));
+  const jp = parseSlices(css('jp'), 'jp');
+  const scOnly = Array.from({ length: 0x9fff - 0x4e00 + 1 }, (_, i) => i + 0x4e00)
+    .find(cp => !jp.some(s => s.ranges.some(([lo, hi]) => cp >= lo && cp <= hi)) && covers('sc', cp))!;
+  assert.ok(scOnly, 'SC has a Han character not included in the JP ranges');
+  const han = String.fromCodePoint(scOnly);
+  const fonts = createFontSet(nodeFontSource(), 'ja');
+  const text = `日本語・東京 한국어 ${han}`;
+  fonts.runs(text, 400);
+  await fonts.load();
+  assert.equal(fonts.runs(text, 400).map(r => r.text).join(''), text);
+  assert.ok(fonts.runs('東京', 400).every(r => r.face.startsWith('jp')));
+  assert.ok(fonts.runs('한국어', 400).every(r => r.face.startsWith('kr')));
+  assert.ok(fonts.runs(han, 400).every(r => r.face.startsWith('sc')));
+  assert.equal(fonts.missing, false);
+  // KR metadata is already needed for Hangul; SC must still precede KR for Han missing from JP.
+  const shared = Array.from({ length: 0x9fff - 0x4e00 + 1 }, (_, i) => i + 0x4e00)
+    .find(cp => !covers('jp', cp) && covers('sc', cp) && covers('kr', cp))!;
+  assert.ok(shared);
+  const more = createFontSet(nodeFontSource(), 'ja');
+  more.runs(`日本語 한국어 ${String.fromCodePoint(shared)}`, 400);
+  await more.load();
+  assert.ok(more.runs(String.fromCodePoint(shared), 400).every(r => r.face.startsWith('sc')));
 });

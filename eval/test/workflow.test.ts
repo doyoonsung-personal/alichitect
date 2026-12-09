@@ -374,7 +374,9 @@ test('video follow-up regexes reject English and Korean capability denials while
 test('video cases accept table video models with native audio and reject missing approval or availability claims', () => {
   const cases = loadCases(path.join(EVAL_DIR, 'cases-workflow')).filter((c) => ['wf-video-ad', 'wf-ko-video-ad'].includes(c.id));
   assert.equal(cases.length, 2); assert.deepEqual(checkCases(cases, catalog), []);
-  const videoIds = models.models.filter((m) => m.out.includes('video')).map((m) => m.id);
+  // HappyWan writes video without an audio track: the voice-over reply below is only true of models that output both.
+  const videoIds = models.models.filter((m) => m.out.includes('video') && m.out.includes('audio')).map((m) => m.id);
+  assert.ok(videoIds.length >= 6);
   for (const item of cases) for (const ai of videoIds) {
     const g = approved(); g.nodes.draft.task = 'create'; g.nodes.draft.ai = ai; g.nodes.send.effect = 'publish';
     const v = view(g);
@@ -561,7 +563,7 @@ test('summary counts workflow diagrams, separates modes and reports the five wor
 
 test('the cloud system prompt remains pinned', () => {
   assert.equal(createHash('sha256').update(buildSystemPrompt(catalog)).digest('hex'),
-    '998fab223daba0a4407930f0f6f61e90cf100d7783ca4b13008636526d049313');
+    '5e50d422336c526f98c3d1c6a033d45f25320c7dfb203f116268e3dc145a022b');
 });
 
 test('C16: model approve and action takeover cannot satisfy human tasks', () => {

@@ -12,6 +12,18 @@ import { pageOps } from './inspect.ts';
 
 const squash = (s: string) => s.replace(/\s+/gu, '');
 const copy = {
+  ja: {
+    exec: '店舗ごとの需要と在庫をまとめて確認し、担当者の承認後に在庫調整を実行する構成を提案します。',
+    value: '季節の需要と在庫状況を踏まえ、地域の店舗で補充判断を共有する運用の価値',
+    approach: '根拠のある提案から担当者のレビューと修正を経て、承認された ERP 操作につなげる方法',
+    paragraph: '試行では現在の在庫、直近の販売実績、地域の行事を組み合わせて分析します。店舗の担当者は根拠を確認し、必要に応じて提案の修正を依頼できます。承認された結果を ERP 担当者に渡し、却下された場合は既存の在庫記録を変更しません。',
+    client: 'Alibaba Cloud を使い、モデルによる分析と定期実行を業務の流れに組み込む構成です。まず店舗の担当者にとって提案が有用かを確認し、削減効果は試行で検証します。',
+    alibaba: 'アカウントチームは ERP 連携の責任者、データの更新状況、店舗担当者の受け入れ条件を確認します。本番導入を約束する前に、試行で顧客の課題に対する適合度を検証します。',
+    risk: '在庫の更新が遅れると、分析時点では適切だった提案が実行時には有効でなくなるおそれがあります。',
+    mitigation: '承認時に利用可能な在庫を再確認し、競合する操作はレビューに戻します。',
+    next: '代表的な試行対象の店舗と、補充提案を承認または却下する担当者を合意します。',
+    cost: '保存済みの見積もりには、計画したサーバーと一時的な移行支援が含まれます。データ転送と最終的なサービス構成は追加の算定が必要です。未確認の料金は追加していません。',
+  },
   en: {
     exec: 'Reduce stock imbalances across stores by combining demand signals before a manager approves any inventory action.',
     value: 'A shared decision process for seasonal demand, stock availability and approved replenishment across regional stores',
@@ -53,7 +65,7 @@ const copy = {
 function authoredDraft(lang: keyof typeof copy, audience: ProposalAudience): ProposalDraft {
   const words = copy[lang];
   const labels = lang === 'ko' ? ['도입 범위', '운영 통제', '검증 기준']
-    : lang === 'zh' ? ['试点范围', '操作控制', '验证标准'] : ['Initial scope', 'Operational control', 'Validation'];
+    : lang === 'zh' ? ['试点范围', '操作控制', '验证标准'] : lang === 'ja' ? ['導入範囲', '運用管理', '検証基準'] : ['Initial scope', 'Operational control', 'Validation'];
   return { lang, audience, complete: true, exec: words.exec,
     sections: [{ title: words.value, text: words[audience], points: [
       { title: labels[1], text: words.risk }, { title: labels[2], text: words.mitigation },
@@ -68,10 +80,10 @@ function authoredDraft(lang: keyof typeof copy, audience: ProposalAudience): Pro
     tradeoffs: [{ text: words.risk, mitigation: words.mitigation }], next: [words.next] };
 }
 
-for (const lang of ['en', 'ko', 'zh'] as const) for (const audience of ['client', 'alibaba'] as const) {
+for (const lang of ['en', 'ko', 'zh', 'ja'] as const) for (const audience of ['client', 'alibaba'] as const) {
   test(`${lang} ${audience}: authored chapters paginate, keep saved costs, and omit raw technical appendices`, async () => {
     const state = createInitialState({ lang, id: `authored-${lang}-${audience}`, now: 0 });
-    state.session.title = lang === 'ko' ? '매장 재고 의사결정' : lang === 'zh' ? '门店库存决策' : 'Store inventory decisions';
+    state.session.title = lang === 'ko' ? '매장 재고 의사결정' : lang === 'zh' ? '门店库存决策' : lang === 'ja' ? '店舗在庫の判断' : 'Store inventory decisions';
     state.session.mode = 'workflow';
     const memory = state.session.memory;
     memory.workflow = inventoryWorkflowFixture();

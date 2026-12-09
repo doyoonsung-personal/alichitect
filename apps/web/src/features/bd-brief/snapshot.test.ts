@@ -188,3 +188,11 @@ test('identity fields: sourceKey, last committed revision, capturedAt', () => {
   assert.equal(snap.suppliedBy, 'signed-in-user');
   assert.equal(buildSnapshot(makeSession(), lookups, opts).sourceRevision, 0);
 });
+
+test('Japanese snapshots retain the requested language and verbatim customer text', () => {
+  const text = '顧客への返信を承認してから送信します。';
+  const session = makeSession({ memory: emptyMemory({ turns: [{ role: 'user', text }] }) });
+  const snapshot = buildSnapshot(session, lookups, { ...opts, lang: 'ja' });
+  assert.equal(snapshot.lang, 'ja');
+  assert.ok(snapshot.statements.some(statement => statement.text === text));
+});

@@ -16,6 +16,7 @@ export interface PageInfo {
 export interface PdfInfo {
   pages: PageInfo[];
   title: string;
+  lang: string | null;
   text: string;
   links: string[];
 }
@@ -42,9 +43,9 @@ export async function inspectPdf(bytes: Uint8Array): Promise<PdfInfo> {
     pages.push({ n, width: Math.round(vp.width), height: Math.round(vp.height), text, links, items });
   }
   const meta = await pdf.getMetadata();
-  const info = meta.info as { Title?: string };
+  const info = meta.info as { Title?: string; Language?: string };
   await close();
-  return { pages, title: info.Title ?? '', text: pages.map((p) => p.text).join('\n'), links: pages.flatMap((p) => p.links) };
+  return { pages, title: info.Title ?? '', lang: info.Language ?? null, text: pages.map((p) => p.text).join('\n'), links: pages.flatMap((p) => p.links) };
 }
 
 /** Renders every page to <dir>/<stem>-pNN.png at `scale` (1 = 72 dpi) and returns the file paths. */

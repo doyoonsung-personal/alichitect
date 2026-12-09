@@ -2,6 +2,7 @@
 import type { RenderProposal } from '../../../worker/src/mcp-pdf-types.ts';
 import kr from '@fontsource/noto-sans-kr/400.css?raw';
 import sc from '@fontsource/noto-sans-sc/400.css?raw';
+import jp from '@fontsource/noto-sans-jp/400.css?raw';
 import { catalog } from '../catalog/catalog.ts';
 import { DEFAULT_CANVAS, layoutFor } from '../canvas/layout.ts';
 import { LOGOS } from '../icons/brand.generated.ts';
@@ -24,7 +25,7 @@ export const renderProposal: RenderProposal = async (d, options, asset) => {
     now: new Date(d.updatedAt), audience: options.audience, draft: options.draft, route: async request => routeChannels(request),
     logo: { svg: await (await asset('/' + brand.file)).text(), aspect: brand.aspect },
     fontSource: {
-      css: async family => family === 'kr' ? kr : sc,
+      css: async family => ({ kr, sc, jp })[family],
       async file(family, slice, weight) {
         const w = slice === 'latin' || slice === 'latin-ext' ? weight : weight >= 600 ? 700 : 400;
         const path = __PDF_FONT_PATHS__[`noto-sans-${family}-${slice}-${w}-normal`];

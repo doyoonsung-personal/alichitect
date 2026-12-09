@@ -1,6 +1,7 @@
 // Fills the builders' props from the store (the shell uses these; the builders never import the store). Each hook reads
 // state slices, which are stable references, and builds the prop object in a memo.
 import { useMemo } from 'react';
+import { defaultFixtureFor } from '../replay/plan.ts';
 import { useAppState, useCatalog, useController, useT } from '../store/react.tsx';
 import { assumptionViews } from '../store/asks.ts';
 import {
@@ -47,7 +48,7 @@ export function useConsoleProps(): ConsoleProps {
       highlight: c.highlight,
       panTo: c.panTo,
       checkHealth: c.checkHealth,
-      startReplay: () => void c.startReplay(lang === 'ko' ? 'korean' : lang === 'zh' ? 'chinese' : 'ecommerce'),
+      startReplay: () => void c.startReplay(defaultFixtureFor(lang)),
       restartReplay: c.restartReplay,
       exitReplay: c.exitReplay,
       setReplaySpeed: c.setReplaySpeed,

@@ -19,6 +19,25 @@ const DRAFT: ProposalDraft = {
   complete: true,
 };
 
+test('Japanese request, streamed chapter and completed draft round-trip without changing language', async () => {
+  const chapter = { title: '検証範囲', text: 'お客様の環境で動作を確認します。' };
+  const draft: ProposalDraft = { ...DRAFT, lang: 'ja', exec: '構成と運用の前提を確認します。', sections: [chapter] };
+  const req = buildProposalRequest(createInitialState({ lang: 'ja', id: 'ja-report', now: 0 }), ' 提案書 ', ' サンプル ', 'client');
+  assert.equal(req.lang, 'ja');
+  const seen: ProposalSection[] = [];
+  const section: ProposalSection = { k: 'section', ...chapter };
+  const result = await requestDraft(req, {
+    signal: new AbortController().signal, onSection: s => seen.push(s),
+    fetchImpl: (async (_url, init) => {
+      assert.equal(JSON.parse(String(init?.body)).lang, 'ja');
+      return new Response([JSON.stringify({ type: 'section', section }), JSON.stringify({ type: 'done', draft }), ''].join('\n'),
+        { headers: { 'Content-Type': 'application/x-ndjson' } });
+    }) as typeof fetch,
+  });
+  assert.deepEqual(result, draft);
+  assert.deepEqual(seen, [section]);
+});
+
 test('audience and authored chapters survive the streamed proposal boundary', async () => {
   const section = { k: 'section' as const, title: 'Why Alibaba Cloud fits', text: 'A customer-specific rationale.',
     points: [{ title: 'Retain the existing database', text: 'The proposed service supports the database the team already knows.' }] };

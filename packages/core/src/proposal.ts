@@ -121,7 +121,7 @@ export function proposalCtx(req: ProposalRequest, catalog: Catalog): ProposalCtx
   // "Elastic Compute Service (ECS)" is also written "Elastic Compute Service" and "ECS"
   const names = [...new Set(entries.flatMap((e) => [e.name, e.name.replace(/\s*\([^)]*\)$/, ''), e.short]).map((n) => n.trim()).filter((n) => Array.from(n).length >= 2))];
   return {
-    lang: req.lang === 'ko' || req.lang === 'zh' ? req.lang : 'en',
+    lang: req.lang === 'ko' || req.lang === 'zh' || req.lang === 'ja' ? req.lang : 'en',
     audience: req.audience ?? 'client',
     authored: req.audience !== undefined,
     products,
@@ -151,6 +151,7 @@ export function buildProposalMessages(req: ProposalRequest, catalog: Catalog): C
 const DOCUMENT = String.raw`(?:this|the|our) (?:proposal|document|text|report|narrative)`;
 const AUTHOR_VERB = '(?:written|generated|drafted|prepared|authored|created|produced|composed)';
 const WRITER = new RegExp([
+  '(?:この|本)(?:提案書|文書|報告書|文章|レポート).{0,40}(?:作成|生成|執筆|著述)|(?:作成者|執筆者|著者)\\s*[:：]|(?:によって|により|が).{0,12}(?:作成|生成|執筆)(?:した|された)(?:提案書|文書|報告書)',
   '(?:\\uC791\\uC131|\\uC0DD\\uC131|\\uC81C\\uC791).{0,12}(?:\\uC81C\\uC548\\uC11C|\\uBB38\\uC11C|\\uBCF4\\uACE0\\uC11C)',
   '(?:\\u7531).{0,60}(?:\\u64B0\\u5199|\\u751F\\u6210|\\u5236\\u4F5C|\\u7F16\\u5199).{0,12}(?:\\u63D0\\u6848|\\u65B9\\u6848|\\u6587\\u6863|\\u62A5\\u544A)',
   String.raw`\b(?:I am|I'm|as an? (?:AI|language model))\b`,
@@ -329,19 +330,20 @@ const ABSOLUTE: Record<ProposalCtx['lang'], RegExp> = {
   en: /\b(?:never|zero(?!-trust)\b|instant(?:ly)?\b|in seconds\b|guarantee[sd]?\b|eliminat\w*|always\b(?!-on)|without (?:any )?interruption|(?:every|all) components?\b|(?:does|do|will) not (?:drop|lose|go down|fail|crash|stall)\b|no (?:order|orders|downtime|risk|outage|outages|sale|sales)\b(?! (?:is |are )?(?:needed|required)))|100 ?%/i,
   ko: /제거|해소|완전히|절대|즉시|보장|없앱|원천 ?차단/,
   zh: /彻底|消除|杜绝|绝不|瞬间|不再|万无一失|百分之百|100 ?%|零(?:停机|宕机|风险|丢失|丢单|延迟|故障|中断)/,
+  ja: /保証|必ず(?!しも)|絶対|確実に|無停止|(?:損失|喪失|消失|停止時間|ダウンタイム|障害|中断)(?:が|は|を)?\s*ゼロ|ゼロ(?:の)?(?:データ)?(?:損失|喪失|消失|停止時間|ダウンタイム|障害|中断)|一切[^。！？\n]{0,24}(?:ない|ません)|100 ?%|１００[ 　]?％|完全に(?:防止|排除|解消)|即座に|瞬時に/,
 };
-const PRICE_ALWAYS = /\b(?:attached|appendix|enclosed|(?:listed|shown|see|set out|detailed) below)\b|아래(?:의|에)? ?(?:표|내용|참고)|첨부|附件|附录|见下|如下表/i;
+const PRICE_ALWAYS = /\b(?:attached|appendix|enclosed|(?:listed|shown|see|set out|detailed) below)\b|아래(?:의|에)? ?(?:표|내용|참고)|첨부|附件|附录|见下|如下表|付録|別紙|下記(?:の)?(?:表|資料)|添付(?:された|した|の)?(?:資料|文書|ファイル|表|見積もり|提案書)/i;
 // In a workflow an agent's tools are "attached" (첨부된 도구): only an attached document or file is a cross-reference.
-const PRICE_ALWAYS_WORKFLOW = /\b(?:(?:see|as) (?:the )?attached|attached (?:document|file|table|sheet|spreadsheet|pdf|quote|quotation|price list|pricing|proposal|estimate)s?|appendix|enclosed|(?:listed|shown|see|set out|detailed) below)\b|아래(?:의|에)? ?(?:표|내용|참고)|첨부(?:된|한)? ?(?:문서|파일|자료|표|견적)|附件|附录|见下|如下表/i;
+const PRICE_ALWAYS_WORKFLOW = /\b(?:(?:see|as) (?:the )?attached|attached (?:document|file|table|sheet|spreadsheet|pdf|quote|quotation|price list|pricing|proposal|estimate)s?|appendix|enclosed|(?:listed|shown|see|set out|detailed) below)\b|아래(?:의|에)? ?(?:표|내용|참고)|첨부(?:된|한)? ?(?:문서|파일|자료|표|견적)|附件|附录|见下|如下表|付録|別紙|下記(?:の)?(?:表|資料)|添付(?:された|した|の)?(?:資料|文書|ファイル|表|見積もり|提案書)/i;
 // the catalog's Price line copied into a line: the PDF prints it next to its product already
-const PRICE_LINE = /\bPrice:|가격\s*:|价格\s*[:：]/;
-const PRICE_WORDS = /\b(?:pric(?:e|es|ed|ing)|budget\w*|monthly (?:spend|cost|bill)|estimated (?:monthly )?(?:spend|cost|budget|bill))\b|가격|요금표|예산|价格|报价|预算/i;
+const PRICE_LINE = /\bPrice:|가격\s*:|价格\s*[:：]|(?:料金|価格|単価)\s*[:：]/;
+const PRICE_WORDS = /\b(?:pric(?:e|es|ed|ing)|budget\w*|monthly (?:spend|cost|bill)|estimated (?:monthly )?(?:spend|cost|budget|bill))\b|가격|요금표|예산|价格|报价|预算|料金|価格|予算|見積もり|月額(?:費用|料金)/i;
 // A requirement, regulation or compliance claim: allowed only when the customer's own words name one (in any language).
-const REGULATION = /\b(?:regulat\w*|complian\w*|laws?|legal\w*|legislat\w*)\b|규제|법규|법령|법적|법률|컴플라이언스|규정 준수|法规|法律|合规|监管/i;
+const REGULATION = /\b(?:regulat\w*|complian\w*|laws?|legal\w*|legislat\w*)\b|규제|법규|법령|법적|법률|컴플라이언스|규정 준수|法规|法律|合规|监管|法令|規制|準拠|遵守|コンプライアンス|個人情報保護法/i;
 // "as required", "data residency": allowed when the customer wrote such a word or asked for the data to stay in a place
-const REQUIRED = /\b(?:requir\w*|residen\w*|mandat\w*)\b/i;
-const CUSTOMER_REGULATION = /regulat|complian|\blaws?\b|legal|legislat|규제|법규|법령|법적|법률|컴플라이언스|규정|法规|法律|合规|监管/i;
-const CUSTOMER_REQUIRED = /requir|mandat/i;
+const REQUIRED = /\b(?:requir\w*|residen\w*|mandat\w*)\b|要件|義務|必須|データ所在地/i;
+const CUSTOMER_REGULATION = /regulat|complian|\blaws?\b|legal|legislat|규제|법규|법령|법적|법률|컴플라이언스|규정|法规|法律|合规|监管|法令|規制|準拠|遵守|コンプライアンス|個人情報保護法/i;
+const CUSTOMER_REQUIRED = /requir|mandat|要件|義務|必須/i;
 const MODEL_NAME = /\b(?:Qwen|Llama|GPT|Mistral|Gemma|DeepSeek|Baichuan|GLM)[\w.-]*\d[\w.-]*/gi;
 // Dots inside versions are part of the id; punctuation after the final component is not.
 const WORKFLOW_MODEL_NAME = /\b(?:Qwen|Llama|GPT|Mistral|Gemma|DeepSeek|Baichuan|GLM)\w*(?:[.-]\w+)*/gi;
@@ -350,6 +352,7 @@ const MONEY_UNIT = String.raw`(?:USD|EUR|GBP|CNY|RMB|KRW|JPY|SGD|HKD|AUD|CAD|INR
 // After a spelled-out number only a word that is always money counts: "won" and "pounds" are also ordinary words.
 const MONEY_WORD_UNIT = String.raw`(?:USD|EUR|GBP|CNY|RMB|KRW|JPY|SGD|HKD|AUD|CAD|INR|dollars?|cents?|euros?|yuan|yen)`;
 const WORKFLOW_MONEY = new RegExp([
+  String.raw`(?:\d+(?:[.,]\d+)*|[〇零一二三四五六七八九十百千万億兆壱弐参拾]+)\s*[万億兆]?\s*(?:円|米?ドル)`,
   String.raw`\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|`
     + String.raw`eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)`
     + String.raw`(?:[ -]+(?:and|\w+)){0,3}\s+${MONEY_WORD_UNIT}\b`,

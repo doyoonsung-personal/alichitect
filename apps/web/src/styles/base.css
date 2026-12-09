@@ -16,7 +16,7 @@ body {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
-:root:lang(ko) body, :root:lang(zh) body { line-height: calc(1em * var(--lh-cjk)); }
+:root:lang(ko) body, :root:lang(zh) body, :root:lang(ja) body { line-height: calc(1em * var(--lh-cjk)); }
 :root:lang(ko) p, :root:lang(ko) .example__brief { word-break: keep-all; }
 #root { min-height: 100vh; }
 
@@ -121,3 +121,9 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, [tabindex]:focus-
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* Japanese wraps between characters without help; strict line breaking keeps small kana and closing punctuation off the
+   start of a line. No page-wide overflow-wrap: anywhere, which lets flex items (the language switch, a button label, a
+   hint beside a button) shrink to one character. A Japanese passage on a Korean page must not inherit keep-all. */
+:root:lang(ja), [lang|="ja"] { line-break: strict; }
+:root:lang(ko) :lang(ja) { word-break: normal; }

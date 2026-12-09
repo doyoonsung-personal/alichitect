@@ -1,5 +1,5 @@
 /** Standalone business-case contract. Money is USD; null always means unknown. */
-export type BusinessCaseLang = 'en' | 'ko' | 'zh';
+export type BusinessCaseLang = 'en' | 'ko' | 'zh' | 'ja';
 export type ScenarioId = 'conservative' | 'expected' | 'optimistic';
 
 export interface BusinessCaseSource {

@@ -194,9 +194,9 @@ export async function makeUser(env: Env, email: string, o: { status?: db.Status;
 }
 
 /** An account (made with makeUser when the address has none) with a fresh session; returns the Cookie header value. */
-export async function signIn(env: Env, email: string, o: { status?: db.Status; role?: db.Role; name?: string; requested?: boolean } = {}): Promise<{ cookie: string; user: db.UserRow }> {
+export async function signIn(env: Env, email: string, o: { status?: db.Status; role?: db.Role; name?: string; lang?: string | null; requested?: boolean } = {}): Promise<{ cookie: string; user: db.UserRow }> {
   let user = await db.userByEmail(env.DB, email);
-  if (!user) user = await makeUser(env, email, { status: o.status, role: o.role, name: o.name });
+  if (!user) user = await makeUser(env, email, { status: o.status, role: o.role, name: o.name, lang: o.lang });
   else if (o.status || o.role) {
     await env.DB.prepare('UPDATE users SET status = COALESCE(?, status), role = COALESCE(?, role) WHERE id = ?').bind(o.status ?? null, o.role ?? null, user.id).run();
     user = (await db.userById(env.DB, user.id))!;

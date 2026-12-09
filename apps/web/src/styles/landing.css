@@ -132,12 +132,15 @@
   border: 1px solid var(--line-control);
   border-radius: var(--r-control);
   height: 32px;
+  flex: none;
 }
 
 .seg__btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: none;
+  white-space: nowrap; /* a CJK label can break between any two characters: it must never stack */
   height: 100%;
   padding: 0 var(--s-4);
   font-size: var(--t-13);

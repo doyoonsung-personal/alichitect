@@ -49,7 +49,7 @@ export async function createLead(request: Request, env: Env, deviceId: string, n
   const consent = body.consent;
   if (!isObj(consent) || consent.accepted !== true || consent.version !== BOOTH_CONSENT_VERSION ||
       (consent.marketing !== undefined && typeof consent.marketing !== 'boolean')) return invalid('consent');
-  if (body.lang !== 'en' && body.lang !== 'ko' && body.lang !== 'zh') return invalid('lang');
+  if (body.lang !== 'en' && body.lang !== 'ko' && body.lang !== 'zh' && body.lang !== 'ja') return invalid('lang');
   const session = sessionOf(body.session);
   if (session instanceof Response) return session;
   const c = contact.value, id = `l_${randomHex(8)}`, token = randomToken(32);

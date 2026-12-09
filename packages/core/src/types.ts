@@ -256,7 +256,7 @@ export interface ProposalRequest {
   editorialNotes?: string;
   sessionId: string;
   /** The language the PDF is written in (the app's UI language), whatever language the conversation used. */
-  lang: 'en' | 'ko' | 'zh';
+  lang: 'en' | 'ko' | 'zh' | 'ja';
   /** Cover title as typed; may be empty. */
   title: string;
   /** Customer name as typed; may be empty. The writer uses it to address the reader and never adds facts about it. */
@@ -315,7 +315,7 @@ export interface ProposalNeed {
 export interface ProposalDraft {
   /** Absent on legacy drafts; treated as client. New drafts preserve the requested audience. */
   audience?: ProposalAudience;
-  lang: 'en' | 'ko' | 'zh';
+  lang: 'en' | 'ko' | 'zh' | 'ja';
   exec: string;
   sections?: ProposalChapter[];
   needs: ProposalNeed[];

@@ -19,6 +19,20 @@ const video: WorkflowGraph = { nodes: {
   video: { id: 'video', kind: 'ai', label: 'Ad: take 2', task: 'create', ai: 'wan3.0-video' },
 }, edges: {}, groups: {} };
 
+test('scope and fallback assumptions retain their region and resolve in all UI languages', () => {
+  for (const lang of ['en', 'ko', 'zh'] as const) {
+    const t = makeT(lang);
+    for (const region of ['ap-northeast-1', 'ap-southeast-3']) {
+      const wf: WorkflowGraph = { nodes: { ai: { id: 'ai', kind: 'ai', task: 'classify', ai: 'qwen4-max', label: 'Classify' } }, edges: {}, groups: {} };
+      const result = estimateWorkflow(wf, models, loadCatalog(), {}, { region });
+      const assumption = result.assumptions.find(a => a.key.endsWith('price-region') || a.key.endsWith('price-scope'))!;
+      const text = assumptionText(assumption, wf, t);
+      assert.ok(text.includes(region));
+      assert.doesNotMatch(text, /\{\w+\}|\?\?|workflow\.cost/);
+    }
+  }
+});
+
 test('video cost drivers persist edits and price 15 seconds at 720P at $1.50 per run', () => {
   const catalog = loadCatalog(), t = makeT('en'), estimate = estimateWorkflow(video, models, catalog);
   assert.equal(estimate.typical.perRunUsd, 1.5);

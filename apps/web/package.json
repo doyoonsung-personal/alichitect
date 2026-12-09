@@ -19,6 +19,7 @@
     "export:samples": "node --import ./scripts/alias.mjs scripts/export/make-pdfs.ts"
   },
   "dependencies": {
+    "@fontsource/noto-sans-jp": "5.3.1",
     "@fontsource/noto-sans-kr": "5.3.1",
     "@fontsource/noto-sans-sc": "5.3.1",
     "@xyflow/react": "12.12.0",

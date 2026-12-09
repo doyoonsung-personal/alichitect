@@ -19,7 +19,7 @@ interface Receipt {
   fingerprint: string; error: string | null; created_at: number;
 }
 export interface Inputs {
-  ask: string; requestId: string; designId?: string; revision?: number; mode?: TurnMode; lang?: 'en' | 'ko' | 'zh';
+  ask: string; requestId: string; designId?: string; revision?: number; mode?: TurnMode; lang?: 'en' | 'ko' | 'zh' | 'ja';
 }
 type Tool = 'design_solution' | 'estimate_solution';
 export class DesignError extends Error { }
@@ -52,10 +52,10 @@ export function openedDesign(row: Receipt) {
 
 /** Most clients choose a mode from the tool schema. Preserve the cloud default for ambiguous new briefs. */
 function initialMode(brief: string): TurnMode {
-  if (/\b(?:cloud architecture|network topology|infrastructure diagram)\b|클라우드\s*(?:아키텍처|구성도)|네트워크\s*구성도|云架构|网络拓扑/i.test(brief)) return 'cloud';
-  if (/\bworkflows?\b|워크플로|工作流/i.test(brief)) return 'workflow';
-  const approval = /\bapprov(?:al|e|ed)\b|승인|审批|批准/i.test(brief);
-  const businessStep = /\b(?:triage|classif\w*|tickets?|inventory|procurement|purchas\w*)\b|분류|티켓|재고|구매|分类|工单|库存|采购/i.test(brief);
+  if (/\b(?:cloud architecture|network topology|infrastructure diagram)\b|클라우드\s*(?:아키텍처|구성도)|네트워크\s*구성도|云架构|网络拓扑|クラウドアーキテクチャ|ネットワーク構成図/i.test(brief)) return 'cloud';
+  if (/\bworkflows?\b|워크플로|工作流|ワークフロー|業務フロー/i.test(brief)) return 'workflow';
+  const approval = /\bapprov(?:al|e|ed)\b|승인|审批|批准|承認/i.test(brief);
+  const businessStep = /\b(?:triage|classif\w*|tickets?|inventory|procurement|purchas\w*)\b|분류|티켓|재고|구매|分类|工单|库存|采购|分類|チケット|在庫|調達|購入/i.test(brief);
   return approval && businessStep ? 'workflow' : 'cloud';
 }
 
@@ -65,7 +65,7 @@ function pricingLanguage(ask: string, snapshot: Snapshot, user: UserRow) {
   // Keep a number-only answer in the language of the question that prompted it.
   const previous = snapshot.pricing?.messages.at(-1)?.text || snapshot.memory.turns.at(-1)?.text || snapshot.title;
   if (!/\p{L}/u.test(ask)) return langOf(previous);
-  if (user.lang === 'ko' || user.lang === 'zh' || user.lang === 'en') return user.lang;
+  if (user.lang === 'ko' || user.lang === 'zh' || user.lang === 'ja' || user.lang === 'en') return user.lang;
   return langOf(previous);
 }
 

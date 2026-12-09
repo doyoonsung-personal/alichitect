@@ -67,3 +67,46 @@ test('clip adds an ellipsis only when the text does not fit', () => {
   const c = ts.clip('a very long product title indeed', 60, 10, 400);
   assert.ok(c.endsWith('…') && fonts.width(c, 10, 400) <= 60.01, c);
 });
+
+const ja = new Typesetter(null as never, fonts, 'ja');
+const prohibitedStart = '、。，．・：；？！）〕］｝〉》」』】ー々ゝゞヽヾぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ';
+const prohibitedEnd = '（〔［｛〈《「『【';
+for (const ch of prohibitedStart) {
+  test(`Japanese kinsoku: ${ch} cannot start a narrow line or a long-token continuation`, () => {
+    for (const text of [`日本語${ch}東京`, `日本語${ch.repeat(4)}東京`]) {
+      for (const width of [10, 20, 30]) {
+        const lines = ja.wrap(text, width, 10, 400);
+        assert.equal(lines.join(''), text);
+        assert.ok(lines.every(line => !prohibitedStart.includes(line[0])), lines.join('|'));
+      }
+    }
+  });
+}
+for (const ch of prohibitedEnd) {
+  test(`Japanese kinsoku: ${ch} cannot end a narrow line, including an oversized Latin token`, () => {
+    for (const text of [`日本${ch}東京`, `日本${ch}abcdefghijklmnopqrstuvwxyz`]) {
+      for (const width of [10, 20, 30]) {
+        const lines = ja.wrap(text, width, 10, 400);
+        assert.equal(lines.join(''), text);
+        assert.ok(lines.every(line => !prohibitedEnd.includes(line.at(-1)!)), lines.join('|'));
+      }
+    }
+  });
+}
+test('Japanese wrapping preserves combining dakuten, handakuten and half-width voiced sequences', () => {
+  for (const syllable of ['か\u3099', 'は\u309a', 'ｶﾞ', 'ﾊﾟ']) {
+    const text = `日本${syllable.repeat(5)}東京`;
+    for (const width of [5, 10, 20, 30]) {
+      const lines = ja.wrap(text, width, 10, 400);
+      assert.equal(lines.join(''), text);
+      assert.ok(lines.every(line => !/^[\u3099\u309a\uff9e\uff9f]/u.test(line)), lines.join('|'));
+      assert.equal(lines.flatMap(line => line.match(new RegExp(syllable, 'gu')) ?? []).length, 5);
+    }
+  }
+});
+test('Japanese protected groups fit within the width when a whole group can fit', () => {
+  const text = '「サーバー」の構成を確認し、か\u3099とﾊﾟの表記を保ちます。';
+  const lines = ja.wrap(text, 50, 10, 400);
+  assert.equal(lines.join(''), text);
+  assert.ok(lines.every(line => fonts.width(line, 10, 400) <= 50), lines.join('|'));
+});

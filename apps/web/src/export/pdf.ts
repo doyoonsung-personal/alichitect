@@ -6,6 +6,7 @@
 // design answers them, the diagram, components led by why each is here, recommendations, trade-offs and next steps, and
 // then the technical record (the summary, renamed the design record), connections and revision history.
 import type { TurnMode, WorkflowGraph } from '@ali/core/types.ts';
+import { modelScopeLabel } from '@ali/core/models.ts';
 import { makeT } from '../i18n/t.ts';
 import { assumptionText, unpricedReason, usd } from '../workflow/panel-model.ts';
 import { workflowPdfData } from './workflow-data.ts';
@@ -77,7 +78,7 @@ const stripSize = (svg: string): string => svg.replace(/^(<svg[^>]*?)\s(?:width|
 export function buildDocument(i: PdfInput): PdfReport {
   const { model, fonts, doc } = i;
   const xt = makeXT(model.lang);
-  const ts = new Typesetter(doc, fonts);
+  const ts = new Typesetter(doc, fonts, model.lang);
   const cjk = model.lang !== 'en';
   const body: Pt = { px: 9.5, lh: cjk ? 15.5 : 14 };
   const small: Pt = { px: 8.5, lh: cjk ? 13 : 12 };
@@ -630,6 +631,8 @@ export function buildDocument(i: PdfInput): PdfReport {
       paragraph(t('workflow.cost.oneRun', { trigger: triggers.map((id) => i.workflow!.nodes[id].label).join(', ')
         || t('workflow.unspecified') }));
       paragraph(`${t('workflow.settings.scope')}: ${t(cost.scope === 'global' ? 'workflow.settings.global' : 'workflow.settings.international')}`);
+      if (cost.priceBasis.length) paragraph(t('workflow.cost.priceBasis', { value: cost.priceBasis.map((b) =>
+        `${b.region} · ${modelScopeLabel(b.scope, b.region)} · ${b.asOf}`).join('; ') }));
       paragraph(`${t('workflow.cost.runs')}: ${cost.runsPerMonth}`);
       paragraph(t('workflow.cost.scenarios'));
       table(['', w('cost.typical'), w('cost.upper')], [
@@ -857,7 +860,7 @@ export function buildDocument(i: PdfInput): PdfReport {
     newPage(A4);
     outline(xt('needs.heading'));
     heading(xt(nv.mostlyTypical ? 'needs.headingTypical' : 'needs.heading'), xt('needs.intro'));
-    const list = model.lang === 'zh' ? '、' : ', ';
+    const list = model.lang === 'zh' || model.lang === 'ja' ? '、' : ', ';
     for (const need of nv.needs) {
       const sections: EntrySpec['sections'] = [{ label: xt('needs.answer'), paragraphs: [{ text: need.answer, color: COLOR.ink }] }];
       if (need.products.length) sections.push({ label: xt('needs.products'), paragraphs: [{ text: need.products.join(list), color: COLOR.ink2 }] });

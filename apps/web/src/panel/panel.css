@@ -167,7 +167,7 @@
 .pp-why__text { display: block; max-width: 68ch; color: var(--ink); overflow-wrap: anywhere; }
 .pp-why--catalog .pp-why__text { color: var(--ink-3); }
 :root:lang(ko) .pp-why__text { word-break: keep-all; }
-:root:lang(ko) .pp-row > *, :root:lang(zh) .pp-row > * { line-height: calc(1em * 1.5); }
+:root:lang(ko) .pp-row > *, :root:lang(zh) .pp-row > *, :root:lang(ja) .pp-row > * { line-height: calc(1em * 1.5); }
 
 .pp-cell-where { color: var(--ink-3); overflow-wrap: anywhere; }
 .pp-cell-notes, .pp-cell-price { color: var(--ink-3); }
@@ -292,3 +292,5 @@
 @media (prefers-reduced-motion: reduce) {
   .pp-conn__chev { transition: none; }
 }
+
+:root:lang(ja) .pp-why__text { line-break: strict; overflow-wrap: anywhere; }

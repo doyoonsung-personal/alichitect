@@ -167,7 +167,9 @@ describe('system prompt', () => {
   // assume and ask ops, rules R19-R23 (AI designs, draw first then ask, partial scope) and the affiliation wording (+1.4k).
   // Measured 2026-11-01: 59,133 chars, about 14.78k tokens (HEAD before Phase 1c: 49,687 chars, 12.42k). The assumption-correction rule
   // (R22: "About the assumption ..." replaces the old "Change: X instead of Y") took it to 59,977 chars, about 14.99k.
-  test('holds the rules, the row legend and every prompt row, within the 15k-token budget', (t) => {
+  // Measured 2026-12-08: 60,161 chars, about 15.04k, after the Amsterdam region row and the KVCacheStore catalog entry. The budget
+  // moved from 15.0k to 15.1k with it.
+  test('holds the rules, the row legend and every prompt row, within the 15.1k-token budget', (t) => {
     assert.ok(SYSTEM.includes(PROMPT_ROW_FORMAT));
     assert.ok(SYSTEM.endsWith(CAT.promptRows() + '\n'));
     // The last two: held-out run 2026-10-31 (mt-02 and ho-r-k8s-lifted) showed the model skipping the req op for a preference the
@@ -178,8 +180,8 @@ describe('system prompt', () => {
     assert.ok(!/\b20\d\d-\d\d-\d\dT/.test(SYSTEM), 'no timestamps');
     const est = estimateTokens(SYSTEM);
     t.diagnostic(`system prompt: ${SYSTEM.length} chars, ~${est} tokens (4 chars/token), rules ${SYSTEM.indexOf('# CATALOG')} chars`);
-    assert.ok(est < 15000, `system prompt ~${est} tokens`);
-    assert.ok(est > 14500, 'the budget is the measured size, not slack: lower it when the prompt shrinks');
+    assert.ok(est < 15100, `system prompt ~${est} tokens`);
+    assert.ok(est > 14600, 'the budget is the measured size, not slack: lower it when the prompt shrinks');
   });
 
   test('teaches structured req ops (regions, avoid) with examples whose ids are real, and states the affiliation', () => {

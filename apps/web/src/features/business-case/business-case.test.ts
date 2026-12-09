@@ -145,11 +145,35 @@ test('own print document escapes untrusted evidence, labels stale snapshots, and
   assert.ok(body.includes('Migration effort is unpriced.'));
 });
 
-test('every visible business-case string has Korean and Chinese copy', () => {
-  for (const lang of ['ko', 'zh'] as const) {
-    for (const key of Object.keys(en)) {
+test('every visible business-case string has Korean, Chinese and Japanese copy', () => {
+  for (const lang of ['ko', 'zh', 'ja'] as const) {
+    assert.deepEqual(Object.keys(translations[lang]).sort(), Object.keys(en).sort());
+    for (const key of Object.keys(en) as Array<keyof typeof en>) {
       assert.equal(typeof (translations[lang] as Record<string, unknown>)[key], 'string', `${lang}.${key}`);
-      assert.ok(makeText(lang)(key).trim());
+      const value = makeText(lang)(key);
+      assert.ok(value.trim());
+      assert.deepEqual(value.match(/\{\w+\}/g), en[key].match(/\{\w+\}/g), `${lang}.${key}`);
+      if (lang === 'ja') assert.match(value, /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u, key);
     }
   }
+});
+
+test('Japanese standalone print uses Japanese language, labels and glyphs', async () => {
+  const document = await documentFixture();
+  const html = businessCaseHtml(document, calculateBusinessCase(document), null, 'ja');
+  assert.match(html, /<html lang="ja">/);
+  assert.match(html, /シナリオ/);
+  assert.match(html, /Noto Sans JP/);
+  assert.match(html, /line-break:strict/);
+});
+
+test('Japanese discussion requests preserve the selected language', async () => {
+  const document = await documentFixture();
+  let sent: unknown;
+  const fetchImpl = (async (_url: unknown, init?: RequestInit) => {
+    sent = JSON.parse(String(init?.body));
+    return json({ explanation: { summary: '前提を確認してください。', questions: ['どの業務を改善しますか？'], validationSteps: ['現在の作業時間を測定してください。'] } });
+  }) as typeof fetch;
+  await explainCase(document, 'ja', { fetchImpl });
+  assert.deepEqual(sent, { document, lang: 'ja' });
 });

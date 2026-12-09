@@ -40,7 +40,7 @@ export interface ControllerEnv {
   clearTimeout(h: unknown): void;
   newId(): string;
   loadFixture(id: string): Promise<Fixture | null>;
-  /** URL query string, for ?replay=<id>&speed=<1x|4x|instant>&lang=<en|ko|zh>. */
+  /** URL query string, for ?replay=<id>&speed=<1x|4x|instant>&lang=<en|ko|zh|ja>. */
   search: string;
   /** Persists the chosen UI language and sets html[lang]; the browser implementation is in main.tsx. */
   setLanguage(lang: Lang): void;

@@ -366,7 +366,9 @@ export function formatRequirements(reqs: readonly string[], constraints: readonl
   return [head, ...lines, ...foot].join('\n');
 }
 
-const BUDGET_RE = /budget|cost|cheap|afford|spend|\$\s?\d|\busd\b|예산|비용|预算|成本|費用|费用/i;
+const BUDGET_RE = /budget|cost|cheap|afford|spend|\$\s?\d|\busd\b|예산|비용|预算|成本|費用|费用|予算|料金|見積もり|月額/i;
+
+export const JAPANESE_STYLE = 'Japanese style: concise, polite business Japanese (です・ます体). Omit reader pronouns. Keep company, product, model and region-id names in Latin script. Use half-width digits and symbols, US dollars (米ドル), Japanese punctuation, and one half-width space between Latin words or numbers and Japanese text. Use the established Japanese IT terms, usually katakana (ヘルスチェック, トレードオフ), never a Chinese word in their place.';
 
 const SCRIPTS: ReadonlyArray<readonly [string, RegExp]> = [
   ['Korean', /\p{Script=Hangul}/gu],
@@ -387,9 +389,9 @@ export function detectReplyLanguage(text: string): string | null {
   const latin = (text.match(/\p{Script=Latin}/gu) ?? []).length;
   const counts = SCRIPTS.map(([name, re]) => [name, (text.match(re) ?? []).length] as const);
   const nonLatin = counts.reduce((sum, [, n]) => sum + n, 0);
-  if (nonLatin < 2 || nonLatin * 2 < latin) return null;
   const n = (name: string): number => counts.find(([k]) => k === name)![1];
-  if (n('Japanese') > 0) return 'Japanese'; // kana never appears in Chinese or Korean text
+  if (n('Japanese') > 0) return 'Japanese'; // Even one kana is evidence; Latin product names must not drown it out.
+  if (nonLatin < 2 || nonLatin * 2 < latin) return null;
   if (n('Korean') > 0 && n('Korean') >= n('Chinese')) return 'Korean';
   return [...counts].sort((a, b) => b[1] - a[1])[0][0];
 }
@@ -433,6 +435,7 @@ export function finalUserContent(memory: SessionMemory, ask: string, opts: Build
   const text = fence(clipText(ask.trim(), opts.maxAskChars ?? DEFAULT_MAX_ASK_CHARS));
   const lang = detectReplyLanguage(text);
   if (lang) parts.push(`REPLY LANGUAGE: ${lang}`);
+  if (lang === 'Japanese') parts.push(JAPANESE_STYLE);
   parts.push(`USER MESSAGE:\n<user_message>\n${text}\n</user_message>`);
   const reqs = memory.requirements ?? [];
   if (reqs.length || (memory.constraints ?? []).length) {

@@ -97,6 +97,11 @@ The lead body is at most 1 MB and the session record at most 900 KB (`LEAD_LIMIT
    debounced. The stored diagram is therefore the visitor's latest.
 6. Updates stop at New visitor, at the inactivity reset, or on 403, 409 or 410.
 
+The kiosk, the lead prompt, the consent notice and the unlock page exist in English, Korean, Chinese and Japanese
+(`BoothLang`). A lead stores `lang` next to `consent_version`, so the two together name the exact notice the visitor
+agreed to. Adding a language leaves the version alone; changing the wording of any language bumps it. The Japanese
+notice (added 2026-12-09) is a draft for the owner's review, like the other three.
+
 ## Reviewing leads
 
 - **`/admin/leads`.** Leads are listed newest first, with:
@@ -115,7 +120,8 @@ Leads live only in the booth database. To see them, sign up once on the booth ho
 
 ## Storage
 
-Migration `0014_booth_leads.sql`. Number 0013 is reserved by the session-sync work.
+Migration `0014_booth_leads.sql`. Number 0013 is reserved by the session-sync work. The booth database also takes
+`0015_japanese_language.sql` (the BD brief language check), like production: `npm run d1:migrate:booth` applies it.
 
 ```sql
 CREATE TABLE booth_leads (

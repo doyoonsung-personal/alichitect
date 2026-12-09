@@ -325,17 +325,18 @@ export function checkProposalRequest(body: unknown): ProposalCheck {
     const sessionId = own(o, 'sessionId');
     if (typeof sessionId !== 'string' || !SESSION_RE.test(sessionId)) fail('sessionId', `expected 1-${LIMITS.sessionId} characters of A-Z, a-z, 0-9, _ or -`);
     const lang = own(o, 'lang');
-    if (lang !== 'en' && lang !== 'ko' && lang !== 'zh') fail('lang', "expected 'en', 'ko' or 'zh'");
+    if (lang !== 'en' && lang !== 'ko' && lang !== 'zh' && lang !== 'ja') fail('lang', "expected 'en', 'ko', 'zh' or 'ja'");
     const title = str(own(o, 'title') ?? '', 'title', LIMITS.proposalTitle)!;
     const customer = str(own(o, 'customer') ?? '', 'customer', LIMITS.proposalCustomer)!;
     const editorialNotes = str(own(o, 'editorialNotes'), 'editorialNotes', 12000, { optional: true });
     const audience = own(o, 'audience');
     if (audience !== undefined && audience !== 'client' && audience !== 'alibaba') fail('audience', "expected 'client' or 'alibaba'");
     const pricing = own(o, 'pricing');
-    return { ok: true, value: { sessionId, lang, title, customer, memory: memory(own(o, 'memory'), 'memory'),
+    const memoryValue = memory(own(o, 'memory'), 'memory');
+    return { ok: true, value: { sessionId, lang, title, customer, memory: memoryValue,
       ...(editorialNotes ? { editorialNotes } : {}),
       ...(audience !== undefined ? { audience } : {}),
-      ...(pricing !== undefined ? { pricing: validatePricingSession(pricing) } : {}) } };
+      ...(pricing !== undefined ? { pricing: validatePricingSession(pricing, memoryValue, lang) } : {}) } };
   } catch (e) {
     if (e instanceof Bad) return { ok: false, code: 'bad-request', message: e.message };
     return { ok: false, code: 'bad-request', message: 'invalid request body' };
@@ -348,11 +349,11 @@ export function checkPricingRequest(body: unknown): PricingCheck {
     const o = obj(body, 'body');
     const sessionId = own(o, 'sessionId');
     if (typeof sessionId !== 'string' || !SESSION_RE.test(sessionId)) fail('sessionId', 'invalid session id');
-    const lang = choice(own(o, 'lang'), 'lang', ['en', 'ko', 'zh']);
+    const lang = choice(own(o, 'lang'), 'lang', ['en', 'ko', 'zh', 'ja']);
     const ask = str(own(o, 'ask'), 'ask', PRICING_ASK_LIMIT, { nonEmpty: true })!.trim();
     const memoryValue = memory(own(o, 'memory'), 'memory');
     const previous = own(o, 'pricing');
-    const pricing = previous === undefined ? undefined : validatePricingSession(previous);
+    const pricing = previous === undefined ? undefined : validatePricingSession(previous, memoryValue, lang);
     const intent = own(o, 'intent');
     if (intent !== undefined && (intent !== 'review' || !pricing)) fail('intent', 'a review requires a pricing session');
     return { ok: true, value: { sessionId, lang, memory: memoryValue, ask, ...(pricing ? { pricing } : {}), ...(intent === 'review' ? { intent } : {}) } };

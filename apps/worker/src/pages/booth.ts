@@ -34,6 +34,16 @@ const COPY = {
     quota: '展台已达到今天的架构图生成上限，请联系工作人员。',
     leads: '展台咨询申请',
   },
+  ja: {
+    title: 'ブースのロックを解除', password: 'ブースのパスワード', submit: 'ロック解除', staff: 'スタッフログイン',
+    intro: 'スタッフに、本日使用するこの端末のロック解除を依頼してください。',
+    unconfigured: 'ブースの設定が完了していません。スタッフにお声がけください。',
+    wrong: 'パスワードが一致しません。もう一度お試しください。',
+    wait: '試行回数が上限に達しました。しばらくしてからもう一度お試しください。',
+    locked: 'スタッフに、本日使用するこのブースのロック解除を依頼してください。',
+    quota: 'ブースは本日の構成図の作成上限に達しました。スタッフにお声がけください。',
+    leads: 'ブース相談依頼',
+  },
 } satisfies Record<Lang, Record<string, string>>;
 
 export const boothCopy = (lang: Lang, key: keyof typeof COPY.en): string => COPY[lang][key];

@@ -26,10 +26,5 @@ export async function loadFixture(id: string): Promise<Fixture | null> {
   }
 }
 
-/** Which recording to offer for a brief, by language (the landing's offline notice uses it). */
-export function defaultFixtureFor(lang: 'en' | 'ko' | 'zh', exampleId?: string): string {
-  if (lang === 'ko') return 'korean';
-  if (lang === 'zh') return 'chinese';
-  const byExample: Record<string, string> = { residency: 'residency', ha: 'ha', need: 'ai-agent', k8s: 'ecommerce-k8s' };
-  return (exampleId && byExample[exampleId]) || 'ecommerce';
-}
+// Japanese deliberately shares English recordings; keep their original language metadata.
+export { defaultFixtureFor } from './plan.ts';

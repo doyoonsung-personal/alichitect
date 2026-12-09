@@ -381,7 +381,7 @@ describe('POST /api/proposal limits', () => {
     assert.equal(await code(propReq('x'.repeat(512 * 1024 + 1))), '413 body-too-large');
     assert.equal(await code(propReq('{not json')), '400 bad-json');
     assert.equal(await code(propReq(line(proposal({ sessionId: 'bad id!' })))), '400 bad-request');
-    assert.equal(await code(propReq(line(proposal({ lang: 'ja' as 'en' })))), '400 bad-request');
+    assert.equal(await code(propReq(line(proposal({ lang: 'fr' as 'en' })))), '400 bad-request');
     assert.equal(await code(propReq(line({ ...proposal(), lang: undefined }))), '400 bad-request');
     assert.equal(await code(propReq(line(proposal({ title: 'x'.repeat(161) })))), '400 bad-request');
     assert.equal(await code(propReq(line(proposal({ customer: '가'.repeat(81) })))), '400 bad-request');
@@ -401,6 +401,10 @@ describe('POST /api/proposal limits', () => {
     const ok2 = await handleProposal(propReq(line(bare)), env, ctx, user, { draft: f.draft, log: () => undefined });
     assert.equal(ok2.status, 200);
     await ok2.text();
+    await ctx.flush();
+    const okJa = await handleProposal(propReq(line(proposal({ lang: 'ja' }))), env, ctx, user, { draft: f.draft, log: () => undefined });
+    assert.equal(okJa.status, 200);
+    assert.match(await okJa.text(), /提案書を引き続き作成中/);
     await ctx.flush();
   });
 

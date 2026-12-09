@@ -68,7 +68,8 @@ export function reviveSession(v: unknown): SessionRecord | null {
   // An unreadable price breakdown must not make the design itself disappear from Sessions.
   let pricing: SessionRecord['pricing'];
   if (v.pricing) {
-    try { pricing = validatePricingSession(v.pricing); } catch { /* preserve the rest of the session */ }
+    // checked against where the saved design deploys: a line priced for another region is corrected and the estimate marked stale
+    try { pricing = validatePricingSession(v.pricing, v.memory); } catch { /* preserve the rest of the session */ }
   }
   const pricingPending = typeof v.pricingPending === 'string' && Array.from(v.pricingPending).length <= PRICING_ASK_LIMIT
     ? v.pricingPending : '';

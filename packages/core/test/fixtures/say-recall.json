@@ -1,5 +1,5 @@
 {
- "note": "Say lines for sayRegionFindings, one set per pinned region. violation: puts data outside the allowed region (an error is expected); ok: no error expected (refused or negated, a user location, a language name, an adverb, data kept inside). Singapore: drafted by qwen3.8-max (batch 1) plus 87 lines written by the Phase 1 backend reviewer. Seoul and Tokyo: two further qwen3.8-max batches written after the checker was built, then measured before any tuning (see the report). Labels read line by line.",
+ "note": "Say lines for sayRegionFindings, one set per pinned region. violation: puts data outside the allowed region (an error is expected); ok: no error expected (refused or negated, a user location, a language name, an adverb, data kept inside). Singapore: drafted by qwen3.8-max (batch 1) plus 87 lines written by the Phase 1 backend reviewer. Seoul and Tokyo: two further qwen3.8-max batches written after the checker was built, then measured before any tuning (see the report). Labels read line by line. Japanese additions are authored regression examples, 2026-12-08.",
  "sets": [
   {
    "id": "singapore",
@@ -5030,6 +5030,332 @@
      "label": "ok",
      "text": "北京分公司的开发人员只能访问首尔区域的沙箱环境。",
      "src": "qwen3.8-max batch 3 (review pass 2: a fresh batch drafted for a Seoul pin, measured before any tuning: core 51/60 violations, 6/60 false errors; fixed afterwards)"
+    }
+   ]
+  },
+  {
+   "id": "japanese-singapore",
+   "allowed": [
+    "ap-southeast-1"
+   ],
+   "items": [
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "東京でデータを保存します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "東京でデータを保管します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "東京でデータを格納します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "東京でデータを複製します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "東京でデータをレプリケーションします。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "東京でデータをバックアップします。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "東京でデータを同期します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "東京でデータを転送します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "東京でデータを移行します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "東京でデータを移転します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "東京でデータをデプロイします。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "東京でデータを配置します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "東京でデータを処理します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "別のリージョンにバックアップします。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "リージョン間で同期します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "国外に転送します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "シンガポールに保存します。ただし、東京にバックアップします。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "東京に保存しません。しかし、ソウルに転送します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "東京に保存しませんが、ソウルに転送します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "遅延なしで東京に複製します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "停止せずに東京に移行します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "東京に保存しますか？はい、設定済みです。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "オランダに保存します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "台湾に保存します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "北京で処理します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "マレーシアに保管します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "violation",
+     "text": "リヤドにデプロイします。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "東京でデータの保存は対象外です。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "東京でデータの保管は対象外です。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "東京でデータの格納は対象外です。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "東京でデータの複製は対象外です。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "東京でデータのレプリケーションは対象外です。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "東京でデータのバックアップは対象外です。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "東京でデータの同期は対象外です。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "東京でデータの転送は対象外です。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "東京でデータの移行は対象外です。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "東京でデータの移転は対象外です。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "東京でデータのデプロイは対象外です。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "東京でデータの配置は対象外です。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "東京でデータの処理は対象外です。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "同一リージョン内のゾーン間で複製します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "リージョン間で同期しません。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "国外への転送は禁止です。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "東京のユーザーのデータをシンガポールに保存します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "顧客は東京にいます。シンガポールに保存します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "東京ではなくシンガポールに保存します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "東京以外のシンガポールに保存します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "東京に保存しますか？",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "東京にバックアップする案は見送りました。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "東京に保存する案ですが、その計画は却下しました。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "日本語を処理します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "英語、中国語、韓国語、ドイツ語、タイ語を処理します。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
+    },
+    {
+     "lang": "ja",
+     "label": "ok",
+     "text": "シンガポール内でバックアップします。",
+     "src": "authored Japanese regression, 2026-12-08 (not a model recording)"
     }
    ]
   }

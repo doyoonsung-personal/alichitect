@@ -1,7 +1,8 @@
 import type { SessionMemory } from './types.ts';
 import { prefixKey } from './prefix-key.ts';
-import { infrastructureRates } from './infrastructure-rates.ts';
+import { infrastructureRates, matchingRegionalRate, pricingPlacementRegions } from './infrastructure-rates.ts';
 import { offeringRates } from './solution-offering-rates.ts';
+import { regionMentions } from './regions.ts';
 import { normalizeWorkflowEstimateSettings } from './workflow-estimate-settings.ts';
 
 export const PRICING_ASK_LIMIT = 2000;
@@ -18,6 +19,9 @@ export interface PricingItem {
   basis: 'catalog' | 'user' | 'assumption';
   rateId?: string;
   source: string;
+  region?: string;
+  asOf?: string;
+  deploymentRegion?: string;
 }
 export interface SolutionEstimate {
   currency: 'USD';
@@ -35,7 +39,7 @@ export interface PricingSession {
 }
 export interface PricingRequest {
   sessionId: string;
-  lang: 'en' | 'ko' | 'zh';
+  lang: 'en' | 'ko' | 'zh' | 'ja';
   memory: SessionMemory;
   ask: string;
   pricing?: PricingSession;
@@ -51,7 +55,7 @@ export function pricingReviewKey(pricing: PricingSession, lang: PricingRequest['
 export function cachedPricingReview(req: PricingRequest): PricingSession | undefined {
   const { pricing } = req;
   if (req.intent === 'review' && pricing?.review?.lang === req.lang && pricing.designKey === pricingDesignKey(req.memory) &&
-      pricing.review.key === pricingReviewKey(pricing, req.lang)) return pricing;
+      pricing.review.key === pricingReviewKey(pricing, req.lang) && !regionalItems(pricing.estimate.items, req.memory).changed) return pricing;
 }
 
 /** Only inputs to the estimate affect this key, independent of map insertion order or canvas layout. */
@@ -124,15 +128,85 @@ function pricingItem(value: unknown): PricingItem {
   const rounded = cents(quantity * unitUsd);
   if (!Number.isSafeInteger(rounded)) throw new Error('price exceeds supported range');
   const quantityNote = row.quantityNote == null || row.quantityNote === '' ? undefined : text(row.quantityNote, 300);
+  const deploymentRegion = row.deploymentRegion == null ? undefined : text(row.deploymentRegion, 100);
   return { label, period, quantity, ...(quantityNote ? { quantityNote } : {}), unit, unitUsd, amountUsd: rounded / 100,
-    basis, ...(rateId ? { rateId } : {}), source };
+    basis, ...(rateId ? { rateId, region: ratesById.get(rateId)!.region, asOf: ratesById.get(rateId)!.asOf,
+      ...(deploymentRegion ? { deploymentRegion } : {}) } : {}), source };
+}
+
+function lineRegions(item: PricingItem, memory?: SessionMemory): string[] {
+  const named = item.deploymentRegion ? [item.deploymentRegion] : regionMentions(item.label);
+  if (!memory) return named;
+  const unresolved = Object.values(memory.graph.groups).filter(g => g.kind === 'region'
+    && !regionMentions(g.id + ' ' + g.label).length).map(g => g.label);
+  const placed = [...new Set([...pricingPlacementRegions(memory), ...unresolved])];
+  const nodeRegions = Object.values(memory.graph.nodes).filter(n => n.label && item.label.toLowerCase().includes(n.label.toLowerCase()))
+    .flatMap(n => {
+      let group = n.group ? memory.graph.groups[n.group] : undefined;
+      const seen = new Set<string>();
+      while (group && !seen.has(group.id)) {
+        seen.add(group.id);
+        if (group.kind === 'region') {
+          const regions = regionMentions(group.id + ' ' + group.label);
+          return regions.length ? regions : [group.label];
+        }
+        group = group.parent ? memory.graph.groups[group.parent] : undefined;
+      }
+      return [];
+    });
+  if (nodeRegions.length) return [...new Set(nodeRegions)];
+  if (placed.length === 1) return placed;
+  if (!placed.length) return named;
+  // Several deployment regions: a region the label names counts only when the design deploys there.
+  const hit = named.filter(r => placed.includes(r));
+  return hit.length ? hit : placed;
+}
+
+function regionNote(label: string, region: string, corrected: boolean, lang: PricingRequest['lang']): string {
+  return ({
+    en: corrected ? `${label}: corrected to the ${region} rate; confirm the deployment location.` : `${label}: unpriced; no matching rate for deployment ${region}.`,
+    ko: corrected ? `${label}: ${region} 리전 요금으로 수정했습니다. 배포 위치를 확인해 주세요.` : `${label}: 배포 리전 ${region}에 맞는 요금이 없어 미산정입니다.`,
+    zh: corrected ? `${label}：已改用 ${region} 的价格，请确认部署位置。` : `${label}：部署区域 ${region} 没有匹配价格，暂未计价。`,
+    ja: corrected ? `${label}：${region} の料金に修正しました。デプロイ先を確認してください。` : `${label}：デプロイ先 ${region} に対応する料金がないため、未算定です。`,
+  })[lang];
+}
+
+/** Shared by new edits and saved estimates. A line keeps a rate that belongs to one of its deployment regions. */
+function regionalItems(items: PricingItem[], memory?: SessionMemory, lang: PricingRequest['lang'] = 'en') {
+  const assumptions: string[] = [], unknowns: string[] = [];
+  let changed = false;
+  const rows = items.flatMap(item => {
+    if (item.basis !== 'catalog') return [item];
+    const rate = ratesById.get(item.rateId!)!;
+    if (rate.region === 'all' || rate.region === 'International') return [item];
+    const regions = lineRegions(item, memory);
+    if (!regions.length) return [item];
+    if (regions.includes(rate.region)) return [regions.length === 1 ? { ...item, deploymentRegion: rate.region } : item];
+    changed = true;
+    const replacement = regions.length === 1 ? matchingRegionalRate(rate, regions[0]) : undefined;
+    const note = regionNote(item.label, regions.join(', '), !!replacement, lang);
+    if (!replacement) { unknowns.push(note); return []; }
+    assumptions.push(note);
+    return [pricingItem({ ...item, rateId: replacement.id, deploymentRegion: regions[0] })];
+  });
+  return { items: rows, assumptions, unknowns, changed };
+}
+
+export function solutionPriceBasis(estimate?: SolutionEstimate): Array<{ region: string; asOf: string }> {
+  const pairs = new Map<string, { region: string; asOf: string }>();
+  for (const item of estimate?.items ?? []) {
+    const rate = item.rateId ? ratesById.get(item.rateId) : undefined;
+    if (rate) pairs.set(rate.region + ':' + rate.asOf, { region: rate.region, asOf: rate.asOf });
+  }
+  return [...pairs.values()].sort((a, b) => a.region.localeCompare(b.region) || a.asOf.localeCompare(b.asOf));
 }
 
 /** Never trust line amounts, supplied catalog rates or period subtotals from a model, saved session or HTTP client. */
-export function calculateSolutionEstimate(value: unknown): SolutionEstimate {
+export function calculateSolutionEstimate(value: unknown, memory?: SessionMemory, lang: PricingRequest['lang'] = 'en'): SolutionEstimate {
   const raw = record(value);
   if (raw.currency !== undefined && raw.currency !== 'USD') throw new Error('unsupported estimate currency');
-  const items = list(raw.items, 40).map(pricingItem);
+  const regional = regionalItems(list(raw.items, 40).map(pricingItem), memory, lang);
+  const items = regional.items;
   function subtotal(period: PricingItem['period']): number | null {
     const selected = items.filter(item => item.period === period);
     if (!selected.length) return null;
@@ -141,10 +215,11 @@ export function calculateSolutionEstimate(value: unknown): SolutionEstimate {
     return total / 100;
   }
   return { currency: 'USD', items, monthlyUsd: subtotal('monthly'), oneTimeUsd: subtotal('one-time'),
-    assumptions: notes(raw.assumptions), unknowns: notes(raw.unknowns) };
+    assumptions: [...new Set([...regional.assumptions, ...notes(raw.assumptions)])].slice(0, 24),
+    unknowns: [...new Set([...regional.unknowns, ...notes(raw.unknowns)])].slice(0, 24) };
 }
 
-export function validatePricingSession(value: unknown): PricingSession {
+export function validatePricingSession(value: unknown, memory?: SessionMemory, lang: PricingRequest['lang'] = 'en'): PricingSession {
   const raw = record(value);
   const designKey = text(raw.designKey, 40);
   if (!/^price1:[0-9a-f]{1,8}:\d{1,9}$/.test(designKey)) throw new Error('invalid pricing design key');
@@ -153,10 +228,13 @@ export function validatePricingSession(value: unknown): PricingSession {
     if (role !== 'assistant' && role !== 'user') throw new Error('invalid pricing speaker');
     return { role, text: text(message, role === 'user' ? PRICING_ASK_LIMIT : 4000) };
   });
-  const session: PricingSession = { messages, estimate: calculateSolutionEstimate(raw.estimate), designKey };
+  const before = record(raw.estimate);
+  const mismatch = regionalItems(list(before.items, 40).map(pricingItem), memory).changed;
+  const session: PricingSession = { messages, estimate: calculateSolutionEstimate(raw.estimate, memory, lang),
+    designKey: mismatch ? 'price1:0:0' : designKey };
   if (raw.review != null) {
     const review = record(raw.review);
-    if ((review.lang === 'en' || review.lang === 'ko' || review.lang === 'zh') && review.key === pricingReviewKey(session, review.lang)) {
+    if ((review.lang === 'en' || review.lang === 'ko' || review.lang === 'zh' || review.lang === 'ja') && review.key === pricingReviewKey(session, review.lang)) {
       session.review = { lang: review.lang, key: review.key, text: text(review.text, 4000) };
     }
   }

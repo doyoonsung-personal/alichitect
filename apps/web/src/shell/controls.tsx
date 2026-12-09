@@ -8,13 +8,12 @@ import { THEME_CHOICES, setTheme, useTheme } from './theme.ts';
 import type { ThemeChoice } from './theme.ts';
 import { useAppState, useController, useT } from '../store/react.tsx';
 import { headerMode } from '../store/selectors.ts';
-import type { Lang } from '../i18n/t.ts';
+import { LANGS, type Lang } from '../i18n/t.ts';
 import type { AppState } from '../store/types.ts';
 
-const LANG_LABEL: Record<Lang, string> = { en: 'EN', ko: '한국어', zh: '中文' };
-const LANG_NAME: Record<Lang, string> = { en: 'English', ko: '한국어', zh: '中文' };
-const LANG_TAG: Record<Lang, string> = { en: 'en', ko: 'ko', zh: 'zh' };
-const LANGS: Lang[] = ['en', 'ko', 'zh'];
+const LANG_LABEL: Record<Lang, string> = { en: 'EN', ko: '한국어', zh: '中文', ja: '日本語' };
+const LANG_NAME: Record<Lang, string> = { en: 'English', ko: '한국어', zh: '中文', ja: '日本語' };
+const LANG_TAG: Record<Lang, string> = { en: 'en', ko: 'ko', zh: 'zh', ja: 'ja' };
 
 export function ChangelogLink(): ReactElement | null {
   const { lang, t } = useT();

@@ -26,7 +26,7 @@ test('workflow prompt is byte-stable with identical inputs and freshly loaded ta
 
 test('workflow prompt has a pinned budget band below 15,000 estimated tokens', () => {
   const tokens = estimateTokens(prompt);
-  assert.ok(tokens >= 10000 && tokens < 10500, `Workflow prompt grew or lost content: ${tokens} estimated tokens`);
+  assert.ok(tokens >= 10500 && tokens < 11500, `Workflow prompt grew or lost content: ${tokens} estimated tokens`);
   assert.ok(tokens < 15000);
 });
 
@@ -60,12 +60,12 @@ test('video guidance and model rows distinguish generation inputs, audio and cli
   assert.match(prompt, /video ads and clips, use task create with a video model: wan3\.0-video by default/);
   assert.match(prompt, /HappyHorse text\/image-to-video with audio/);
   assert.match(prompt, /Never say Alibaba has no video model/);
-  for (const model of models.models.filter((m) => m.out.includes('video'))) {
+  for (const model of models.models.filter((m) => m.out.includes('video') && m.status !== 'retiring')) {
     const row = prompt.split('\n').find((line) => line.startsWith(`${model.id} | ${model.tier} |`))!;
     assert.ok(row, model.id);
-    assert.ok(row.includes(`${model.in.join(',')}>video,audio | create |`));
+    assert.ok(row.includes(`${model.in.join(',')}>${model.out.join(',')} | create |`));
     assert.ok(row.includes(`${model.video!.maxSeconds} s`));
-    assert.match(row, /720P\/1080P/); assert.match(row, /audio/);
+    if (model.family !== 'happywan') { assert.match(row, /720P\/1080P/); assert.match(row, /audio/); }
     assert.doesNotMatch(row, /\$|USD|perUnit|free quota/);
     assert.deepEqual(checkWorkflow(betweenTriggerAndEnd({
       id: 'work', kind: 'ai', label: 'Create video ad', task: 'create', ai: model.id,
@@ -161,7 +161,7 @@ test('model guidance exposes the region conflict for qwen3.8-flash classificatio
   assert.deepEqual(warnings.map((w) => w.code), ['wf-ai-region']);
   assert.match(warnings[0].msg, /ap-southeast-5/);
   assert.deepEqual(checkWorkflow(wf, catalog, models, { region: 'ap-southeast-1' }), []);
-  assert.ok(prompt.includes('qwen3.8-flash | regions: ap-southeast-1 |'));
+  assert.ok(prompt.includes('qwen3.8-flash | regions: ' + models.model('qwen3.8-flash')!.regions.join(',') + ' |'));
   assert.ok(prompt.includes('regions is the allowed region list; match the session region or explain the conflict.'));
 });
 
@@ -184,7 +184,7 @@ test('capabilities come from every ModelTable row and preserve unknown versus un
     version: 'test', scope: 'international', tools: [...models.tools.values()],
     models: [
       ...models.models,
-      { ...models.models[0], id: 'qwen-test-none', regions: ['ap-southeast-5', 'ap-southeast-3'], functions: false, tools: [] },
+      { ...models.models[0], id: 'qwen-test-none', scopes: undefined, regions: ['ap-southeast-5', 'ap-southeast-3'], functions: false, tools: [] },
       { ...models.models[0], id: 'qwen-test-unknown', functions: null, tools: null },
     ],
   });

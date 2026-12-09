@@ -14,15 +14,32 @@ export interface WorkflowRenderLayout {
   attachmentOwners: Record<string, string>;
 }
 // Workflow titles wrap at natural size instead of shrinking the entire canvas's readable floor.
+const noLineStart = /^[、。，．！？：；）」』】〕〉》ー々ゝゞヽヾ・ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ\u31f0-\u31ff\uff67-\uff70]/u;
+const noLineEnd = /[「『（【〔〈《]$/u;
+const graphemes = new Intl.Segmenter('ja', { granularity: 'grapheme' });
+
+/** Keep punctuation, small kana and voiced kana with their neighbour, even for an oversized word. */
+function titleUnits(text: string): string[] {
+  const units: string[] = [];
+  for (const { segment } of graphemes.segment(text)) {
+    const last = units.length - 1;
+    if (last >= 0 && (noLineStart.test(segment) || noLineEnd.test(units[last].trimEnd()))) units[last] += segment;
+    else units.push(segment);
+  }
+  return units;
+}
+
 export function workflowTitle(text: string, measure: MeasureText, room: number): TitleSet {
   const lines: string[] = [];
   let line = '';
   for (const unit of text.trim().match(/\S+\s*/gu) ?? []) {
-    if (line && measure((line + unit).trimEnd(), GEOMETRY.titlePx) > room) {
+    if (line && !noLineStart.test(unit) && !noLineEnd.test(line.trimEnd())
+      && measure((line + unit).trimEnd(), GEOMETRY.titlePx) > room) {
       lines.push(line.trimEnd()); line = '';
     }
-    for (const ch of unit) {
-      if (line && measure((line + ch).trimEnd(), GEOMETRY.titlePx) > room) {
+    for (const ch of titleUnits(unit)) {
+      if (line && !noLineStart.test(ch) && !noLineEnd.test(line.trimEnd())
+        && measure((line + ch).trimEnd(), GEOMETRY.titlePx) > room) {
         lines.push(line.trimEnd()); line = '';
       }
       line += ch;
@@ -36,8 +53,9 @@ export function workflowCardTitle(text: string, measure: MeasureText, room: numb
   const title = workflowTitle(text, measure, room);
   if (title.lines.length <= 2) return title;
   const lines = title.lines.slice(0, 2);
-  const last = Array.from(lines[1].trimEnd());
+  const last = Array.from(graphemes.segment(lines[1].trimEnd()), ({ segment }) => segment);
   while (last.length && measure(last.join('') + '…', title.px) > room) last.pop();
+  while (last.length && noLineEnd.test(last.join('').trimEnd())) last.pop();
   lines[1] = last.join('').trimEnd() + '…';
   return { lines, px: title.px };
 }

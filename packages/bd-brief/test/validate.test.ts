@@ -394,3 +394,14 @@ test('validateCreateBriefRequest requires a lang, key and valid snapshot', () =>
   assert.equal(validateCreateBriefRequest({ sourceKey: 'sess-1', lang: 'zh', snapshot: { ...thinSnapshot(), schemaVersion: 9 } }).ok, false);
   assert.equal(validateCreateBriefRequest({ sourceKey: 'sess-1', lang: 'zh' }).ok, false);
 });
+
+test('Japanese is accepted at snapshot, creation and generation boundaries', () => {
+  const snapshot=thinSnapshot({lang:'ja',sourceKey:'sess-ja'});
+  const checked=validateSnapshot(snapshot);
+  assert.ok(checked.ok);
+  if(checked.ok) assert.equal(checked.value.lang,'ja');
+  assert.equal(validateCreateBriefRequest({sourceKey:'sess-ja',lang:'ja',snapshot}).ok,true);
+  assert.equal(validateGenerateRequest({requestId:'r-ja',mode:'initial',expectedVersion:0,lang:'ja',snapshot,noteIds:null}).ok,true);
+  assert.equal(validateGenerateRequest({requestId:'r-ja',mode:'review-notes',expectedVersion:1,lang:'ja',snapshot:null,noteIds:['note-1']}).ok,true);
+  assert.equal(validateCreateBriefRequest({sourceKey:'sess-ja',lang:'xx',snapshot}).ok,false);
+});

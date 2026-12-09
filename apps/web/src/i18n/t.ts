@@ -1,13 +1,13 @@
 // Typed UI strings with {placeholders} and plural forms (key.one / key.other). English is the source: a key missing
-// in ko or zh falls back to English, never to the raw key. Server fatal and status copy arrives localized in the
+// in ko, zh or ja falls back to English, never to the raw key. Server fatal and status copy arrives localized in the
 // stream (apps/server/src/messages.ts) and is not repeated here.
 import raw from './strings.json' with { type: 'json' };
 
-export type Lang = 'en' | 'ko' | 'zh';
-export const LANGS: readonly Lang[] = ['en', 'ko', 'zh'];
+export type Lang = 'en' | 'ko' | 'zh' | 'ja';
+export const LANGS: readonly Lang[] = ['en', 'ko', 'zh', 'ja'];
 
 type Table = Record<string, string>;
-const tables: Record<Lang, Table> = { en: raw.en as Table, ko: raw.ko as Table, zh: raw.zh as Table };
+const tables: Record<Lang, Table> = { en: raw.en as Table, ko: raw.ko as Table, zh: raw.zh as Table, ja: raw.ja as Table };
 
 type EnKey = keyof typeof raw.en;
 type StripPlural<K extends string> = K extends `${infer B}.one` ? B : K extends `${infer B}.other` ? B : K;
@@ -38,7 +38,7 @@ function lookup(lang: Lang, key: string): string | undefined {
 }
 
 /**
- * Looks up `key` for `lang`. A key with plural forms is chosen by vars.n (Intl.PluralRules: ko and zh use "other").
+ * Looks up `key` for `lang`. A key with plural forms is chosen by vars.n (Intl.PluralRules: ko, zh and ja use "other").
  * Unknown placeholders stay as written, so a missing variable is visible in review rather than silently blank.
  */
 export function t(lang: Lang, key: StringKey, vars?: Vars): string {
@@ -65,7 +65,7 @@ export function makeT(lang: Lang): TFn {
 }
 
 export function isLang(v: unknown): v is Lang {
-  return v === 'en' || v === 'ko' || v === 'zh';
+  return v === 'en' || v === 'ko' || v === 'zh' || v === 'ja';
 }
 
 /** The UI language from a navigator.language-style tag; English when unknown. */
@@ -73,10 +73,11 @@ export function langFromTag(tag: string | undefined | null): Lang {
   const s = (tag ?? '').toLowerCase();
   if (s.startsWith('ko')) return 'ko';
   if (s.startsWith('zh')) return 'zh';
+  if (s.startsWith('ja')) return 'ja';
   return 'en';
 }
 
-/** All string keys of a language table, for tests that compare the three languages. */
+/** All string keys of a language table, for tests that compare the four languages. */
 export function keysOf(lang: Lang): string[] {
   return Object.keys(tables[lang]);
 }

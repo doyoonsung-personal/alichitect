@@ -165,3 +165,9 @@ test('normalizeSnapshot returns null for unusable shapes and never throws', () =
   assert.equal(s.pricing.status, 'missing');
   assert.equal(s.objective, null);
 });
+
+test('Japanese snapshot normalization and fingerprints preserve the language', () => {
+  const snap=thinSnapshot({lang:'ja'});
+  assert.equal(normalizeSnapshot(snap).lang,'ja');
+  assert.equal(snapshotFingerprint(snap),snapshotFingerprint(thinSnapshot({lang:'en'})));
+});

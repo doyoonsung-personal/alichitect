@@ -151,13 +151,13 @@ describe('cautions and the popover content', () => {
 });
 
 describe('labels', () => {
-  it('every local label has English, Korean and Chinese with the same placeholders', async () => {
+  it('every local label has English, Korean, Chinese and Japanese with the same placeholders', async () => {
     const src = await import('./labels.ts');
     // label() falls back to English; make sure ko and zh differ from English wherever the English has letters (except AI, VPC, SaaS)
     const same = new Set(['lane.ai', 'frame.vpc']);
     for (const key of ['lane.storage', 'lane.ops', 'frame.region', 'frame.zone', 'legend.path', 'conn.heading', 'zoom.value', 'badge.on', 'card.revTag', 'canvas.keys'] as const) {
       const en = src.label('en', key);
-      for (const lang of ['ko', 'zh'] as const) {
+      for (const lang of ['ko', 'zh', 'ja'] as const) {
         const other = src.label(lang, key);
         assert.notEqual(other, en, `${lang} ${key}`);
         assert.deepEqual(en.match(/\{\w+\}/g)?.sort() ?? [], other.match(/\{\w+\}/g)?.sort() ?? [], `${lang} ${key} placeholders`);
@@ -166,4 +166,11 @@ describe('labels', () => {
     assert.ok(same.size === 2);
     assert.equal(label('en', 'zoom.value', { value: '84%' }), 'Zoom 84%');
   });
+});
+
+it('Japanese canvas localizes frames and lanes without renaming products', () => {
+  const sc = sceneOf('korean', 'ja').scene;
+  assert.ok(sc.frames.some((f) => f.kind === 'lane' && f.text === 'ストレージ'));
+  assert.equal(label('ja', 'frame.zone', { letter: 'B' }), 'ゾーン B');
+  assert.equal(label('ja', 'card.revTag', { n: 2 }), 'リビジョン 2');
 });

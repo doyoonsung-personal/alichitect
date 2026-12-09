@@ -105,10 +105,14 @@
 
 :root:lang(ko) .dov__hint,
 :root:lang(zh) .dov__hint,
+:root:lang(ja) .dov__hint,
 :root:lang(ko) .dov__line,
-:root:lang(zh) .dov__line { line-height: var(--lh-cjk); }
+:root:lang(zh) .dov__line,
+:root:lang(ja) .dov__line { line-height: var(--lh-cjk); }
 :root:lang(ko) .dov__line { min-height: calc(2 * var(--lh-cjk) * var(--t-13)); }
 :root:lang(zh) .dov__line { min-height: calc(2 * var(--lh-cjk) * var(--t-13)); }
+:root:lang(ja) .dov__line { min-height: calc(2 * var(--lh-cjk) * var(--t-13)); }
+:root:lang(ja) .dov__panel { line-break: strict; }
 :root:lang(ko) .dov__hint,
 :root:lang(ko) .dov__line { word-break: keep-all; }
 

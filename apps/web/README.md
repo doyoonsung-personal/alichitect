@@ -30,7 +30,7 @@ Design truth: `PRODUCT.md`, `.impeccable/surfaces/app.md` (direction), `.impecca
 | `node --import ./scripts/alias.mjs scripts/finish/render-pdf.ts <pdf> <dir>` | renders an exported proposal's pages to PNG with pdf.js and prints page sizes |
 | `node scripts/finish/sheet.mjs <out.png> <cols> <width> <png>...` | a contact sheet of screenshots, to review many in one look |
 
-Open `http://127.0.0.1:5174/?replay=<id>&speed=1x|4x|instant&lang=en|ko|zh` to play a recorded conversation with no server (development and review builds only, see below).
+Open `http://127.0.0.1:5174/?replay=<id>&speed=1x|4x|instant&lang=en|ko|zh|ja` to play a recorded conversation with no server (development and review builds only, see below).
 
 ## Production build and the test tools
 
@@ -49,6 +49,8 @@ Only `apps/worker` has these routes; the local turn server has none of them and 
 - **Account control** (`src/shell/AccountMenu.tsx`, the same `Menu` as Sessions): GET `/api/me` once at boot and again after each turn. It shows the name (else the address), today's turns against the quota (admins: no limit, with the reset time in the person's own zone), Account settings, Admin (admins only) and Sign out (a form POST to the address `/api/me` names). It is in the working header and at the top right of the landing. When `/api/me` fails or is not JSON in the Worker's shape, nothing renders.
 - **The session ends mid-turn** (`src/app/controller.ts`, `src/stream/account.ts`): a fatal `signed-out` (401, or a 401 with no body) sends the page to `/login?next=<this path>`, and `not-approved` to `/pending`. The ask is kept in `sessionStorage` (`ab.pending.ask`) and put back in the composer, or the landing box, after sign-in. A `{ ok: true }` answer from `/api/health` (the Worker is up but no longer knows this browser) does the same when Try again is pressed. One trip to the same page in 15 s at most, so a Worker that disagreed with itself could not loop the tab.
 - **Every other fatal code** (`quota-exceeded`, `user-busy`, `rate-limited`, any unknown code) shows the server's own message, already in the person's language, in the failed revision.
+
+Japanese UI (`ja`) deliberately plays the matching English recording; there is no Japanese recording or synthetic Japanese fixture.
 
 ## Replay fixtures
 
@@ -70,7 +72,7 @@ A session is saved in `localStorage` (`ab.sessions.v1`) at each commit. The tab 
 
 ## Contracts
 
-Read `src/app/contracts.ts`. Console, canvas and panel render props and call `actions`; they never import the store. Copy comes from `t(key, vars)` (keys live in `src/i18n/strings.json` in en, ko and zh; canvas-only words are in `src/canvas/labels.ts`). Tokens only: no raw colours.
+Read `src/app/contracts.ts`. Console, canvas and panel render props and call `actions`; they never import the store. Copy comes from `t(key, vars)` (keys live in `src/i18n/strings.json` in en, ko, zh and ja; canvas-only words are in `src/canvas/labels.ts`). Tokens only: no raw colours.
 
 - Console: `data-flip="composer"` on the composer's box (the landing handoff lands there). The shell renders the polite live region.
 - Canvas: fits with `fitCamera` when `display.refit` and `display.version` change and reports the stage size with `actions.setSize`.

@@ -4,7 +4,8 @@
 //   npm run export:samples            (in apps/web)
 // Output: screenshots/export/samples/<id>.pdf and <id>-pNN.png. Exit code 1 when a check fails or the budget is missed.
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
 import { generateProposalPdf } from '../../src/export/generate.ts';
 import { nodeFontSource } from '../../src/export/fonts-node.ts';
 import { avoidRoute, catalog, loadDraft, logoFor, playFixture } from './node-env.ts';
@@ -12,7 +13,14 @@ import { bigGraph } from './big.ts';
 import { checkPdf } from './checks.ts';
 import { renderPdf } from './inspect.ts';
 
-const OUT = new URL('../../screenshots/export/samples/', import.meta.url);
+// --only draft-ja --out ../../output/pdf makes a labelled Japanese verification sample without the speed run.
+const option = (name: string): string | undefined => {
+  const index = process.argv.indexOf(name);
+  return index < 0 ? undefined : process.argv[index + 1];
+};
+const only = option('--only');
+const destination = option('--out');
+const OUT = destination ? pathToFileURL(resolve(destination) + '/') : new URL('../../screenshots/export/samples/', import.meta.url);
 mkdirSync(OUT, { recursive: true });
 const path = (u: URL): string => fileURLToPath(u);
 
@@ -20,18 +28,21 @@ const SAMPLES = [
   { id: 'sample-en', fixture: 'residency', lang: 'en' as const, title: 'Customer portal for a Singapore fintech', customer: 'Acme Pay Pte Ltd' },
   { id: 'sample-ko', fixture: 'korean', lang: 'ko' as const, title: '음식 배달 앱 백엔드 제안서', customer: '한빛푸드' },
   { id: 'sample-zh', fixture: 'chinese', lang: 'zh' as const, title: '外卖应用后端架构方案', customer: '星河餐饮有限公司' },
+  { id: 'sample-ja', fixture: 'residency', lang: 'ja' as const, title: '日本語の PDF 検証用サンプル', customer: 'サンプル企業（架空）' },
   { id: 'sample-en-solution-map', fixture: 'ai-agent', lang: 'en' as const, title: 'An AI coding agent for 15 developers', customer: '' },
   // with a drafted narrative: the business sections first, the technical record after
   { id: 'draft-en', fixture: 'residency', lang: 'en' as const, title: 'Customer portal for a Singapore fintech', customer: 'Acme Pay Pte Ltd', draft: 'residency-en' },
   { id: 'draft-ko', fixture: 'korean', lang: 'ko' as const, title: '음식 배달 앱 백엔드 제안서', customer: '한빛푸드', draft: 'korean-ko' },
   { id: 'draft-zh', fixture: 'chinese', lang: 'zh' as const, title: '外卖应用后端架构方案', customer: '星河餐饮有限公司', draft: 'chinese-zh' },
+  { id: 'draft-ja', fixture: 'residency', lang: 'ja' as const, title: '日本語の PDF 検証用サンプル', customer: 'サンプル企業（架空）', draft: 'japanese-ja' },
   { id: 'draft-en-long', fixture: 'ecommerce', lang: 'en' as const, title: 'Cross-border e-commerce for Southeast Asia', customer: 'Lumen Retail Group', draft: 'ecommerce-en-long' },
-] as Array<{ id: string; fixture: string; lang: 'en' | 'ko' | 'zh'; title: string; customer: string; draft?: string }>;
+] as Array<{ id: string; fixture: string; lang: 'en' | 'ko' | 'zh' | 'ja'; title: string; customer: string; draft?: string }>;
+if (only && !SAMPLES.some(s => s.id === only)) throw Error(`Unknown sample: ${only}`);
 
 let failed = false;
 const rows: string[] = [];
 
-for (const s of SAMPLES) {
+for (const s of SAMPLES.filter(s => !only || s.id === only)) {
   const state = playFixture(s.fixture, s.lang).getState();
   const draft = s.draft ? loadDraft(s.draft) : null;
   const result = await generateProposalPdf({
@@ -64,7 +75,7 @@ for (const s of SAMPLES) {
 }
 
 // ---- speed: a 25-plus-card diagram, three runs, the slowest counts ----
-{
+if (!only) {
   const state = playFixture('ecommerce', 'en').getState();
   const { graph, layout } = bigGraph(state, 26);
   const cards = Object.keys(layout.cards).length;

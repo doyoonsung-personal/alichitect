@@ -1,4 +1,4 @@
-import { infrastructureRatesForContext, type InfrastructureRate } from '@ali/core/infrastructure-rates.ts';
+import { infrastructureRatesForContext, pricingPlacementRegions, type InfrastructureRate } from '@ali/core/infrastructure-rates.ts';
 import { offeringRates } from '@ali/core/solution-offering-rates.ts';
 import { regionMentions } from '@ali/core/regions.ts';
 import { calculateSolutionEstimate, pricingDesignKey, type PricingSession } from '@ali/core/solution-pricing.ts';
@@ -28,12 +28,12 @@ export function openingRates(memory: SessionMemory): InfrastructureRate[] {
   const scope = pricingScope(memory);
   const products = pricingProducts(memory);
   const skus = ecsSkus(scope);
-  const references = infrastructureRatesForContext(scope).filter(rate => {
+  const references = infrastructureRatesForContext(scope, memory).filter(rate => {
     const sku = rate.description.match(/\becs\.[\w.]+/)?.[0];
     if (sku) return products.has('ecs') && skus.has(sku);
     if (rate.id === 'smc-tool') return products.has('smc');
     if (rate.id.includes('-oss-')) return products.has('oss') && /\bLRS\b|\bZRS\b/i.test(scope) &&
-      scope.toLowerCase().includes(rate.id.endsWith('lrs') ? 'lrs' : 'zrs');
+      scope.toLowerCase().includes(rate.id.includes('-lrs') ? 'lrs' : 'zrs') && rate.unit === 'GB-month';
     return false;
   });
   return [...references, ...offeringRates.filter(rate => products.has(rate.product))];
@@ -43,8 +43,9 @@ export function openingRates(memory: SessionMemory): InfrastructureRate[] {
 export function regionalEcsExample(memory: SessionMemory): InfrastructureRate | undefined {
   if (!pricingProducts(memory).has('ecs')) return;
   const scope = pricingScope(memory);
-  if (ecsSkus(scope).size || new Set(regionMentions(scope)).size !== 1) return;
-  return infrastructureRatesForContext(scope).find(rate => rate.unit === 'instance-hour' && rate.description.includes(' ecs.g7.large '));
+  const placed = pricingPlacementRegions(memory);
+  if (ecsSkus(scope).size || new Set(placed.length ? placed : regionMentions(scope)).size !== 1) return;
+  return infrastructureRatesForContext(scope, memory).find(rate => rate.unit === 'instance-hour' && / ecs\.g(?:7|9i)\.large /.test(rate.description));
 }
 
 export function startPricing(memory: SessionMemory, lang: Lang): PricingSession {
@@ -54,7 +55,7 @@ export function startPricing(memory: SessionMemory, lang: Lang): PricingSession 
   const questions: string[] = [];
   const intros: string[] = [];
   if (memory.workflow && Object.keys(memory.workflow.nodes).length) {
-    const usage = estimateWorkflow(memory.workflow, models, catalog, memory.estimate);
+    const usage = estimateWorkflow(memory.workflow, models, catalog, memory.estimate, memory.workflowSettings);
     if (usage.lines.length) intros.push(t('pricing.perRun', { rate: new Intl.NumberFormat(lang, { maximumSignificantDigits: 6 }).format(usage.typical.perRunUsd) }));
     questions.push(t(memory.estimate?.runsPerMonth === undefined ? 'pricing.askRuns' : 'pricing.askWorkflowScope'));
   }

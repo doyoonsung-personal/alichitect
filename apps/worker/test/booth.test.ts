@@ -123,6 +123,7 @@ describe('booth unlock and routing', () => {
     assert.equal(where(await b.fetch('/booth?lang=ko')), '302 /booth');
     assert.match(await b.text('/booth'), /부스 비밀번호/);
     assert.match(await (await call(b.env, req('/booth', { headers: { 'Accept-Language': 'zh' } }))).text(), /展台密码/);
+    assert.match(await (await call(b.env, req('/booth', { headers: { 'Accept-Language': 'ja' } }))).text(), /ブースのパスワード/);
   });
   test('wrong passwords progressively lock only their IP; global cap is a rate counter, with no global lock', async () => {
     const env = envForBooth(), b = new Browser(env);
@@ -245,6 +246,11 @@ describe('booth lead collection', () => {
     const r = await call(env, post('/api/booth/leads', p, b.cookie)); assert.equal(r.status, 201);
     assert.equal((await row(env, (await r.json() as { id: string }).id)).marketing, 0);
   });
+  test('a Japanese lead is accepted and keeps its language', async () => {
+    const env = envForBooth(), b = await unlock(env);
+    const r = await call(env, post('/api/booth/leads', { ...payload(), lang: 'ja' }, b.cookie)); assert.equal(r.status, 201);
+    assert.equal((await row(env, (await r.json() as { id: string }).id)).lang, 'ja');
+  });
   test('every contact field, session structural field, consent version and language is validated', async t => {
     const env = envForBooth(), b = await unlock(env);
     const cases: Array<[string, (p: Record<string, any>) => void]> = [
@@ -252,7 +258,7 @@ describe('booth lead collection', () => {
       ['company', p => p.contact.company = 'x'.repeat(151)], ['phone', p => p.contact.phone = 'letters'],
       ['jobTitle', p => p.contact.jobTitle = 'x'.repeat(101)], ['note', p => p.contact.note = 'x'.repeat(1001)],
       ['consent', p => p.consent.accepted = false], ['consent', p => p.consent.version = 'old'],
-      ['consent', p => p.consent.marketing = 'true'], ['lang', p => p.lang = 'ja'],
+      ['consent', p => p.consent.marketing = 'true'], ['lang', p => p.lang = 'fr'],
       ['session', p => p.session = null], ['session.id', p => p.session.id = '../bad'],
       ['session.title', p => p.session.title = 2], ['session.memory', p => p.session.memory = {}],
       ['session.revisions', p => p.session.revisions = []], ['session.revisions', p => p.session.revisions[0].ask = 'x'.repeat(20001)],

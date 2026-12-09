@@ -39,7 +39,7 @@ Turn a described need into a credible, current Alibaba Cloud architecture in rea
 - **Pre-sales use:** in customer meetings and calls, on the BD or salesperson's laptop. They drive, and the customer reads along.
 - **Self-serve use:** customers on their own laptops. Hosting for this is undecided.
 - **Screens (confirmed 2026-10-31):** laptops at normal desktop sizes, read up close. Projectors and meeting-room screens are not a target.
-- **Languages:** it understands English, Korean and Chinese, and replies in the user's language.
+- **Languages:** it understands English, Korean, Chinese and Japanese, and replies in the user's language.
 - **Measured speed (Phase 0, quiet window):** the first words arrive in about 1.3 s. A new diagram completes in about 12 s at the median and 24 s at the 95th percentile.
 
 ## Capabilities and Constraints

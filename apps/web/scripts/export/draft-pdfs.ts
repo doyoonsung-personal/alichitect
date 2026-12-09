@@ -48,7 +48,7 @@ for (const job of jobs) {
   const saved = JSON.parse(readFileSync(path.join(EVAL, 'sessions', `${job.session}.json`), 'utf8')) as { turns?: FixtureTurn[] };
   if (!saved.turns?.length) throw new Error(`${job.session}: the session has no recorded turns (re-run eval/proposal/run.ts)`);
   const outFile = path.join(EVAL, 'out', `${job.id.replace(/-basic$/, '')}.json`);
-  const out = existsSync(outFile) ? (JSON.parse(readFileSync(outFile, 'utf8')) as { lang: 'en' | 'ko' | 'zh'; draft: ProposalDraft | null }) : null;
+  const out = existsSync(outFile) ? (JSON.parse(readFileSync(outFile, 'utf8')) as { lang: 'en' | 'ko' | 'zh' | 'ja'; draft: ProposalDraft | null }) : null;
   const lang = out?.lang ?? 'en';
   const draft = job.draft ? (out?.draft ?? null) : null;
   if (job.draft && !draft) {

@@ -50,7 +50,7 @@ try {
   const localBefore = await page.evaluate(() => localStorage.getItem('ab.sessions.v1'));
   for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 800], [768, 1024]]) {
     await page.setViewport({ width, height });
-    for (const lang of ['en', 'ko', 'zh']) for (const theme of ['light', 'dark']) {
+    for (const lang of ['en', 'ko', 'zh', 'ja']) for (const theme of ['light', 'dark']) {
       await page.evaluate(({ lang, theme }) => { window.__ab.controller.setLanguage(lang); document.documentElement.dataset.theme = theme; }, { lang, theme });
       await new Promise(resolve => setTimeout(resolve, 80));
       const geometry = await page.evaluate(() => {
@@ -116,7 +116,7 @@ try {
   await page.waitForSelector('.booth-card');
   for (const [width,height] of [[1920,1080],[1366,768],[1280,800],[768,1024]]) {
     await page.setViewport({width,height});
-    for (const lang of ['en','ko','zh']) {
+    for (const lang of ['en','ko','zh','ja']) {
       await page.evaluate(lang => { window.__ab.controller.setLanguage(lang); window.__ab.controller.setPanelOpen(true); }, lang);
       await new Promise(resolve => setTimeout(resolve,300));
       const bounds = await page.evaluate(() => {

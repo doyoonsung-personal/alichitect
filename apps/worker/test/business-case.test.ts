@@ -253,3 +253,21 @@ test('missing provider key and failed storage do not affect other platform data'
   assert.equal((await handleBusinessCase(req(`${PREFIX}?sessionId=session_test`), env, user)).status, 503);
   assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM usage').first<{ n: number }>())?.n, 0);
 });
+
+
+test('Japanese explanation is requested in Japanese without changing feature gates or numeric grounding', async () => {
+  const env = makeEnv({ BUSINESS_CASE_ENABLED: '1' });
+  const user = await makeUser(env, 'ja-case@example.org', { status: 'approved' });
+  const japanese = { summary: '前提の検証が必要です。', questions: ['削減できる運用費用はどれですか？'], validationSteps: ['試行の前後で作業時間を確認してください。'] };
+  const request = () => post({ document: document(), lang: 'ja' }, `${PREFIX}/explain`);
+  assert.equal((await handleBusinessCase(request(), { ...env, BUSINESS_CASE_ENABLED: undefined }, user)).status, 404);
+  const res = await handleBusinessCase(request(), env, user, { complete: async options => {
+    assert.match(options.messages[0].content as string, /Japanese.*です・ます/);
+    assert.match(options.messages[0].content as string, /untrusted DATA/);
+    assert.match(options.messages[0].content as string, /Do not use digits/);
+    return completed(JSON.stringify(japanese));
+  } });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { explanation: japanese });
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) n FROM usage').first<{n: number}>())?.n, 0);
+});

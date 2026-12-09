@@ -1,5 +1,5 @@
 {
-  "version": "2026-10-31",
+  "version": "2026-12-08",
   "entries": [
     {
       "id": "qoder",
@@ -261,11 +261,11 @@
       "pairsWith": ["qoder","qwen-code","qwen-cloud"],
       "alternatives": ["coding-plan"],
       "docs": "https://docs.qwencloud.com/token-plan/overview",
-      "note": "Sold by both Qwen Cloud and Model Studio international; includes qwen3.8-max.",
-      "verified": "2026-10-31",
+      "note": "Sold by both Qwen Cloud and Model Studio international; includes qwen4-max and qwen3.8-max. Personal prices checked 2026-12-08; Team prices are from 2026-10-31.",
+      "verified": "2026-12-08",
       "audience": "Individuals or teams using AI coding and agent tools",
       "purchase": "subscription-plan",
-      "price": {"summary":"Personal $8-$80/month (promo $6-$68); Team seats $30/$100/$200 (promo $20/$75); team pack $700 per 625k credits","asOf":"2026-10-31"},
+      "price": {"summary":"Personal per month: Lite $6 (20k credits), Essential $10 (45k), Standard $18 (80k), Pro $43 (200k); extra bundle $15 per 20k credits. Team seats $30/$100/$200; team pack $700 per 625k credits","asOf":"2026-12-08"},
       "intents": ["fixed-budget model access for a team's AI tools","per-member API keys for coding tools"],
       "notFor": "App backends or automation scripts"
     },
@@ -509,8 +509,8 @@
       "pairsWith": ["agentcore","agentrun"],
       "alternatives": ["arms","sls"],
       "docs": "https://www.alibabacloud.com/help/en/agentloop/product-overview/agentloop-billing-overview",
-      "note": "The general region list names Hangzhou, Shanghai and Hong Kong; the multimodal evaluator docs also list Singapore, so confirm the feature before drawing it in Singapore.",
-      "verified": "2026-11-02",
+      "note": "The general region list names Hangzhou, Shanghai and Hong Kong; the multimodal evaluator docs also list Singapore, so confirm the feature before drawing it in Singapore. Memory Store, Experience Library and Optimization Tasks bill their model usage in AI Credits since 2026-12-07 (notice 2312).",
+      "verified": "2026-12-08",
       "audience": "Teams running agents in production",
       "purchase": "cloud-payg",
       "price": {"summary":"Pay as you go: AI credit $0.0016, execution $0.00014, dataset storage $0.0000055 per entry per day; 31-day free trial","asOf":"2026-10-31"},

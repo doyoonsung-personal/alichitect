@@ -1,10 +1,11 @@
-// The server-rendered pages: three languages with the same keys and placeholders, the app's tokens copied in sync,
+// The server-rendered pages: four languages with the same keys and placeholders, the app's tokens copied in sync,
 // user text escaped, no inline script or style (the CSP allows neither), and forms that never echo a password.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { EN, KO, ZH } from '../src/pages/strings.ts';
-import { langFromAcceptLanguage } from '../src/pages/i18n.ts';
+import { EN, KO, ZH, JA } from '../src/pages/strings.ts';
+import { langFromAcceptLanguage, langOfRequest, type Lang } from '../src/pages/i18n.ts';
+import { time } from '../src/pages/layout.ts';
 import { THEME_JS, TOKENS_CSS } from '../src/pages/tokens.ts';
 import { SOURCE, THEME_SOURCE, render } from '../scripts/sync-tokens.ts';
 import { PAGES_CSS, PAGES_JS, authAsset } from '../src/pages/assets.ts';
@@ -14,20 +15,27 @@ import { ADMIN, Browser, PASSWORD, makeCtx, makeEnv, req, signIn } from './helpe
 const ph = (s: string): string => (s.match(/\{\w+\}/g) ?? []).sort().join(',');
 
 describe('strings', () => {
-  test('ko and zh have every English key, with the same placeholders, and nothing left in English by accident', () => {
-    for (const [name, table] of [['ko', KO], ['zh', ZH]] as const) {
+  test('ko, zh and ja have every English key, with the same placeholders, and nothing left in English by accident', () => {
+    for (const [name, table] of [['ko', KO], ['zh', ZH], ['ja', JA]] as const) {
       assert.deepEqual(Object.keys(table).sort(), Object.keys(EN).sort(), name);
       for (const k of Object.keys(EN) as Array<keyof typeof EN>) {
         assert.equal(ph(table[k]), ph(EN[k]), `${name} ${k}`);
+        assert.deepEqual(table[k].match(/<[^>]+>/g), EN[k].match(/<[^>]+>/g), `${name} ${k} tags`);
+        assert.equal(table[k].split('\n').length, EN[k].split('\n').length, `${name} ${k} line breaks`);
         if (/[a-z]{4,} [a-z]{4,} [a-z]{4,}/.test(EN[k]) && !k.startsWith('audit.seed')) assert.notEqual(table[k], EN[k], `${name} ${k} untranslated`);
       }
     }
   });
 
-  test('Accept-Language picks en, ko or zh by weight', () => {
+  test('Accept-Language picks all four languages by weight', () => {
     assert.equal(langFromAcceptLanguage('ko-KR,ko;q=0.9,en-US;q=0.8'), 'ko');
     assert.equal(langFromAcceptLanguage('en-US,en;q=0.9,zh-CN;q=0.8'), 'en');
     assert.equal(langFromAcceptLanguage('fr-FR,zh-TW;q=0.5,ko;q=0.4'), 'zh');
+    assert.equal(langFromAcceptLanguage('ja-JP,ja;q=0.9,en;q=0.8'), 'ja');
+    assert.equal(langFromAcceptLanguage('ko;q=0.5,ja-JP;q=0.9,zh;q=0.7'), 'ja');
+    assert.equal(langFromAcceptLanguage('ja;q=0,en;q=0.2'), 'en');
+    assert.equal(langFromAcceptLanguage('ja;q=0.6,ko;q=0.6'), 'ja');
+    assert.equal(langFromAcceptLanguage('jargon,fr'), null);
     assert.equal(langFromAcceptLanguage('fr'), null);
     assert.equal(langFromAcceptLanguage(null), null);
   });
@@ -96,22 +104,24 @@ describe('rendered pages', () => {
   });
 
   /** Every page, as its visitor sees it. */
-  async function everyPage(env: ReturnType<typeof makeEnv>): Promise<Record<string, string>> {
+  async function everyPage(env: ReturnType<typeof makeEnv>, lang: Lang = 'en'): Promise<Record<string, string>> {
     const admin = await signIn(env, ADMIN);
     const pending = await signIn(env, 'p@example.com');
     const signer = new Browser(env);
+    signer.jar.set('ab_lang', lang);
     await signer.post('/signup', { name: 'N', email: 'n@example.com', password: PASSWORD });
     const resetter = new Browser(env, '198.51.100.9');
+    resetter.jar.set('ab_lang', lang);
     await resetter.post('/forgot', { email: 'p@example.com' });
     return {
-      login: await call(env, req('/login')),
-      signup: await call(env, req('/signup')),
+      login: await call(env, req('/login', { cookie: `ab_lang=${lang}` })),
+      signup: await call(env, req('/signup', { cookie: `ab_lang=${lang}` })),
       verify: await signer.text('/verify'),
-      forgot: await call(env, req('/forgot')),
+      forgot: await call(env, req('/forgot', { cookie: `ab_lang=${lang}` })),
       reset: await resetter.text('/reset'),
-      pending: await call(env, req('/pending', { cookie: pending.cookie })),
-      account: await call(env, req('/account', { cookie: admin.cookie })),
-      admin: await call(env, req('/admin', { cookie: admin.cookie })),
+      pending: await call(env, req('/pending', { cookie: `${pending.cookie}; ab_lang=${lang}` })),
+      account: await call(env, req('/account', { cookie: `${admin.cookie}; ab_lang=${lang}` })),
+      admin: await call(env, req('/admin', { cookie: `${admin.cookie}; ab_lang=${lang}` })),
     };
   }
 
@@ -173,13 +183,13 @@ describe('rendered pages', () => {
     assert.match(page, /name="email"[^>]*>[\s\S]*?name="password"[^>]*>[\s\S]*?href="\/forgot"[\s\S]*?type="submit"/);
   });
 
-  test('every page reads in Korean and Chinese too', async () => {
-    const env = makeEnv();
-    for (const [lang, word] of [['ko', /로그인|계정|비밀번호|이메일/], ['zh', /登录|账号|密码|邮箱/]] as const) {
-      for (const p of ['/login', '/signup', '/forgot']) {
-        const html = await call(env, req(p, { headers: { Cookie: `ab_lang=${lang}` } }));
-        assert.match(html, new RegExp(`<html lang="${lang}"`), p);
-        assert.match(html, word, `${lang} ${p}`);
+  test('every authentication, account and admin page reads in Korean, Chinese and Japanese', async () => {
+    for (const [lang, word] of [['ko', /로그인|계정|비밀번호|이메일/], ['zh', /登录|账号|密码|邮箱/], ['ja', /ログイン|アカウント|パスワード|メール/]] as const) {
+      for (const [name, html] of Object.entries(await everyPage(makeEnv(), lang))) {
+        assert.match(html, new RegExp(`<html lang="${lang}"`), name);
+        assert.match(html, word, `${lang} ${name}`);
+        assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>|<style\b|\sstyle="/);
+        if (lang === 'ja') assert.match(html, /alibaba-cloud-logo-en\.svg/);
       }
     }
   });
@@ -194,4 +204,42 @@ describe('rendered pages', () => {
     assert.match(html, new RegExp(`action="/admin/users/${p.user.id}/deny" data-confirm=`));
     assert.match(html, /disabled title="The last admin cannot be removed\."/, 'the only admin cannot be demoted');
   });
+});
+
+
+test('Japanese query, cookie and header choices preserve precedence and persist through page redirects', async () => {
+  const request = new Request('https://example.org/login?lang=ja', { headers: { Cookie: 'ab_lang=ko', 'Accept-Language': 'zh' } });
+  assert.deepEqual(langOfRequest(request, new URL(request.url)), { lang: 'ja', chosen: 'ja' });
+  assert.deepEqual(langOfRequest(new Request('https://example.org/login', { headers: { Cookie: 'ab_lang=ja', 'Accept-Language': 'ko' } }), new URL('https://example.org/login')), { lang: 'ja', chosen: 'ja' });
+  const browser = new Browser(makeEnv());
+  const selected = await browser.fetch('/login?lang=ja');
+  assert.equal(selected.status, 302);
+  assert.equal(browser.jar.get('ab_lang'), 'ja');
+  assert.match(await browser.text('/login'), /<html lang="ja" data-lang-chosen="1"/);
+  assert.match(PAGES_JS, /stored === 'ja'/);
+  assert.match(PAGES_CSS, /:root:lang\(ja\) body/);
+});
+
+
+test('Japanese server dates use ja-JP while retaining UTC timestamps', () => {
+  const ms = Date.UTC(2026, 11, 8, 13, 45);
+  const html = time({ lang: 'ja', chosen: true, here: '/account', catalogVersion: '2026-12-08' }, ms);
+  const expected = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(ms);
+  assert.ok(html.includes(expected + ' UTC'));
+  assert.ok(html.includes(new Date(ms).toISOString()));
+});
+
+
+test('Japanese denied and revoked pages retain their access restrictions and localized reasons', async () => {
+  const env = makeEnv();
+  for (const [status, phrase] of [['denied', '管理者がこの申請を却下しました。'], ['revoked', '管理者がこのアカウントのアクセス権限を削除しました。']] as const) {
+    const user = await signIn(env, status + '@example.org', { status });
+    const ctx = makeCtx();
+    const response = await worker.fetch(req('/pending', { cookie: user.cookie + '; ab_lang=ja' }), env, ctx);
+    await ctx.flush();
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.match(html, /<html lang="ja"/);
+    assert.ok(html.includes(phrase));
+  }
 });

@@ -449,7 +449,7 @@ export function summarize(runs: RunRecord[], judges: JudgeRecord[], meta: RunMet
     const ts = rs.flatMap((r) => r.turns);
     return { c: ts.reduce((s, t) => s + (t.stats.completionTokens ?? 0), 0), p: ts.reduce((s, t) => s + (t.stats.promptTokens ?? 0), 0), n: ts.length };
   };
-  for (const lang of ['en', 'ko', 'zh']) {
+  for (const lang of ['en', 'ko', 'zh', 'ja']) {
     const rs = runs.filter((r) => r.lang === lang);
     if (!rs.length) continue;
     const m = meanTokens(rs);

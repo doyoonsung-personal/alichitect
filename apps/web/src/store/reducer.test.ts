@@ -479,3 +479,14 @@ test('the finishing fixtures play to their endings', () => {
     assert.equal(s.turn.phase, id === 'stub-rescue-failed' ? 'error' : 'idle', id);
   }
 });
+
+test('Japanese asks retain their language tag through streaming and UI language changes', () => {
+  const store = newStore();
+  store.dispatch({ type: 'turn/start', ask: 'お客様の問い合わせに答える構成図を作成してください。', now: 0 });
+  store.dispatch({ type: 'turn/event', event: { type: 'say', id: 1, text: '構成図を作成します。', final: true, phase: 'main' }, now: 1 });
+  assert.equal(last(store.getState().session.revisions).askLang, 'ja');
+  assert.ok(last(store.getState().session.revisions).note.includes('構成図'));
+  store.dispatch({ type: 'lang/set', lang: 'ja' });
+  store.dispatch({ type: 'lang/set', lang: 'en' });
+  assert.equal(last(store.getState().session.revisions).askLang, 'ja');
+});

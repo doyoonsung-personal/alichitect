@@ -203,7 +203,7 @@ export const isoDate = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth
 
 function longDate(d: Date, lang: Lang): string {
   try {
-    return new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : lang === 'ko' ? 'ko-KR' : 'en-GB', { dateStyle: 'long' }).format(d);
+    return new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : lang === 'ko' ? 'ko-KR' : lang === 'ja' ? 'ja-JP' : 'en-GB', { dateStyle: 'long' }).format(d);
   } catch {
     return isoDate(d);
   }
@@ -445,7 +445,7 @@ function buildWorkflow(mem: SessionMemory, catalog: Catalog, xt: XT, draft?: Pro
     steps: nodes.filter((n) => !n.on && n.kind !== 'trigger' && n.kind !== 'end').map((n) => ({
       id: n.id, label: n.label, text: draft?.steps?.[n.id]?.trim() ?? '',
     })),
-    cost: estimateWorkflow(wf, createModelTable(modelFile as ModelFile), catalog, mem.estimate),
+    cost: estimateWorkflow(wf, createModelTable(modelFile as ModelFile), catalog, mem.estimate, mem.workflowSettings),
     costTitle: xt('workflow.cost'),
     mapping: nodes.filter((n) => n.kind !== 'end').map((n) => ({
       id: n.id, label: n.label, runtime: name(n.runs), service: name(n.product), ...(n.on ? { on: n.on } : {}),
@@ -463,10 +463,11 @@ const paragraphs = (text: string): string[] =>
     .filter(Boolean);
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
-/** The script a text is written in, as far as the document languages go: Hangul, Han (with no Hangul), or other. */
-function scriptOf(text: string): Lang {
+/** Kana distinguishes Japanese; Han-only quotes use the document language when it is Japanese. */
+function scriptOf(text: string, lang: Lang): Lang {
+  if (/[\u3040-\u30ff\u31f0-\u31ff\uff66-\uff9f]/u.test(text)) return 'ja';
   if (/[가-힯ᄀ-ᇿ㄰-㆏]/u.test(text)) return 'ko';
-  if (/[一-鿿㐀-䶿]/u.test(text)) return 'zh';
+  if (/[一-鿿㐀-䶿]/u.test(text)) return lang === 'ja' ? 'ja' : 'zh';
   return 'en';
 }
 
@@ -481,7 +482,8 @@ function buildNarrative(d: ProposalDraft, components: ComponentEntry[], recs: Re
       if (!q) return xt('needs.stated');
       // a Korean quote under Chinese text (or the other way round) is marked as the customer's original wording; the
       // need line above it carries its meaning in the document's language
-      const foreign = scriptOf(q) !== lang && (scriptOf(q) !== 'en' || lang === 'en');
+      const script = scriptOf(q, lang);
+      const foreign = script !== lang && (script !== 'en' || lang === 'en');
       return xt(foreign ? 'needs.quoteOriginal' : 'needs.quote', { quote: q });
     }
     return xt(n.source === 'inferred' ? 'needs.inferred' : 'needs.general');

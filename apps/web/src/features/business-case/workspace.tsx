@@ -154,8 +154,8 @@ export default function BusinessCaseWorkspace({ open, onClose }: WorkspaceProps)
   return <dialog ref={dialog} className="bc-dialog" aria-labelledby="bc-title" onCancel={event => { event.preventDefault(); close(); }}>
     <div className="bc-topbar">
       <div><p className="bc-eyebrow">{t('subtitle')}</p><h1 id="bc-title">{t('title')}</h1></div>
-      <div className="bc-topbar-actions"><select aria-label="Language" value={lang} onChange={event => { setLang(event.target.value as BusinessCaseLang); setExplanation(null); }} disabled={!!busy}>
-        <option value="en">English</option><option value="ko">한국어</option><option value="zh">中文</option>
+      <div className="bc-topbar-actions"><select aria-label={lang === 'ja' ? '言語' : 'Language'} value={lang} onChange={event => { setLang(event.target.value as BusinessCaseLang); setExplanation(null); }} disabled={!!busy}>
+        <option value="en">English</option><option value="ko">한국어</option><option value="zh">中文</option><option value="ja">日本語</option>
       </select><button type="button" className="btn btn--ghost" onClick={close} aria-label={t('close')}>×</button></div>
     </div>
     <div className="bc-scroll">
@@ -207,7 +207,7 @@ export default function BusinessCaseWorkspace({ open, onClose }: WorkspaceProps)
                   <tbody>{resultRows.map(row => <tr key={row.key} className={['netMonthlyCashUsd', 'horizonNetCashUsd'].includes(row.key) ? 'bc-table-highlight' : undefined}><th scope="row">{t(row.key)}</th>
                     {calculation.scenarios.map(item => <td key={item.id}>{number(item[row.key] as number | null, row.money)}</td>)}</tr>)}</tbody></table></div>
                 <p className="bc-hint">{t('formula')}</p><details><summary>{t('formulaDetails')}</summary><p>{t('roiFormula')}</p></details>
-                {!!calculation.missingInputs.length && <div className="bc-missing"><h3>{t('missingInputs')}</h3><ul>{calculation.missingInputs.map(key => <li key={key}>{fieldText(key, t)}</li>)}</ul></div>}
+                {!!calculation.missingInputs.length && <div className="bc-missing"><h3>{t('missingInputs')}</h3><ul>{calculation.missingInputs.map(key => <li key={key}>{fieldText(key, t, lang)}</li>)}</ul></div>}
                 <details><summary>{t('warnings')}</summary><ul>{calculation.warnings.map(key => <li key={key}>{t(key)}</li>)}</ul></details>
               </>}
             </section>

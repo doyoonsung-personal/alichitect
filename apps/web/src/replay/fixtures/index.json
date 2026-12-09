@@ -8,7 +8,7 @@
   "turns": 2,
   "ask": "We are launching a cross-border e-commerce site for Southeast Asia: about 50k daily active users, 10x traffic spikes during flash sales, product search, lots of product images, and we want an AI shopping-assistant chatbot. It must be highly available.",
   "durationMs": 39261,
-  "note": "The Phase 0 canvas spike scenario F with its WAF follow-up (WAF was already drawn, so Qwen says so and changes nothing). Real per-line timings."
+  "note": "The Phase 0 canvas spike scenario F with its WAF follow-up (WAF was already drawn, so Qwen says so and changes nothing). Real per-line timings. Japanese UI deliberately uses this English recording by default; no Japanese recording exists."
  },
  {
   "id": "ecommerce-k8s",
@@ -19,7 +19,7 @@
   "turns": 2,
   "ask": "We are launching a cross-border e-commerce site for Southeast Asia: about 50k daily active users, 10x traffic spikes during flash sales, product search, lots of product images, and we want an AI shopping-assistant chatbot. It must be highly available.",
   "durationMs": 48052,
-  "note": "Scenario F with the Kubernetes swap: a removal and an add in one lane, a replacement line, ghosts and moved edges. Real per-line timings."
+  "note": "Scenario F with the Kubernetes swap: a removal and an add in one lane, a replacement line, ghosts and moved edges. Real per-line timings. Japanese UI deliberately uses this English recording for the Kubernetes example; no Japanese recording exists."
  },
  {
   "id": "ha",

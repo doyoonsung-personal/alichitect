@@ -495,3 +495,25 @@ test('an executive title cannot be presented as the name of a person', async () 
   assert.equal(out.ok, false);
   if (!out.ok) assert.equal(out.reason, 'validation');
 });
+
+test('Japanese generation and repair preserve language, style and money guards', async () => {
+  const model=scriptedModel(['bad JSON',CONTENT_REPLY]);
+  const out=await generateBrief(input({lang:'ja',snapshot:thinSnapshot({lang:'ja'})}),{},deps(model));
+  assert.ok(out.ok);
+  assert.equal(model.calls.length,2);
+  for(const call of model.calls) {
+    assert.equal(call.lang,'ja');
+    assert.match(call.system,/in Japanese/);
+    assert.match(call.system,/です・ます体/);
+    assert.match(call.system,/US dollars/);
+  }
+  for(const text of ['費用は 3万円です。','三万円です。','一億円です。','５００円です。','JPY 500 です。','500 ドルです。','三万米ドルです。','費用を３０％削減します。','三十％を節約します。']){
+    const output=JSON.stringify({content:{...MODEL_CONTENT,opportunity:{...MODEL_CONTENT.opportunity,text}}});
+    const rejected=await generateBrief(input({lang:'ja'}),{},deps(scriptedModel([output,output])));
+    assert.equal(rejected.ok,false,text);
+  }
+  for(const text of ['三件を確認します。','三人で三回確認します。','3つの候補を比較します。','費用は使用量によって変わります。','円滑に運用します。']){
+    const output=JSON.stringify({content:{...MODEL_CONTENT,opportunity:{...MODEL_CONTENT.opportunity,text}}});
+    assert.equal((await generateBrief(input({lang:'ja'}),{},deps(scriptedModel([output])))).ok,true,text);
+  }
+});

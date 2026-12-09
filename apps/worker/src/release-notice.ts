@@ -38,9 +38,10 @@ function pricingAndMcp(lang: Lang, personal: boolean): string {
   // Reserve the captured image size so opening the first example doesn't move the second control as it loads.
   const example = (feature: 'pricing' | 'keys', alt: StringKey) => {
     const width = feature === 'pricing' ? 610 : 890;
-    const height = feature === 'pricing' ? { en: 395, ko: 423, zh: 394 }[lang] : { en: 371, ko: 401, zh: 374 }[lang];
+    const height = feature === 'pricing' ? { en: 395, ko: 423, zh: 394, ja: 395 }[lang] : { en: 371, ko: 401, zh: 374, ja: 371 }[lang];
+    const imageLang = { en: 'en', ko: 'ko', zh: 'zh', ja: 'en' }[lang];
     return `<details><summary>${L('release.example')}</summary>
-      <img loading="lazy" width="${width}" height="${height}" src="/updates/${feature}-${lang}.webp" alt="${L(alt)}"></details>`;
+      <img loading="lazy" width="${width}" height="${height}" src="/updates/${feature}-${imageLang}.webp" alt="${L(alt)}"></details>`;
   };
   // Only localized, escaped application copy and fixed same-origin links are inserted.
   return `<section><h3>${L('release.pricing')}</h3><p>${L('release.pricingHow')}</p>${example('pricing','release.pricingAlt')}</section>
@@ -50,7 +51,7 @@ function pricingAndMcp(lang: Lang, personal: boolean): string {
 
 function dialogContent(lang: Lang, personal: boolean): string {
   const L = (key: StringKey) => e(t(lang, key));
-  const names = { en: 'English', ko: '한국어', zh: '中文' };
+  const names = { en: 'English', ko: '한국어', zh: '中文', ja: '日本語' };
   return `<header><h2 id="ab-release-title">${L('release.title')}</h2>
     <button type="button" data-minimize aria-label="${L('release.minimize')}" title="${L('release.minimize')}">−</button></header>
     <div class="ab-release-language" role="group" aria-label="${L('release.language')}">

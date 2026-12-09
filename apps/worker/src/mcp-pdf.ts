@@ -110,6 +110,7 @@ export async function downloadPdf(env: Env, owner: string, id: string): Promise<
   const options = JSON.parse(row.options) as PdfOptions;
   if (row.writing_since !== null || row.write_error) {
     const status = {
+      ja: ['提案書を作成中', 'このページで進捗を自動確認し、完成すると PDF をダウンロードします。', '提案書を完成できませんでした。エージェントに再試行を依頼してください。'],
       en: ['Preparing your proposal', 'This page checks automatically and downloads the PDF when it is ready.', 'The proposal could not be completed. Ask your agent to retry.'],
       ko: ['제안서를 작성하고 있습니다', '이 페이지에서 진행 상태를 확인하고 완성된 PDF를 자동으로 다운로드합니다.', '제안서를 완성하지 못했습니다. 에이전트에 다시 요청해 주세요.'],
       zh: ['正在撰写提案', '本页会自动检查进度，完成后下载 PDF。', '提案未能完成。请让智能体重试。'],

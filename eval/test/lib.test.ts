@@ -661,6 +661,14 @@ describe('12. summarize', () => {
     assert.equal(s.totals.allRuns, 0);
   });
 
+  test('Japanese runs appear in the language report', () => {
+    const run={...makeRunRecord('ja-case',1,true),lang:'ja' as const};
+    const cases=[{id:'ja-case',lang:'ja' as const,category:'i18n' as const,title:'Japanese',reference:'Authored',turns:[{ask:'構成を設計してください。'}]}];
+    const report=summarize([run],[],meta,cases);
+    assert.equal(report.i18n.ja.turns,1);
+    assert.equal(report.byLang.ja.runs,1);
+  });
+
   test('two cases where one has majority false', () => {
     const runs = [
       makeRunRecord('c1', 1, true), makeRunRecord('c1', 2, true), makeRunRecord('c1', 3, false),
@@ -674,4 +682,11 @@ describe('12. summarize', () => {
     const c2 = s.cases.find((c) => c.id === 'c2')!;
     assert.equal(c2.majority, false);
   });
+});
+
+test('Japanese language share counts kana and kanji while allowing catalog names and Latin acronyms', () => {
+  assert.equal(langShare('Alibaba Cloud ECS と OSS に保存します。','ja',names).share,1);
+  assert.equal(langShare('ﾃﾞｰﾀを保存します。','ja',names).share,1);
+  assert.equal(langShare('保存東京','ja',names).share,1);
+  assert.ok(langShare('This sentence is English.','ja',names).share<0.5);
 });

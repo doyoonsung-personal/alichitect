@@ -84,12 +84,35 @@ test('the archive and notice share localized entries and an independent language
   assert.match(await browser.text('/changelog?fallbackLang=ko'), /<html lang="zh"/);
   const notice = await (await browser.post(claim + '?preview=1&fallbackLang=en')).json();
   assert.equal(notice.lang, 'zh');
-  for (const lang of ['en', 'ko', 'zh']) {
-    assert.match(notice.translations[lang], new RegExp('/updates/keys-' + lang + '\\.webp'));
+  for (const lang of ['en', 'ko', 'zh', 'ja']) {
+    assert.match(notice.translations[lang], new RegExp('/updates/keys-' + (lang === 'ja' ? 'en' : lang) + '\\.webp'));
     assert.ok(notice.translations[lang].includes(`data-language="${lang}" aria-pressed="true"`));
     assert.match(notice.translations[lang], /data-minimize/);
   }
   assert.match(await browser.text('/account'), /<html lang="en"/);
   assert.equal(await env.DB.prepare('SELECT user_id FROM release_notices').first(), null);
   assert.equal((await call(env, req('/changelog'))).status, 302);
+});
+
+
+test('Japanese release preferences are independent and reuse the English screenshot dimensions', async () => {
+  const env = makeEnv();
+  const owner = await signIn(env, 'ja-release@example.org', { status: 'approved' });
+  const browser = new Browser(env);
+  const [key, value] = owner.cookie.split('=');
+  browser.jar.set(key, value);
+  browser.jar.set('ab_lang', 'ko');
+  const page = await browser.text('/changelog?lang=ja');
+  assert.match(page, /<html lang="ja"/);
+  assert.match(page, /更新履歴/);
+  assert.match(page, /2026年11月4日/);
+  assert.equal(browser.jar.get('ab_release_lang'), 'ja');
+  assert.equal(browser.jar.get('ab_lang'), 'ko');
+  const notice = await (await browser.post(claim + '?preview=1&fallbackLang=zh')).json();
+  assert.equal(notice.lang, 'ja');
+  assert.match(notice.content, /data-language="ja" aria-pressed="true">日本語/);
+  assert.match(notice.content, /width="610" height="395" src="\/updates\/pricing-en.webp"/);
+  assert.match(notice.content, /width="890" height="371" src="\/updates\/keys-en.webp"/);
+  assert.doesNotMatch(notice.content, /undefined|-ja.webp/);
+  assert.equal((await (await browser.post(claim + '?preview=1&lang=en')).json()).lang, 'en');
 });

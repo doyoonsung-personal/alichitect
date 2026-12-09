@@ -39,7 +39,7 @@ export const LEAD_LIMITS = {
   askChars: 20_000,
 } as const;
 
-export type BoothLang = 'en' | 'ko' | 'zh';
+export type BoothLang = 'en' | 'ko' | 'zh' | 'ja';
 
 export interface LeadContact {
   /** Required. Lowercased and trimmed by checkLeadContact. */

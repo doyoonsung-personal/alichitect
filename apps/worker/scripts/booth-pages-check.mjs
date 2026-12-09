@@ -61,7 +61,7 @@ if (serveOnly) {
   console.log("Test browser launched");
   const errors = [];
   let checks = 0;
-  for (const lang of ['en', 'ko', 'zh']) {
+  for (const lang of ['en', 'ko', 'zh', 'ja']) {
     for (const width of [1440, 390]) {
       console.log(`Rendering ${lang} at ${width}px`);
       const context = await browser.createBrowserContext();
@@ -94,6 +94,6 @@ if (serveOnly) {
     }
   }
   assert.deepEqual(errors, []);
-  console.log(`Rendered ${checks} page states (EN/KO/ZH, 1440 and 390 px); no page errors or CSP violations.`);
+  console.log(`Rendered ${checks} page states (EN/KO/ZH/JA, 1440 and 390 px); no page errors or CSP violations.`);
   console.log('Screenshots: ' + out);
 } finally { if (browser) await browser.close(); await new Promise(resolve => server.close(resolve)); env.DB.sqlite.close(); }

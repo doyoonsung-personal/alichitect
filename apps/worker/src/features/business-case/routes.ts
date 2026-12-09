@@ -58,7 +58,7 @@ export async function handleBusinessCase(request: Request, env: Env, user: Pick<
       const record = await saveRecord(env.DB, user.id, validated.value, now());
       return record ? json(201, { record }) : json(409, { error: 'history-full' });
     }
-    if (raw.lang !== 'en' && raw.lang !== 'ko' && raw.lang !== 'zh') return json(400, { error: 'invalid-language' });
+    if (raw.lang !== 'en' && raw.lang !== 'ko' && raw.lang !== 'zh' && raw.lang !== 'ja') return json(400, { error: 'invalid-language' });
     if (!env.DASHSCOPE_API_KEY) return json(503, { error: 'explanation-unavailable' });
     const callId = await reserveModelCall(env.DB, user.id, now());
     if (!callId) return json(429, { error: 'explanation-limit' }, { 'Retry-After': '60' });

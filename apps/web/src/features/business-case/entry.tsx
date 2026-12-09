@@ -4,8 +4,8 @@ import { useAppState, useT } from '../../store/react.tsx';
 import { isStreaming } from '../../store/selectors.ts';
 import type { WorkspaceProps } from './workspace.tsx';
 
-const labels = { en: 'Business case', ko: '사업 가치 분석', zh: '业务价值分析' };
-const retryLabels = { en: 'Could not open the business case. Try again.', ko: '사업 가치 분석을 열지 못했습니다. 다시 시도하세요.', zh: '无法打开业务价值分析。请重试。' };
+const labels = { en: 'Business case', ko: '사업 가치 분석', zh: '业务价值分析', ja: '事業価値分析' };
+const retryLabels = { en: 'Could not open the business case. Try again.', ko: '사업 가치 분석을 열지 못했습니다. 다시 시도하세요.', zh: '无法打开业务价值分析。请重试。', ja: '事業価値分析を開けませんでした。再試行してください。' };
 
 class WorkspaceBoundary extends Component<{ children: ReactNode; retry(): void; label: string }, { failed: boolean }> {
   state = { failed: false };
@@ -56,7 +56,7 @@ export function BusinessCaseEntry() {
       <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M3 16h14M5 13V9m5 4V5m5 8V2" /></svg>
       <span>{labels[lang]}</span>
     </button>
-    {failed && <span role="alert">{lang === 'ko' ? '다시 시도해 주세요.' : lang === 'zh' ? '请重试。' : 'Please try again.'}</span>}
+    {failed && <span role="alert">{lang === 'ko' ? '다시 시도해 주세요.' : lang === 'zh' ? '请重试。' : lang === 'ja' ? 'もう一度お試しください。' : 'Please try again.'}</span>}
     {Workspace && <WorkspaceBoundary key={`${sessionId}:${boundaryVersion}`} label={retryLabels[lang]} retry={() => { setBoundaryVersion(version => version + 1); setOpen(true); }}>
       <Workspace key={sessionId} open={open} onClose={() => { setOpen(false); trigger.current?.focus(); }} />
     </WorkspaceBoundary>}

@@ -29,12 +29,12 @@ const STATUSES = ['ga', 'preview', 'legacy', 'no-new-purchases', 'retired'];
 const AVAILABILITY = ['intl', 'china-only', 'restricted', 'announced'];
 const PURCHASES = ['saas-seat', 'subscription-plan', 'cloud-payg', 'open-source', 'contact-sales'];
 
-test('both files carry version 2026-10-31 and an entries array', () => {
+test('both files carry version 2026-12-08 and an entries array', () => {
   for (const f of [products, offerings]) {
-    assert.equal(f.version, '2026-10-31');
+    assert.equal(f.version, '2026-12-08');
     assert.ok(Array.isArray(f.entries) && f.entries.length > 0);
   }
-  assert.equal(catalog.version, '2026-10-31');
+  assert.equal(catalog.version, '2026-12-08');
   assert.equal(catalog.entries.length, all.length);
 });
 

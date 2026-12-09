@@ -62,7 +62,7 @@ test('inventory cost subsection stays with its table instead of becoming an orph
   assert.ok(unpriced.text.includes('review:human'), 'its first cost row stays with the subsection heading');
 });
 
-for (const lang of ['en', 'ko', 'zh'] as const) for (const mixed of [false, true]) {
+for (const lang of ['en', 'ko', 'zh', 'ja'] as const) for (const mixed of [false, true]) {
   test(`${lang}: ${mixed ? 'mixed drafted' : 'workflow-only basic'} PDF includes generated sections and readable vector tiles`, async () => {
     const state = mixed ? playFixture('ha', lang).getState() : createInitialState({ lang, id: 'workflow', now: 0 });
     state.session.mode = 'workflow';
@@ -71,8 +71,8 @@ for (const lang of ['en', 'ko', 'zh'] as const) for (const mixed of [false, true
       state.session.memory.deploymentSource = deploymentSource(state.session.memory);
       if (lang === 'ko') state.session.memory.workflow.nodes['step-0'].label += ' (수정됨)';
     }
-    const draft: ProposalDraft | null = mixed ? { lang, complete: true, exec: 'Workflow executive summary.', outcomes: [], needs: [], why: {},
-      tradeoffs: [], next: [], steps: { 'step-1': 'Explain the first model step.' } } : null;
+    const draft: ProposalDraft | null = mixed ? { lang, complete: true, exec: lang === 'ja' ? '担当者の承認を経て回答を送信する構成です。' : 'Workflow executive summary.', outcomes: [], needs: [], why: {},
+      tradeoffs: [], next: [], steps: { 'step-1': lang === 'ja' ? '最初のモデル処理で依頼を確認します。' : 'Explain the first model step.' } } : null;
     const result = await generateFromState(state, { draft });
     const check = await checkPdf(result.bytes, state, { draft });
     assert.deepEqual(check.problems, []);
@@ -107,7 +107,7 @@ for (const lang of ['en', 'ko', 'zh'] as const) for (const mixed of [false, true
     for (const key of ['cost.coverage', 'cost.unpriced'] as const) {
       assert.ok(texts.includes(wt(lang, key).replace(/\s/g, '')));
     }
-    assert.ok(texts.includes('Attachedtool3'));
+    assert.ok(texts.includes(lang === 'ja' ? '付属ツール3' : 'Attachedtool3'));
     assert.ok(check.model.workflow!.cost.lines.length);
     assert.ok(check.model.workflow!.cost.fixed.length);
     assert.ok(texts.includes('$438.00'));

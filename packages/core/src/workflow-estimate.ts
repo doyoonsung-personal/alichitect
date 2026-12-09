@@ -1,6 +1,6 @@
-// Workflow usage arithmetic. Prices are International; fixed capacity is kept outside usage totals.
-import type { Catalog, WorkflowEdge, WorkflowEstimateSettings, WorkflowGraph, WorkflowNode } from './types.ts';
-import type { ModelTable, VideoResolution } from './models.ts';
+// Workflow usage arithmetic. Model prices follow deployment scope; fixed capacity stays outside usage totals.
+import type { Catalog, WorkflowEdge, WorkflowEstimateSettings, WorkflowGraph, WorkflowNode, WorkflowSettings } from './types.ts';
+import { resolveModelPrice, modelScopeLabel, type ModelTable, type VideoResolution, type ModelPriceScope } from './models.ts';
 import { ESTIMATE_LIMITS } from './workflow-estimate-limits.ts';
 
 // Additive estimator inputs; the pinned session contract and its admission path remain unchanged.
@@ -17,10 +17,12 @@ export interface WorkflowEstimate {
   // Reachable inline steps in forward topological order; attachments are represented by their host.
   oneRun: string[];
   scope: 'international' | 'global';
+  priceBasis: Array<{ region: string; scope: ModelPriceScope; asOf: string }>;
   // Scenario amounts are USD contributions per run. Upper selects a complete route unless a resource diagnostic says otherwise.
   lines: Array<{
     id: string; label: string; kind: 'model' | 'tool' | 'guardrails' | 'platform';
     unit: string; typical: number; upper: number; source: string;
+    region?: string; scope?: ModelPriceScope; asOf?: string;
   }>;
   unpriced: Array<{ id: string; label: string; unit: string; why: string }>;
   fixed: Array<{ id: string; label: string; unit: string; monthlyUsd: number | null; source: string }>;
@@ -231,6 +233,7 @@ function exclusive(out: WorkflowEdge[]): boolean {
 
 export function estimateWorkflow(
   wf: WorkflowGraph, models: ModelTable, catalog: Catalog, settings: VideoEstimateSettings = {},
+  placement: Pick<WorkflowSettings, 'region'> = {},
 ): WorkflowEstimate {
   const assumptions = new Map<string, string>();
   const assume = (key: string, text: string): void => { assumptions.set(key, text); };
@@ -257,8 +260,11 @@ export function estimateWorkflow(
     return Number.MAX_SAFE_INTEGER;
   };
   const scope = settings.scope ?? 'international';
-  if (!settings.scope) assume('scope', 'International pricing scope.');
-  if (scope === 'global') assume('scope:global', 'Prices for International scope; Global is usually lower.');
+  const region = placement.region ?? 'ap-southeast-1';
+  const resolved = new Map(Object.values(wf.nodes).flatMap(n => {
+    const model = n.ai ? models.model(n.ai) : undefined;
+    return model ? [[n.id, resolveModelPrice(model, region, scope)] as const] : [];
+  }));
   const { nodes, inline, byId, edges, dag, roots, active, order, included, retries, back, reachable } = routes(wf);
   if (!inline.some(n => n.kind === 'trigger') && inline.length) {
     assume('roots', 'No trigger: estimate one pass from each source step in the partial graph.');
@@ -288,7 +294,9 @@ export function estimateWorkflow(
   const missing = (id: string, label: string, unit: string, why: string): void => { unpriced.push({ id, label, unit, why }); };
   const line = (n: WorkflowNode, suffix: string, kind: Line['kind'], unit: string, typical: number, upper: number, source: string): void => {
     const id = `${n.id}:${suffix}`;
-    lines.push({ id, label: n.label, kind, unit, typical: finite(typical), upper: finite(upper), source });
+    const pricing = kind === 'model' ? resolved.get(n.id) : undefined;
+    lines.push({ id, label: n.label, kind, unit, typical: finite(typical), upper: finite(upper), source,
+      ...(pricing ? { region: pricing.region, scope: pricing.scope, asOf: pricing.asOf } : {}) });
     owners.set(id, n.id);
   };
   const requests = new Map<string, [number, number]>();
@@ -302,31 +310,35 @@ export function estimateWorkflow(
     if (n.kind === 'human') missing(`${n.id}:human`, n.label, 'reviewer hour', 'Human review time is not priced.');
     if (n.kind !== 'human' && (n.ai || n.kind === 'ai' || n.kind === 'agent')) {
       const model = n.ai ? models.model(n.ai) : undefined;
+      const pricing = resolved.get(n.id);
+      const price = pricing?.price;
+      if (pricing?.fallback) assume(`${n.id}:price-region`, `${n.label}: model is not offered in ${region}; using Singapore International reference pricing.`);
+      else if (pricing?.switched) assume(`${n.id}:price-scope`, `${n.label}: scope switched to ${modelScopeLabel(pricing.scope, region)} in ${region}.`);
       const opts = settings.steps?.[n.id] ?? {};
-      const video = n.task === 'create' && model?.out.includes('video') && model.price?.unit === 'second';
+      const video = n.task === 'create' && model?.out.includes('video') && price?.unit === 'second';
       const thinking = opts.thinking ?? false;
       if (!video && opts.thinking === undefined) assume(`${n.id}:thinking`, `${n.label}: thinking off.`);
       if (!video && opts.offline === undefined) assume(`${n.id}:offline`, `${n.label}: online requests, without batch.`);
-      const deferred = ['see', 'transcribe', 'speak', 'create'].includes(n.task ?? '') || model?.price?.unit !== 'mtok';
+      const deferred = ['see', 'transcribe', 'speak', 'create'].includes(n.task ?? '') || price?.unit !== 'mtok';
       if (video && model) {
-        const max = Math.min(model.video!.maxSeconds, ESTIMATE_LIMITS.clipSeconds);
+        const max = model.video!.maxSeconds;
         const min = model.video!.minSeconds ?? 1;
         const requested = number(opts.clipSeconds, Math.min(15, max), `${n.id}:clipSeconds`,
-          `${n.label}: typical assumes a ${Math.min(15, max)} s output clip.`, max);
+          `${n.label}: typical assumes a ${Math.min(15, max)} s output clip.`, Math.min(max, ESTIMATE_LIMITS.clipSeconds));
         const seconds = Math.max(min, Math.min(max, Math.ceil(requested)));
         if (seconds !== requested) assume(`${n.id}:clipSeconds:bound`, `${n.label}: clip seconds rounded up and bounded to ${min}-${max} s.`);
         const resolution = opts.resolution ?? 720;
-        const rate = model.price!.tiers.find((t) => t.resolution === resolution)?.perUnit;
-        const upperRate = model.price!.tiers.find((t) => t.resolution === 1080)?.perUnit;
+        const rate = price!.tiers.find((t) => t.resolution === resolution)?.perUnit;
+        const upperRate = price!.tiers.find((t) => t.resolution === 1080)?.perUnit;
         assume(`${n.id}:video`, `${n.label}: one output clip per step pass; typical ${seconds} s at ${resolution}P; upper ${max} s at 1080P.`);
-        assume(`${n.id}:video:list`, `${n.label}: International list prices; native audio included; no promotional, free-quota or batch deductions.`);
+        assume(`${n.id}:video:list`, `${n.label}: published ${modelScopeLabel(pricing!.scope, pricing!.region)} list prices; no promotional, free-quota or batch deductions.`);
         if (model.in.includes('video')) assume(`${n.id}:video:input`, `${n.label}: no billable reference-video input assumed; only output seconds priced.`);
         if (!ESTIMATE_LIMITS.resolutions.includes(resolution) || !valid(rate) || !valid(upperRate)) {
           missing(`${n.id}:model`, n.label, 'second', `No confirmed video rate for ${resolution}P typical and 1080P upper.`);
         } else line(n, 'model', 'model', 'second', seconds * rate, max * upperRate, model.source);
-      } else if (!model?.price || deferred) {
-        missing(`${n.id}:model`, n.label, model?.price?.unit ?? 'model usage',
-          !model ? 'Model is missing from the price table.' : !model.price ? 'No confirmed model price.'
+      } else if (!model || !price || deferred) {
+        missing(`${n.id}:model`, n.label, price?.unit ?? 'model usage',
+          !model ? 'Model is missing from the price table.' : !price ? 'No confirmed model price.'
             : 'Image, voice or unsupported media quantities are not estimated in this release.');
       } else {
         let defaults = TOKENS[n.task ?? ''];
@@ -347,7 +359,7 @@ export function estimateWorkflow(
         if (agent) assume(`${n.id}:history`, `${n.label}: full history; S = 150 per attached tool, c = 150; N includes the final answer.`);
         const outputFactor = thinking && !valid(opts.outTokens) ? 3 : 1;
         if (outputFactor === 3) assume(`${n.id}:thinking-output`, `${n.label}: thinking multiplies default output tokens by 3.`);
-        const batch = opts.offline === true && model.batch === true;
+        const batch = opts.offline === true && model.batch === true && pricing?.region === 'ap-southeast-1' && pricing.scope === 'international';
         if (batch) assume(`${n.id}:batch`, `${n.label}: batch is 50% of list prices; cache does not stack (NOTES Batch 6).`);
         else if (opts.offline) assume(`${n.id}:batch-unavailable`, `${n.label}: no batch discount; model batch support is not confirmed true.`);
         const cost = (scenario: Scenario): number | null => {
@@ -356,17 +368,18 @@ export function estimateWorkflow(
           for (let i = 1; i <= count; i++) {
             const inTokens = input + schemas + (agent ? (i - 1) * (150 + r) : 0);
             const outTokens = (agent && i < count ? 150 : output) * outputFactor;
-            const tier = [...model.price!.tiers].sort((a, b) => (a.upTo ?? Infinity) - (b.upTo ?? Infinity))
+            const tier = [...price.tiers].sort((a, b) => (a.upTo ?? Infinity) - (b.upTo ?? Infinity))
               .find((t) => t.upTo === undefined || inTokens <= t.upTo);
-            const outRate = thinking ? tier?.thinkingOut ?? tier?.out : tier?.out;
+            // Decision Model bills input tokens only (Model Studio pricing page, 2026-12-08): its tier has no output rate.
+            const outRate = model.id === 'decision-model' ? 0 : thinking ? tier?.thinkingOut ?? tier?.out : tier?.out;
             if (!tier || (inTokens > 0 && !valid(tier.in)) || (outTokens > 0 && !valid(outRate))) return null;
-            let price = inTokens * (tier.in ?? 0) + outTokens * (outRate ?? 0);
-            if (batch) price *= 0.5;
+            let charge = inTokens * (tier.in ?? 0) + outTokens * (outRate ?? 0);
+            if (batch) charge *= 0.5;
             else if (prefix >= 1_024 && valid(tier.cacheHit)) {
               assume(`${n.id}:cache`, `${n.label}: implicit prefix cache hits 50% typical, 0% upper.`);
-              if (scenario === 'typical') price -= prefix * 0.5 * ((tier.in ?? 0) - tier.cacheHit);
+              if (scenario === 'typical') charge -= prefix * 0.5 * ((tier.in ?? 0) - tier.cacheHit);
             }
-            total = finite(total + price / 1_000_000);
+            total = finite(total + charge / 1_000_000);
           }
           return total;
         };
@@ -391,9 +404,13 @@ export function estimateWorkflow(
         } else assume(`${n.id}:calls`, `${n.label}: one tool invocation per host/step pass.`);
         const pages = tool.fee?.unit === 'page' ? 5 : 1;
         if (pages === 5) assume(`${n.id}:pages`, `${n.label}: 5 PDF pages per run.`);
-        const rate = tool.freeUntilNotice ? 0 : tool.fee!.usd / tool.fee!.per;
+        const hostPrice = resolved.get(host?.id ?? n.id);
+        const toolScope = hostPrice?.scope ?? (scope === 'global' && ['ap-southeast-1', 'us-east-1', 'eu-central-1', 'ap-northeast-1', 'cn-hongkong'].includes(region) ? 'global' : 'international');
+        const fee = n.tool === 'web_search' && toolScope === 'global' ? tool.globalFee ?? tool.fee : tool.fee;
+        const rate = tool.freeUntilNotice ? 0 : fee!.usd / fee!.per;
         if (tool.freeUntilNotice) assume(`${n.id}:free`, `${tool.name}: free for now, until further notice; model tokens remain billable.`);
         line(n, 'tool', 'tool', tool.fee?.unit ?? 'call', calls[0] * pages * rate, calls[1] * pages * rate, tool.source);
+        if (n.tool === 'web_search') Object.assign(lines.at(-1)!, { region: hostPrice?.region ?? (toolScope === 'global' ? region : 'ap-southeast-1'), scope: toolScope, asOf: tool.verified });
       }
     }
     if (n.kind === 'guard' && (!n.product || n.product === 'ai-guardrails')) {
@@ -442,6 +459,9 @@ export function estimateWorkflow(
     }
     if (n.kind === 'knowledge') missing(`${n.id}:indexing`, `${n.label}: indexing and ingestion`, 'document tokens',
       'Document count, size and re-indexing frequency are unknown; only query usage is priced.');
+  }
+  if (lines.some(l => l.kind === 'platform' || l.kind === 'guardrails') || fixed.has('agentcore')) {
+    assume('platform:reference-prices', 'Platform fees are reference prices, not region-specific: CloudFlow, EventBridge, Direct Mail, Chat App, AI Guardrails and AgentCore.');
   }
   const children = (id: string): WorkflowNode[] => nodes.filter((n) => n.on === id);
   const nodeCounts = (id: string, scenario: Scenario, seen = new Set<string>(), groups = new Set<string>()): Counts => {
@@ -597,6 +617,9 @@ export function estimateWorkflow(
     typical: { perRunUsd: typical, monthlyUsd: finite(typical * runsPerMonth) },
     upper: { perRunUsd: upper, monthlyUsd: finite(upper * runsPerMonth) },
     runsPerMonth, oneRun: order, scope, lines, unpriced, fixed: [...fixed.values()].sort((a, b) => a.id.localeCompare(b.id, 'en')),
+    priceBasis: [...new Map(lines.filter(l => l.region && l.scope && l.asOf).map(l => [
+      `${l.region}:${l.scope}:${l.asOf}`, { region: l.region!, scope: l.scope!, asOf: l.asOf! },
+    ])).values()],
     assumptions: [...assumptions].sort(([a], [b]) => a.localeCompare(b, 'en')).map(([key, text]) => ({ key, text })),
     coverage: 'Priced usage subtotal: model tokens, video output seconds with native audio, built-in tools, AI Guardrails, '
       + 'CloudFlow, EventBridge, Direct Mail and Chat App fees. Video defaults: one 15 s clip at 720P per step pass; '
