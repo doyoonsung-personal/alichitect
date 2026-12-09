@@ -4,9 +4,9 @@
 -- cascades cannot lose notes/versions. The request ledger stays in place and its
 -- scrub trigger is suspended only for the rebuild; payloads/accounting are kept.
 -- Apply this entire file as one migration transaction (Wrangler/D1 default).
-CREATE TABLE bd_m14_briefs AS SELECT * FROM bd_briefs;
-CREATE TABLE bd_m14_versions AS SELECT * FROM bd_brief_versions;
-CREATE TABLE bd_m14_notes AS SELECT * FROM bd_brief_notes;
+CREATE TABLE bd_m15_briefs AS SELECT * FROM bd_briefs;
+CREATE TABLE bd_m15_versions AS SELECT * FROM bd_brief_versions;
+CREATE TABLE bd_m15_notes AS SELECT * FROM bd_brief_notes;
 DROP TRIGGER bd_briefs_scrub_requests;
 DROP TABLE bd_brief_versions;
 DROP TABLE bd_brief_notes;
@@ -60,12 +60,12 @@ CREATE INDEX bd_brief_notes_brief ON bd_brief_notes(brief_id, saved_at);
 -- bd_brief_versions needs no index of its own: its PRIMARY KEY (brief_id, version) already scopes by brief.
 
 INSERT INTO bd_briefs (id,owner_id,source_kind,source_key,schema_version,lang,version,content,snapshot_fingerprint,source_revision,created_at,updated_at,discovery_title,discovery_snapshot)
- SELECT id,owner_id,source_kind,source_key,schema_version,lang,version,content,snapshot_fingerprint,source_revision,created_at,updated_at,discovery_title,discovery_snapshot FROM bd_m14_briefs;
-INSERT INTO bd_brief_versions SELECT * FROM bd_m14_versions;
-INSERT INTO bd_brief_notes SELECT * FROM bd_m14_notes;
-DROP TABLE bd_m14_briefs;
-DROP TABLE bd_m14_versions;
-DROP TABLE bd_m14_notes;
+ SELECT id,owner_id,source_kind,source_key,schema_version,lang,version,content,snapshot_fingerprint,source_revision,created_at,updated_at,discovery_title,discovery_snapshot FROM bd_m15_briefs;
+INSERT INTO bd_brief_versions SELECT * FROM bd_m15_versions;
+INSERT INTO bd_brief_notes SELECT * FROM bd_m15_notes;
+DROP TABLE bd_m15_briefs;
+DROP TABLE bd_m15_versions;
+DROP TABLE bd_m15_notes;
 CREATE INDEX bd_briefs_owner_kind_updated ON bd_briefs(owner_id,source_kind,updated_at DESC);
 
 CREATE TRIGGER bd_briefs_scrub_requests AFTER DELETE ON bd_briefs BEGIN

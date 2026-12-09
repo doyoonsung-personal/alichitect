@@ -15,7 +15,7 @@
 | Codex job 2, branch `u12/pricing` | regional infrastructure rates, placement-based rate selection, Model Studio prices by deployment scope, model catalog refresh | `packages/core/catalog/models.json`, new ECS and OSS snapshots, pricing and workflow-estimate sources, web cost and settings panels | committed `50da626`, merged `48c0d2d` |
 | Codex job 3, branch `u12/web-ja` | Japanese in the web app | `apps/web/src` except `export`, the cost panels and pricing | committed `3214fef` |
 | Codex job 4, branch `u12/pdf-ja` | Japanese PDF reports: font family, line breaking, tables | `apps/web/src/export`, `apps/web/scripts/export` | committed `28cd364` |
-| Codex job 5, branch `u12/worker-ja` | Japanese in Worker pages, mail, MCP; migration `0014` | `apps/worker/src/pages`, mail, MCP, feature routes, `apps/worker/migrations/0014_japanese_language.sql`, docs | committed `de24509`, merged `2a909de` |
+| Codex job 5, branch `u12/worker-ja` | Japanese in Worker pages, mail, MCP; the Japanese migration (written as `0014`, renumbered `0015` on 2026-12-09) | `apps/worker/src/pages`, mail, MCP, feature routes, `apps/worker/migrations/0015_japanese_language.sql`, docs | committed `de24509`, merged `2a909de` |
 | Coordinator | product catalog refresh, merges, review fixes, Japanese string corrections, verification | `packages/core/catalog/{products,offerings}.json`, icon mapping, the integration edits, this record, `CLAUDE.md` | committed `dc6da98`, `4cd72c1`, `a35a131` and the docs commit that carries this record |
 
 The verified source notes are in `research/updates-2026-12/` (`verified-models.md`, `verified-prices.md`, `verified-products.md`, `ja-glossary.md`, `ja-style.md`). Worker briefs, code maps and reports stayed in the main checkout (`C:\Users\mendo\ali_catalog\research\updates-2026-12\`) and are not committed.
@@ -32,7 +32,7 @@ The verified source notes are in `research/updates-2026-12/` (`verified-models.m
 - Japanese plays the English replay recording and reuses the English release-notice screenshots and logo.
 - Any kana makes a reply Japanese; kanji-only text is still read as Chinese. The residency say-line checks are heuristics.
 - The cloud system prompt budget went from 15.0k to 15.1k tokens; its hash is pinned in three tests.
-- Migration number `0013` is reserved for the paused session-sync work. Japanese uses `0014`.
+- Migration number `0013` is reserved for the paused session-sync work and `0014` is the booth edition's lead table (branch `booth`). Japanese uses `0015`: it was renumbered on 2026-12-09, before any push or deploy, because tests leave migrations out by number prefix.
 
 ## Validation and review
 
@@ -63,6 +63,6 @@ Not checked: a live Japanese evaluation run (one authored case only, `eval/cases
 ## Integration and release
 
 - Commits on `updates/2026-12` (local only): `0aed573`, `3214fef`, `de24509`, `28cd364`, `2a909de`, `89e5e55`, `101721c`, `dc6da98`, `4cd72c1`, `50da626`, `48c0d2d`, `a35a131`, and the docs commit that carries this record.
-- Migration / compatibility: `0014_japanese_language.sql` must be applied to D1 before the Worker is deployed. Saved estimates keep their rate ids.
+- Migration / compatibility: `0015_japanese_language.sql` must be applied to D1 before the Worker is deployed. Saved estimates keep their rate ids.
 - Push: not pushed. Deployment: not deployed.
 - Local processes / artifacts: preview servers stopped. Worktrees `C:\Users\mendo\ali_wt\{updates-2026-12,u-core-ja,u-pricing,u-web,u-pdf,u-worker}`, each with `node_modules` junctions into the main checkout (unlink the junctions before removing a worktree; never delete them recursively). The main checkout's `.claude/launch.json` has three local preview configs (`updates-web`, `updates-server`, `updates-built`) that are not committed.

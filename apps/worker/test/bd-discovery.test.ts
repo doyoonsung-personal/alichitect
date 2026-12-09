@@ -12,7 +12,7 @@ const snapshot = (key = 'first-meeting'): BriefSnapshot => ({ schemaVersion: 1, 
 const prefix = '/api/features/bd-brief';
 
 test('0012 preserves existing briefs, notes, versions, cached candidates and host data with FKs enabled', async () => {
-  const env = makeEnv({ DB: makeD1Without('0012_', '0014_') });
+  const env = makeEnv({ DB: makeD1Without('0012_', '0015_') });
   const a = await makeUser(env, 'migration@example.org', { status: 'approved' });
   const d = env.DB.sqlite;
   d.prepare(`INSERT INTO bd_briefs(id,owner_id,source_kind,source_key,lang,version,content,created_at,updated_at) VALUES('old',?,'browser-session','s','ko',1,?,1,2)`).run(a.id, JSON.stringify(makeEmptyContent()));

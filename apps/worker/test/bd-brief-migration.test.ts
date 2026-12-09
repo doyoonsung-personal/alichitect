@@ -112,11 +112,11 @@ describe('migration 0011', () => {
 });
 
 
-describe('migration 0014', () => {
+describe('migration 0015', () => {
   test('latest schema accepts Japanese, preserves every row and schema contract, and still rejects French', () => {
     const d = seeded();
     const names = readdirSync(new URL('../migrations/', import.meta.url)).filter(name => name.endsWith('.sql')).sort();
-    for (const name of names.filter(name => name > '0011_bd_briefs.sql' && name < '0014_japanese_language.sql')) d.exec(sql(name));
+    for (const name of names.filter(name => name > '0011_bd_briefs.sql' && name < '0015_japanese_language.sql')) d.exec(sql(name));
     d.exec(brief('browser', 'u_a', 'session'));
     d.exec(`INSERT INTO bd_briefs(id,owner_id,source_kind,source_key,schema_version,lang,version,content,snapshot_fingerprint,source_revision,created_at,updated_at,discovery_title,discovery_snapshot)
       VALUES ('discovery','u_b','discovery','meeting',1,'ko',7,'{"body":"retained"}','fingerprint',9,123,456,'Existing title','{"objective":"retained"}');
@@ -134,7 +134,7 @@ describe('migration 0014', () => {
     const columns = tables.map(t => d.prepare(`PRAGMA table_info(${t})`).all());
     const fks = tables.map(t => d.prepare(`PRAGMA foreign_key_list(${t})`).all());
     d.exec('BEGIN');
-    d.exec(sql('0014_japanese_language.sql'));
+    d.exec(sql('0015_japanese_language.sql'));
     d.exec('COMMIT');
     assert.deepEqual((d.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all() as Array<{name: string}>).map(r => r.name), tables);
     tables.forEach((t,i) => {
@@ -145,7 +145,7 @@ describe('migration 0014', () => {
       assert.deepEqual(d.prepare(`PRAGMA foreign_key_list(${t})`).all(), fks[i], `${t}: foreign keys`);
     });
     assert.deepEqual(schema(), indexesAndTriggers, 'indexes and scrub trigger unchanged');
-    for (const name of names.filter(name => name > '0014_japanese_language.sql')) d.exec(sql(name));
+    for (const name of names.filter(name => name > '0015_japanese_language.sql')) d.exec(sql(name));
     d.exec(brief('japanese', 'u_a', 'ja').replace("'en'", "'ja'"));
     assert.equal(d.prepare("SELECT lang FROM bd_briefs WHERE id='japanese'").get()?.lang, 'ja');
     assert.throws(() => d.exec(brief('french', 'u_a', 'fr').replace("'en'", "'fr'")), /CHECK/);

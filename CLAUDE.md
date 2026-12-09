@@ -82,7 +82,7 @@ node tools/qwen/research.ts --batch briefs.jsonl --concurrency 4   # lines: id, 
 - PDF: Noto Sans JP is a third sliced font family (246 slices, about 7 MB, fetched only when a Japanese report is exported) with kinsoku line breaking. In a worktree whose `node_modules` is a junction into another checkout, the Vite dev server serves the sliced font stylesheets as raw CSS and PDF export fails for every CJK language: check PDF export there against `vite preview` of a build.
 - CSS: select Japanese with `:root:lang(ja)` or `[lang|="ja"]`. Do not set `font-family` or `overflow-wrap: anywhere` on every `:lang(ja)` element: that stacked the language switch vertically.
 - Not localized: the replay recording (Japanese plays the English one), the release-notice screenshots and the logo. Evaluation has one authored Japanese case (`eval/cases/13-japanese.json`); no live Japanese evaluation run was made.
-- Migration `0014_japanese_language.sql` widens the BD brief language check and must be applied before the Worker is deployed. Number `0013` is reserved for the paused session-sync work.
+- Migration `0015_japanese_language.sql` widens the BD brief language check and must be applied before the Worker is deployed. Number `0013` is reserved for the paused session-sync work, and `0014` belongs to the booth edition's lead table (branch `booth`). Tests that leave migrations out match by number prefix, so a number is never used twice.
 - The cloud system prompt budget is 15.1k tokens (60,161 characters measured 2026-12-08). Its hash is pinned in three tests: re-measure `buildSystemPrompt(catalog)` when the region table or the product catalog changes.
 
 ## Prices by region and deployment scope (2026-12-08)
