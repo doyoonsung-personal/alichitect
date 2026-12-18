@@ -89,38 +89,126 @@ export interface WorkflowEdgeDrawing {
   id: string; points: Pt[]; path: string; label: string; labelBox: Rect;
   attached: boolean; loop: boolean; warning: boolean; edge: WorkflowEdge;
 }
+/** Orthogonal routing represents each leg as a zero-width or zero-height rectangle. */
+export function workflowSegments(points: readonly Pt[]): Rect[] {
+  return points.slice(1).map((p, i) => ({
+    x: Math.min(p.x, points[i].x), y: Math.min(p.y, points[i].y),
+    w: Math.abs(p.x - points[i].x), h: Math.abs(p.y - points[i].y),
+  })).filter(s => s.w || s.h);
+}
+
+export function overlaps(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+export function separation(a: Rect, b: Rect): number {
+  return Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w)
+    + Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h);
+}
+
+// Try both sides of the long legs before nudging a label away from its own line.
+// Keep every route clear, including those drawn after this label. Reserving space
+// only for cards and earlier labels lets a later connector run through the text.
+function placeLabel(legs: Rect[], width: number, bounds: Rect, occupied: Rect[],
+  bands: Array<Pick<Rect, 'y' | 'h'>>, lines: Rect[]): Rect {
+  const h = 20, crossingPenalty = 120;
+  const sorted = [...legs].sort((a, b) => b.w - a.w || b.h - a.h);
+  const main = sorted[0];
+  const center = main.x + (main.w - width) / 2;
+  const top = bounds.y;
+  const free = (box: Rect) => box.y >= top && !occupied.some(r => overlaps(box, r))
+    && !bands.some(r => box.y < r.y + r.h && r.y < box.y + h);
+  let best: Rect | undefined;
+  let cost = Infinity;
+  const tryBox = (x: number, y: number, offset: number) => {
+    const box = { x, y, w: width, h };
+    if (offset >= cost || !free(box)) return;
+    // Penalty in canvas pixels. Avoid covering a connector even if the next
+    // clear slot is a few label heights farther away.
+    const score = offset + (lines.some(line => overlaps(box, line)) ? crossingPenalty : 0);
+    if (score < cost) { best = box; cost = score; }
+  };
+  // Bound the number of probes even on long paths. Prefer the midpoint and
+  // allow sliding toward either end when another route bisects that midpoint.
+  for (const leg of sorted.slice(0, 6)) {
+    const mid = leg.x + leg.w / 2;
+    const shift = Math.max(0, (leg.w - width) / 2 - 4);
+    const penalty = leg === main ? 0 : 3;
+    if (leg.w) {
+      for (const dx of shift > 0 ? [0, shift / 2, -shift / 2, shift, -shift] : [0]) {
+        const x = mid - width / 2 + dx;
+        tryBox(x, leg.y - h - 4, penalty + (dx ? 2 : 0));
+        tryBox(x, leg.y + 4, penalty + (dx ? 2 : 0));
+      }
+    } else {
+      const y = leg.y + (leg.h - h) / 2;
+      tryBox(mid + 4, y, penalty);
+      tryBox(mid - width - 4, y, penalty);
+    }
+    if (!cost && best) return best;
+  }
+  // A short link between adjacent cards often has no room for the text.
+  // Search a few nearby slots. If they are all taken, the first row beyond
+  // the occupied rectangles is guaranteed to be available.
+  // A 22px pitch puts the second candidate in the 24px gap between
+  // consecutive 92px cards, leaving a 2px margin on each side.
+  for (let dy = 22; dy <= 88 && dy < cost; dy += 22) {
+    const shift = Math.min(160, width / 2 + 4);
+    for (const dx of [0, shift / 2, -shift / 2, shift, -shift]) {
+      const penalty = dy + Math.abs(dx) / 4;
+      tryBox(center + dx, main.y - h - 4 - dy, penalty);
+      tryBox(center + dx, main.y + 4 + dy, penalty);
+    }
+  }
+  // A long escalation may turn vertically between cards. Its full text can
+  // exceed the space between parallel stems on both sides. Try just beyond
+  // the bend, still beside that stem, before accepting a crossed label.
+  if (cost >= crossingPenalty) {
+    const stem = sorted.find(s => s.h >= 2 * h);
+    if (stem) {
+      for (let dy = 4; dy <= 92 && dy < cost; dy += 22) {
+        for (const y of [stem.y + stem.h + dy, stem.y - h - dy]) {
+          if (y + h > bounds.y + bounds.h) continue;
+          tryBox(stem.x + 4, y, dy);
+          tryBox(stem.x - width - 4, y, dy);
+        }
+      }
+    }
+  }
+  if (best) return best;
+  const bottom = Math.max(top, ...bands.map(r => r.y + r.h),
+    ...occupied.filter(r => center < r.x + r.w && r.x < center + width).map(r => r.y + r.h));
+  return { x: center, y: bottom + 4, w: width, h };
+}
+
 export function drawWorkflowEdges(input: {
   plan: WorkflowRoutePlan; routes: Record<string, Pt[]>; measure: (text: string) => number;
 }): WorkflowEdgeDrawing[] {
-  const occupied: Rect[] = [...input.plan.request.obstacles];
-  const rows = labelRows.get(input.plan);
-  const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-  return Object.values(input.plan.semantics).flatMap((edge) => {
-    const points = input.plan.explicit[edge.id] ?? input.routes[edge.id];
-    if (!points?.length) return [];
-    const label = input.plan.labels[edge.id] ?? '';
-    let a = points[0], b = points[1] ?? a;
-    for (let i = 1; i < points.length; i++) {
-      if (Math.abs(points[i].x - points[i - 1].x) > Math.abs(b.x - a.x)) { a = points[i - 1]; b = points[i]; }
-    }
-    const w = input.measure(label) + 12;
-    const labelBox = { x: (a.x + b.x - w) / 2, y: (a.y + b.y) / 2 - 24, w, h: 20 };
+  const { plan } = input;
+  const occupied: Rect[] = [...plan.request.obstacles];
+  const rows = labelRows.get(plan);
+  const paths = Object.values(plan.semantics).flatMap(edge => {
+    const points = plan.explicit[edge.id] ?? input.routes[edge.id];
+    return points?.length ? [{ edge, points, legs: workflowSegments(points) }] : [];
+  });
+  const lines = paths.flatMap(p => p.legs);
+  const alternatives = new Map<string, Rect[]>();
+  return paths.map(({ edge, points, legs }) => {
+    const label = plan.labels[edge.id] ?? '';
+    // Coincident approve/reject paths need distinct rows to identify the outcomes.
+    const key = JSON.stringify([edge.from, edge.to]);
+    const siblings = alternatives.get(key) ?? [];
+    const bands = rows?.mainRowEdges.has(edge.id) ? [...rows.branchBands, ...siblings] : siblings;
+    const labelBox = label && legs.length
+      ? placeLabel(legs, input.measure(label) + 12, plan.bounds, occupied, bands, lines)
+      : { ...points[0], w: 0, h: 0 };
     if (label) {
-      const branchBands = rows?.mainRowEdges.has(edge.id) ? rows.branchBands : [];
-      const top = input.plan.bounds.y;
-      const base = Math.max(top, labelBox.y);
-      labelBox.y = base;
-      let attempt = 0;
-      while (labelBox.y < top || occupied.some((r) => overlaps(labelBox, r))
-        || branchBands.some((r) => labelBox.y < r.y + r.h && r.y < labelBox.y + labelBox.h)) {
-        attempt++;
-        labelBox.y = base + (attempt % 2 ? -1 : 1) * Math.ceil(attempt / 2) * 24;
-      }
       occupied.push(labelBox);
+      siblings.push(labelBox);
+      alternatives.set(key, siblings);
     }
-    return [{ id: edge.id, points, path: points.map((p, i) => (i ? 'L' : 'M') + p.x + ' ' + p.y).join(' '),
-      label, labelBox,
-      attached: edge.attached, loop: edge.loop, warning: edge.kind === 'escalate', edge }];
+    return { id: edge.id, points, path: points.map((p, i) => (i ? 'L' : 'M') + p.x + ' ' + p.y).join(' '),
+      label, labelBox, attached: edge.attached, loop: edge.loop, warning: edge.kind === 'escalate', edge };
   });
 }
 

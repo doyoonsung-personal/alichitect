@@ -1,4 +1,5 @@
 import { layoutWorkflow, tidyWorkflow } from '@ali/core/workflow-layout.ts';
+import { finishWorkflowLayout } from '../workflow/layout-quality.ts';
 import { compactSessionTitle } from '@ali/core/session-title.ts';
 import type { WorkflowSettings } from '@ali/core/types.ts';
 // The session store's reducer: pure, deterministic, no timers and no DOM. The controller dispatches actions with the
@@ -602,7 +603,7 @@ function onStatus(state: AppState, work: TurnWork, code: Extract<WireEvent, { ty
     // The server's follow-up turn starts from the repaired graph with a fresh reducer context: mirror that, so its ops
     // (which name ids of the repaired graph) apply to the same graph here.
     if (work.mode === 'workflow') {
-      const rep = repairWorkflow(work.rawWorkflow, deps.catalog, models, work.base.workflowSettings);
+      const rep = repairWorkflow(work.rawWorkflow, deps.catalog, models, work.base.workflowSettings, work.base.workflow);
       const follow = code === 'continue' ? 'continue' : 'repair';
       next = { ...next, work: { ...work, rawWorkflow: rep.workflow,
         workflowLayout: layoutWorkflow(rep.workflow, work.workflowLayout), workflowCtx: createWorkflowCtx(),
@@ -691,7 +692,7 @@ function onCommit(state: AppState, work: TurnWork, ev: Extract<WireEvent, { type
   const cards = [...diff.added, ...diff.updated].filter((id) => isCard(id) && !has(afterDoc.edges, id) && !has(afterDoc.groups, id));
   const gone = diff.removed.filter((id) => isCard(id) && !has(beforeDoc.edges, id) && !has(beforeDoc.groups, id));
   const autoFixes = mergeFixes(work.autoFixes, [...(workflow ? ev.warnings : []), ...(workflow
-    ? repairWorkflow(work.rawWorkflow, deps.catalog, models, work.base.workflowSettings).warnings.map((w) => ({ ...w, view: 'workflow' as const }))
+    ? repairWorkflow(work.rawWorkflow, deps.catalog, models, work.base.workflowSettings, work.base.workflow).warnings.map((w) => ({ ...w, view: 'workflow' as const }))
     : repairGraph(work.raw, deps.catalog, { constraints: work.constraints }).warnings)]);
   const n = work.n;
 
@@ -742,7 +743,8 @@ function onCommit(state: AppState, work: TurnWork, ev: Extract<WireEvent, { type
   }
   const session: SessionRecord = { ...next.session, memory, updatedAt: now, reqPinnedIn,
     ...(n === 1 && typeof ev.title === 'string' && ev.title.trim() ? { title: compactSessionTitle(ev.title), titleVersion: 1 } : {}),
-    ...(workflow ? { workflowLayout: layoutWorkflow(afterWorkflow, work.workflowLayout) } : {}),
+    ...(workflow ? { workflowLayout: finishWorkflowLayout({ workflow: afterWorkflow, previous: beforeWorkflow,
+      streamed: work.workflowLayout, catalog: deps.catalog, lang: state.lang, settings: memory.workflowSettings }) } : {}),
     ...(workflow ? { workflowProvenance: provenance } : { provenance }) };
   session.summarizedThrough = memory.summary ? Math.max(session.summarizedThrough, foldedThrough(session, memory)) : session.summarizedThrough;
   next = { ...next, session, work: null, turn: { phase: 'idle', lastTextAt: null, startedAt: null } };

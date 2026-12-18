@@ -26,7 +26,7 @@ import type { Lang } from './languages.ts';
 // Browser-safe (fetch, TextDecoder, AbortController only); the Anthropic SDK is imported by claude.ts alone. The API key
 // is only ever put in the Authorization header.
 import type { ApplyResult, Catalog, Constraint, Graph, Op, Provider, ServerEvent, SessionMemory, Warning, WarningCode } from './types.ts';
-import type { TurnMode, WorkflowGraph, WorkflowOp } from './types.ts';
+import type { TurnMode, WorkflowGraph, WorkflowOp, WorkflowValue } from './types.ts';
 import type { ModelTable } from './models.ts';
 import { applyWorkflowOp, createWorkflowCtx, emptyWorkflow, endWorkflowTurn } from './workflow.ts';
 import type { WorkflowApplyResult } from './workflow.ts';
@@ -286,6 +286,7 @@ export interface StreamResult {
   /** The ask ops of the stream, as validated (limits applied); the same id replaces. */
   questions: Question[];
   summary: string | null;
+  workflowValue?: WorkflowValue;
   doneSeen: boolean;
   /** The stream ended without a done op: cut off by a watchdog or an error, or the model stopped on its own. */
   truncated: boolean;
@@ -768,6 +769,7 @@ export async function streamOps<M extends TurnMode = 'cloud'>(input: OpStreamOpt
     else if (op.t === 'ask') r.questions = latestById([...r.questions, op.options ? { id: op.id, text: op.text, options: op.options } : { id: op.id, text: op.text }], ASK_LIMITS.askPerTurn);
     else if (op.t === 'done') {
       r.summary = op.summary;
+      if (o.mode === 'workflow' && op.value) r.workflowValue = op.value;
       r.doneSeen = true;
     }
     emit({ type: 'op', seq: r.ops.length, op, added: res.added, updated: res.updated, removed: res.removed });
@@ -1560,14 +1562,14 @@ export async function runTurn<M extends TurnMode = 'cloud'>(
   const tag = (ws: Warning[]): Warning[] => workflowMode ? ws.map((w) => ({ ...w, view: 'workflow' })) : ws;
   const repair = (s: StreamResult) => {
     if (!workflowMode) return repairGraph(s.graph, catalog, { constraints: pinned });
-    const r = repairWorkflow(s.workflow!, catalog, opts.models!, memory.workflowSettings);
+    const r = repairWorkflow(s.workflow!, catalog, opts.models!, memory.workflowSettings, memory.workflow);
     return { graph: memory.graph, workflow: r.workflow, warnings: tag(r.warnings) };
   };
   const remainingFor = (ws: Warning[], repaired: Warning[], graph: Graph): Warning[] => workflowMode
     ? dedupe(tag([...ws.filter((w) => !w.repaired && w.severity !== 'info'), ...repaired.filter((w) => !w.repaired)]))
     : remaining(ws, repaired, graph, catalog);
   const warningsBefore = tag([...m.warnings, ...(workflowMode
-    ? checkWorkflow(m.workflow!, catalog, opts.models!, memory.workflowSettings) : checkGraph(m.graph, catalog)),
+    ? checkWorkflow(m.workflow!, catalog, opts.models!, memory.workflowSettings, memory.workflow) : checkGraph(m.graph, catalog)),
     ...checkC(m.graph, m.says, pinned, m.workflow)]);
   const rep = repair(m);
   let finalGraph = rep.graph;
@@ -1634,13 +1636,21 @@ export async function runTurn<M extends TurnMode = 'cloud'>(
       // A filtered or refused follow-up is dropped whole: the main result stands.
       pinned = pin(pinned, withImplied(pinned, s.reqs, s.constraints));
       const rep2 = repair(s);
-      if ('workflow' in rep2) finalWorkflow = rep2.workflow;
+      if ('workflow' in rep2) {
+        if (m.workflowValue && !s.workflowValue) {
+          // A repair can change who reviews or sends a result. Do not repeat a superseded business case.
+          const delta = diffWorkflows(finalWorkflow ?? emptyWorkflow(), rep2.workflow);
+          if (delta.added.length || delta.updated.length || delta.removed.length) delete m.workflowValue;
+        }
+        finalWorkflow = rep2.workflow;
+      }
       finalGraph = rep2.graph;
       fixes.push(...rep2.warnings.filter((w) => w.repaired));
       m.says.push(...s.says);
       m.reqs.push(...s.reqs);
       m.constraints.push(...s.constraints);
       m.gaps.push(...s.gaps);
+      if (s.workflowValue) m.workflowValue = s.workflowValue;
       m.assumptions = latestById([...m.assumptions, ...s.assumptions], ASK_LIMITS.assumePerTurn); // the follow-up has its own reducer ctx, so the per-turn caps are applied again here
       m.questions = latestById([...m.questions, ...s.questions], ASK_LIMITS.askPerTurn);
       m.rawProducts.push(...s.rawProducts);
@@ -1686,9 +1696,14 @@ export async function runTurn<M extends TurnMode = 'cloud'>(
     }
     if (workflowDiff) {
       next.workflow = finalWorkflow;
+      // An incomplete or legacy response must not leave a previous design's business case on a changed workflow.
+      const unchanged = !workflowDiff.added.length && !workflowDiff.updated.length && !workflowDiff.removed.length;
+      const value = m.workflowValue ?? (unchanged ? memory.workflowValue : undefined);
+      if (value && finalWorkflow && Object.keys(finalWorkflow.nodes).length) next.workflowValue = value;
       next.workflowTombstones = [...(memory.workflowTombstones ?? []), ...workflowDiff.tombstones].slice(-80);
       next.tombstones = memory.tombstones;
     }
+    if (!workflowMode && memory.workflowValue) next.workflowValue = memory.workflowValue;
     if (next.estimate) {
       next.estimate = { ...next.estimate };
       for (const key of ['steps', 'items', 'shares', 'loops', 'agents', 'guardTypes'] as const) {

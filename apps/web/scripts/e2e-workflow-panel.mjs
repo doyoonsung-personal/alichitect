@@ -52,6 +52,8 @@ try {
     await page.evaluateOnNewDocument((lang) => localStorage.setItem('ab.lang', lang), lang);
     await page.setRequestInterception(true);
     page.on('request', (req) => {
+      if (req.url() === server.url + '/api/me') return req.respond({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ local: true }) });
       if (req.url().startsWith(server.url + '/api/')) return req.respond({ status: 200, contentType: 'application/json',
         body: JSON.stringify({ ok: true, keyConfigured: true, model: 'test', endpoint: 'test',
           catalog: { version: 'test', entries: 1 }, limits: { askChars: 20000 }, inFlight: 0, maxInFlight: 4 }) });
@@ -60,7 +62,7 @@ try {
     });
     await page.goto(server.url);
     await page.waitForFunction(() => !!window.__ab);
-    await page.evaluate((ops) => {
+    await page.evaluate(({ ops, value }) => {
       const { store } = window.__ab;
       store.dispatch({ type: 'session/mode', mode: 'workflow' });
       store.dispatch({ type: 'turn/start', mode: 'workflow', ask: 'Support email', now: 1 });
@@ -70,10 +72,78 @@ try {
       }
       const s = store.getState();
       store.dispatch({ type: 'turn/event', event: { type: 'commit',
-        memory: { ...s.session.memory, workflow: s.work.rawWorkflow }, changes: '', warnings: [] }, now: 4 });
-    }, fixture.ops);
-    await page.waitForSelector('[data-wf-card]');
+        memory: { ...s.session.memory, workflow: s.work.rawWorkflow, workflowValue: value }, changes: '', warnings: [] }, now: 4 });
+    }, { ops: fixture.ops, value: theme !== 'light' ? undefined : lang === 'ko' ? {
+      problem: '상담원이 문의마다 도움말을 찾고 답변을 새로 작성합니다.',
+      change: 'AI가 관련 도움말을 찾아 답변을 작성하면 상담원이 검토하고 발송을 승인합니다.',
+      owner: '고객 지원 팀장', metric: '기존 방식과 시범 운영 기간의 문의당 처리 시간을 비교합니다.',
+      safeguard: '잘못된 답변과 재문의 비율을 확인합니다.',
+    } : {
+      problem: 'Support agents look up guidance and write each reply from scratch.',
+      change: 'AI drafts a reply from approved articles. An agent checks the evidence before sending.',
+      owner: 'Support team lead', metric: 'Compare handling time per ticket with the current process.',
+      safeguard: 'Track incorrect replies and reopened cases.',
+    } });
+    const business = '.wf-views__switch button:first-child', technical = '.wf-views__switch button:last-child';
+    await page.waitForSelector(business);
     await page.evaluate((theme) => document.documentElement.dataset.theme = theme, theme);
+    assert.equal(await page.$eval(business, el => el.getAttribute('aria-pressed')), String(theme === 'light'));
+    if (theme !== 'light') await page.click(business);
+    await page.waitForSelector('.wf-business', { visible: true });
+    assert.equal(await page.$$eval('.wf-value dd', els => els.length), theme === 'light' ? 5 : 0);
+    const phases = await page.$$eval('.wf-phases summary', els => els.length);
+    assert.ok(phases >= 4 && phases <= 7);
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: path.join(OUT, name + '-business.png') });
+    await page.click('.wf-phases summary');
+    const hours = () => page.$eval('.wf-pilot output', el => el.textContent.trim());
+    assert.equal(await hours(), '');
+    for (const [i, v] of ['60', '8', '5'].entries()) {
+      await page.type('.wf-pilot label:nth-child(' + (i + 1) + ') input', v);
+    }
+    assert.match(await hours(), /^3/);
+    assert.ok(await page.$eval('.wf-views__scroll', el => el.scrollWidth <= el.clientWidth + 1), name + ' business overflow');
+    await page.evaluate(() => document.querySelector('.wf-pilot').scrollIntoView());
+    await page.screenshot({ path: path.join(OUT, name + '-pilot.png') });
+    if (name === '800-en-light') {
+      const langs = await page.evaluate(async () => (await import(location.origin + '/src/i18n/t.ts')).LANGS);
+      for (const code of [...langs, lang]) {
+        const ok = await page.evaluate(async lang => {
+          window.__ab.store.dispatch({ type: 'lang/set', lang });
+          await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const area = document.querySelector('.wf-views__scroll');
+          const tabs = document.querySelector('.wf-views__switch');
+          return area.scrollWidth <= area.clientWidth + 1 && tabs.scrollWidth <= tabs.clientWidth + 1
+            && !area.textContent.includes('workflow.value.') && !!document.querySelector('.wf-pilot output').textContent;
+        }, code);
+        assert.ok(ok, code + ' localization or overflow');
+      }
+      console.log('Checked business view in', langs.length, 'languages.');
+    }
+    await page.click(technical);
+    await page.waitForSelector('[data-wf-card]');
+    await page.click(business);
+    assert.match(await hours(), /^3/);
+    if (name === '1150-en-light') {
+      await page.evaluate(() => window.__ab.store.dispatch({ type: 'turn/start', mode: 'workflow', ask: 'Test edit', now: 5 }));
+      await page.waitForSelector('.wf-stage');
+      await page.evaluate(() => window.__ab.store.dispatch({ type: 'turn/stop', now: 6 }));
+      await page.waitForSelector('.wf-business', { visible: true });
+      assert.match(await hours(), /^3/);
+    }
+    await page.click('.wf-phases > li:last-child summary');
+    await page.click('.wf-phases > li:last-child li:last-child button');
+    await page.waitForSelector('[data-wf-card="end"][data-lit]');
+    await sleep(300);
+    const position = await page.evaluate(() => {
+      const stage = document.querySelector('.wf-stage').getBoundingClientRect();
+      const card = document.querySelector('[data-wf-card="end"]').getBoundingClientRect();
+      return { x: card.x - stage.x, y: card.y - stage.y, w: card.width, h: card.height,
+        width: stage.width, height: stage.height };
+    });
+    assert.ok(position.x >= 0 && position.y >= 0 && position.x + position.w <= position.width
+      && position.y + position.h <= position.height, name + ' last card ' + JSON.stringify(position));
+    assert.equal(await page.$eval(technical, el => el.getAttribute('aria-pressed')), 'true');
     assert.equal(await page.$eval('#products-body', (e) => e.inert), true);
     await page.click('#products .pp__handle');
     await page.waitForSelector('#products[data-open]');

@@ -118,3 +118,52 @@ test('very long runtime cells and questions paginate and repeat headers without 
   assert.equal(text.match(/runtime/g)?.length, 450);
   assert.equal(text.match(/payloadquestion/g)?.length, 500);
 });
+
+for (const lang of ['en', 'ko'] as const) test(`${lang}: direct support-email PDF prints the saved value and step reasons without a draft`, async () => {
+  const state = createInitialState({ lang, id: 'support', now: 0 });
+  state.session.mode = 'workflow';
+  const memory = state.session.memory;
+  const ko = lang === 'ko';
+  const rationale = ko ? '담당자가 발송할 답변을 직접 확인합니다.' : 'A specialist checks the exact text before sending.';
+  memory.workflow = {
+    nodes: {
+      inbox: { id: 'inbox', kind: 'trigger', label: ko ? '문의 메일 수신' : 'Receive support email' },
+      draft: { id: 'draft', kind: 'ai', label: ko ? '답변 초안 작성' : 'Draft reply', task: 'generate', ai: 'qwen3.8-flash' },
+      review: { id: 'review', kind: 'human', label: ko ? '답변 승인' : 'Review reply', why: rationale },
+      done: { id: 'done', kind: 'end', label: ko ? '처리 완료' : 'Done' },
+    },
+    edges: {
+      read: { id: 'read', from: 'inbox', to: 'draft' },
+      check: { id: 'check', from: 'draft', to: 'review' },
+      approved: { id: 'approved', from: 'review', to: 'done', outcome: 'approve' },
+      rejected: { id: 'rejected', from: 'review', to: 'done', outcome: 'reject' },
+    },
+    groups: {},
+  };
+  memory.workflowValue = ko ? {
+    problem: '상담원이 문의 메일을 분류하는 데 시간이 오래 걸립니다.',
+    change: 'AI가 문의를 분류하고 답변 초안을 작성합니다.',
+    owner: '고객 지원팀장',
+    metric: '시범 운영 전후의 첫 답변 소요 시간을 비교합니다.',
+    safeguard: '답변은 담당자의 승인 후에만 발송합니다.',
+  } : {
+    problem: 'Support staff spend time sorting incoming email.',
+    change: 'AI classifies each email and drafts a reply.',
+    owner: 'Customer support lead',
+    metric: 'Compare the median time to first reply before and during the pilot.',
+    safeguard: 'Send replies only after human approval.',
+  };
+  const result = await generateFromState(state, { route: channelRoute });
+  const { info, problems } = await checkPdf(result.bytes, state);
+  assert.deepEqual(problems, []);
+  const squash = (s: string) => s.replace(/\s+/gu, '');
+  const t = makeT(lang);
+  const summary = squash(info.pages[1].text);
+  assert.ok(summary.includes(squash(t('workflow.value.title'))));
+  for (const key of ['problem', 'change', 'owner', 'metric', 'safeguard'] as const) {
+    assert.ok(summary.includes(squash(t(`workflow.value.${key}`) + memory.workflowValue[key])), key);
+  }
+  const steps = info.pages.find(p => squash(p.text).includes(squash(wt(lang, 'steps.heading'))));
+  assert.ok(steps && squash(steps.text).includes(squash(rationale)));
+  assert.ok(!squash(info.text).includes(squash(t('workflow.value.saved'))), 'exclude private pilot calculations');
+});

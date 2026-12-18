@@ -70,8 +70,8 @@ const cases: Array<{ code: Warning['code']; severity: Warning['severity']; fault
   { code: 'wf-reply-guard', severity: 'warn', fault: () => linear(start, node('reply', 'act', { effect: 'reply' }), end), clean: () => graph([start, node('reply', 'act', { effect: 'reply' }), node('person', 'human', { task: 'takeover' }), end], [edge('start', 'reply'), edge('reply', 'end'), edge('reply', 'person', { kind: 'escalate' }), edge('person', 'end')]) },
   { code: 'wf-trifecta', severity: 'warn', fault: () => linear({ ...start, untrusted: true }, { ...draft, private: true }, send, end), clean: () => { const wf = approved(); wf.nodes.start.untrusted = true; wf.nodes.draft.private = true; return wf; } },
   { code: 'wf-decision-review', severity: 'info', fault: () => linear(start, node('decision', 'act', { effect: 'decide' }), end), clean: () => linear(start, node('decision', 'act', { effect: 'read' }), end) },
-  { code: 'wf-ai-region', severity: 'warn', fault: () => linear(start, { ...draft, ai: 'qwen-elsewhere' }, end), clean: () => linear(start, draft, end) },
-  { code: 'wf-ai-mismatch', severity: 'warn', fault: () => linear(start, { ...draft, task: 'speak' }, end), clean: () => linear(start, draft, end) },
+  { code: 'wf-ai-region', severity: 'error', fault: () => linear(start, { ...draft, ai: 'qwen-elsewhere' }, end), clean: () => linear(start, draft, end) },
+  { code: 'wf-ai-mismatch', severity: 'error', fault: () => linear(start, { ...draft, task: 'speak' }, end), clean: () => linear(start, draft, end) },
   { code: 'wf-dangling-ref', severity: 'info', fault: () => linear(start, { ...draft, after: 'missing' }, end), clean: () => linear(start, { ...draft, after: 'start' }, end) },
   { code: 'wf-gated-product', severity: 'warn', fault: () => linear(start, { ...draft, product: 'retired' }, end), clean: () => linear(start, { ...draft, product: 'current' }, end) },
 ];
@@ -134,7 +134,7 @@ test('model functions and tools distinguish false, unknown and supported', () =>
   for (const functions of [false, null, true]) {
     const found = checkWorkflow(linear(start, agent, end), catalog, table({ functions })).filter(w => w.code === 'wf-ai-mismatch');
     assert.equal(found.length, functions === true ? 0 : 1);
-    if (functions !== true) assert.equal(found[0].severity, functions === null ? 'info' : 'warn');
+    if (functions !== true) assert.equal(found[0].severity, functions === null ? 'info' : 'error');
     if (functions === null) assert.match(found[0].msg, /not established; confirm/);
   }
   for (const kind of ['agent', 'ai'] as const) for (const tools of [null, [], ['search']]) {
@@ -142,14 +142,14 @@ test('model functions and tools distinguish false, unknown and supported', () =>
     wf.nodes.tool = node('tool', 'tool', { on: 'agent', tool: 'search' });
     const found = checkWorkflow(wf, catalog, table({ tools })).filter(w => w.code === 'wf-ai-mismatch');
     assert.equal(found.length, tools?.includes('search') ? 0 : 1);
-    if (!tools?.includes('search')) assert.equal(found[0].severity, tools === null ? 'info' : 'warn');
+    if (!tools?.includes('search')) assert.equal(found[0].severity, tools === null ? 'info' : 'error');
     if (tools === null) assert.match(found[0].msg, /not established; confirm/);
   }
 });
 for (const task of ['transcribe', 'see', 'speak', 'create'] as const) test(`${task} validates required modality`, () => {
   const wf = linear(start, { ...draft, task }, end);
   assert.equal(ofCode(wf, 'wf-ai-mismatch').length, 1);
-  const capable = table({ in: ['text', 'audio', 'image'], out: ['text', 'audio', 'image'] });
+  const capable = table({ roles: [task], in: ['text', 'audio', 'image'], out: ['text', 'audio', 'image'] });
   assert.deepEqual(checkWorkflow(wf, catalog, capable).filter(w => w.code === 'wf-ai-mismatch'), []);
 });
 test('AI missing includes agents and explicit unknown knowledge models, not plain knowledge', () => {
@@ -170,9 +170,9 @@ test('cycle detection ignores loop and edit links, including a non-closing edge'
   assert.deepEqual(ofCode(detached, 'wf-cycle'), []);
 });
 test('live triage next and rejection branch become exclusive routes, purely and idempotently', () => {
-  const liveModels = table({ id: 'qwen3.8-max' });
+  const liveModels = table({ id: 'qwen3.8-flash', roles: ['classify'] });
   const wf = graph([
-    start, node('triage', 'ai', { label: 'Triage', ai: 'qwen3.8-max', task: 'classify' }),
+    start, node('triage', 'ai', { label: 'Triage', ai: 'qwen3.8-flash', task: 'classify' }),
     node('embed-query', 'knowledge', { task: 'retrieve' }), node('done-rejected', 'end'), end,
   ], [
     edge('start', 'triage'), edge('triage', 'embed-query', { kind: 'next' }),

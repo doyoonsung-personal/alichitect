@@ -3,6 +3,8 @@
 import type { Catalog, Op, Warning, WorkflowGraph, WorkflowNode, WorkflowEdge, WorkflowOp, WorkflowSettings } from './types.ts';
 import type { ModelTable } from './models.ts';
 import { WORKFLOW_TASKS } from './models.ts';
+import { checkWorkflowModel } from './workflow-models.ts';
+import { readWorkflowValue } from './workflow-value.ts';
 import { normalizeId, resolveProduct, TEXT_LIMITS, validateOp } from './validate.ts';
 import type { ValidateCtx } from './validate.ts';
 import { makeStep, makeLink, allocateWorkflowId, DEFAULT_WORKFLOW_LIMITS } from './workflow.ts';
@@ -64,7 +66,9 @@ function choice(s: ValidateState, key: string, values: readonly string[]): void 
   const { r, out, id } = s;
   if (r[key] === undefined) return;
   if (typeof r[key] === 'string' && values.includes(r[key])) out[key] = r[key];
-  else bad(s, `Invalid ${key} on '${id}'; the field was dropped.`);
+  else if (key === 'task' && (out.kind === 'ai' || out.kind === 'agent' || r.ai !== undefined)) {
+    s.warnings.push(W('wf-bad-op', [id], `Invalid model task on '${id}'. Choose a listed task matching the model's roles.`, 'error'));
+  } else bad(s, `Invalid ${key} on '${id}'; the field was dropped.`);
 }
 
 /** Keeps an optional boolean without coercion. */
@@ -104,7 +108,8 @@ function validateReferences(s: ValidateState, catalog: Catalog, models: ModelTab
         continue;
       }
     }
-    warnings.push(W('wf-unknown-ref', [id], `Unknown ${key} reference on '${id}'; the field was dropped.`));
+    warnings.push(W('wf-unknown-ref', [id], `Unknown ${key} reference on '${id}'; the field was dropped.`,
+      key === 'ai' || key === 'tool' ? 'error' : 'warn'));
   }
 }
 
@@ -197,7 +202,13 @@ export function validateWorkflowOp(
   }
   const r = raw as Record<string, unknown>;
   if (typeof r.t !== 'string') return { warnings: [W('wf-bad-op', [], 'The op needs a type.')] };
-  if (['say', 'plan', 'req', 'assume', 'ask', 'gap', 'done'].includes(r.t)) return validateOp(raw, catalog, ctx);
+  if (r.t === 'done') {
+    const result = validateOp(raw, catalog, ctx);
+    const value = readWorkflowValue(r.value);
+    if (value && result.op?.t === 'done') result.op.value = value;
+    return result;
+  }
+  if (['say', 'plan', 'req', 'assume', 'ask', 'gap'].includes(r.t)) return validateOp(raw, catalog, ctx);
   if (['rec', 'node', 'edge', 'group', 'insert', 'move', 'remove'].includes(r.t)) {
     return { warnings: [W('wf-cloud-op', [], `Cloud op '${r.t}' was dropped from this workflow turn.`, 'info')] };
   }
@@ -311,41 +322,6 @@ function unguardedInput(wf: WorkflowGraph, id: string): boolean {
   return walk(id);
 }
 
-function checkModel(n: WorkflowNode, nodes: WorkflowNode[], models: ModelTable, settings: WorkflowSettings): Warning[] {
-  const model = n.ai ? models.model(n.ai) : undefined;
-  if (!model) return [];
-  const warnings: Warning[] = [];
-  const add = (code: Warning['code'], msg: string, severity: Warning['severity'] = 'warn'): void => {
-    warnings.push(W(code, [n.id], `'${n.label}' (${n.id}): ${msg}`, severity));
-  };
-  const region = settings.region ?? 'ap-southeast-1';
-  // A model outside the pinned region cannot serve this step there.
-  if (!model.regions.includes(region)) add('wf-ai-region', `Choose a model available in ${region}.`);
-  // The task must fit the model's input and output modalities.
-  const mismatch = (n.task === 'transcribe' && !model.in.includes('audio'))
-    || (n.task === 'see' && !model.in.some((m) => m === 'image' || m === 'video'))
-    || (n.task === 'speak' && !model.out.includes('audio'))
-    || (n.task === 'create' && !model.out.some((m) => m === 'image' || m === 'video'));
-  if (mismatch) add('wf-ai-mismatch', `Choose a model with the input and output modalities needed for ${n.task}.`);
-  // An agent needs documented function calling to choose its tools.
-  if (n.kind === 'agent' && model.functions !== true) {
-    add('wf-ai-mismatch', model.functions === null
-      ? `Function calling for ${model.id} is not established; confirm before relying on it.`
-      : `${model.id} does not support function calling; choose another agent model.`, model.functions === null ? 'info' : 'warn');
-  }
-  // Attached built-in tools must be supported by the selected model.
-  if (n.kind === 'ai' || n.kind === 'agent') {
-    for (const tool of nodes) {
-      if (tool.on !== n.id || tool.kind !== 'tool' || !tool.tool || model.tools?.includes(tool.tool)) continue;
-      add('wf-ai-mismatch', model.tools === null
-        ? `Tool support for ${model.id} is not established; confirm before relying on it.`
-        : `${model.id} does not support ${tool.tool} on '${tool.label}' (${tool.id}); choose a supported tool.`,
-        model.tools === null ? 'info' : 'warn');
-    }
-  }
-  return warnings;
-}
-
 function invalidAttachment(wf: WorkflowGraph, n: WorkflowNode): boolean {
   if (!n.on) return false;
   const host = own(wf.nodes, n.on);
@@ -393,7 +369,6 @@ function cycleLinks(wf: WorkflowGraph): WorkflowEdge[] {
 interface CheckState {
   wf: WorkflowGraph;
   catalog: Catalog;
-  models: ModelTable;
   settings: WorkflowSettings;
   nodes: WorkflowNode[];
   edges: WorkflowEdge[];
@@ -432,11 +407,7 @@ function reachedNodes(wf: WorkflowGraph, nodes: WorkflowNode[], edges: WorkflowE
 function checkNodeStructure(s: CheckState, n: WorkflowNode, outs: WorkflowEdge[], reached: Set<string>): void {
   // Unreachable steps never participate in a run; attachments inherit their host's reachability.
   if (!reached.has(n.id)) add(s, 'wf-unreachable', n, 'Connect this step to a trigger.', 'error');
-  // Model calls need an allowed model, including optional models on knowledge steps.
-  if (((n.kind === 'ai' || n.kind === 'agent') && (!n.ai || !s.models.model(n.ai)))
-    || (n.kind === 'knowledge' && n.ai && !s.models.model(n.ai))) {
-    add(s, 'wf-ai-missing', n, 'Choose a model from the model table.', 'error');
-  } else if (n.task === 'create' && !n.ai && /\bvideos?\b|영상|비디오|视频|視頻|影片|影像|動画|ビデオ|映像/iu.test(n.label)) {
+  if (n.kind !== 'ai' && n.kind !== 'agent' && n.task === 'create' && !n.ai && /\bvideos?\b|영상|비디오|视频|視頻|影片|影像|動画|ビデオ|映像/iu.test(n.label)) {
     add(s, 'wf-ai-missing', n, 'Choose a video-output model from the model table and use an ai create step.');
   }
   // Unsupported hosts and attachment cycles cannot be drawn as valid agent capabilities.
@@ -530,7 +501,10 @@ function attachedLink(wf: WorkflowGraph, e: WorkflowEdge): boolean {
   return !!(own(wf.nodes, e.from)?.on || own(wf.nodes, e.to)?.on);
 }
 
-export function checkWorkflow(wf: WorkflowGraph, catalog: Catalog, models: ModelTable, settings: WorkflowSettings = {}): Warning[] {
+/** The optional baseline is the last committed workflow, never the just-generated graph. */
+export function checkWorkflow(
+  wf: WorkflowGraph, catalog: Catalog, models: ModelTable, settings: WorkflowSettings = {}, previous?: WorkflowGraph,
+): Warning[] {
   const warnings: Warning[] = [];
   const nodes = sorted(wf.nodes);
   const allEdges = sorted(wf.edges);
@@ -541,7 +515,7 @@ export function checkWorkflow(wf: WorkflowGraph, catalog: Catalog, models: Model
     if (e.outcome === 'edit' && !humanApprove(own(wf.nodes, e.from))) warnings.push(W('wf-bad-op', [e.id],
       `Edit outcome on '${e.id}' must leave a human approve step.`, 'error'));
   }
-  const s: CheckState = { wf, catalog, models, settings, nodes, edges, warnings };
+  const s: CheckState = { wf, catalog, settings, nodes, edges, warnings };
   const reached = reachedNodes(wf, nodes, edges);
   // Without a trigger, a nonempty workflow has no entry point.
   if (nodes.length && !nodes.some((n) => n.kind === 'trigger')) {
@@ -552,7 +526,7 @@ export function checkWorkflow(wf: WorkflowGraph, catalog: Catalog, models: Model
     checkNodeStructure(s, n, outs, reached);
     checkNodeRoutes(s, n, outs);
     checkNodeSafety(s, n);
-    warnings.push(...checkModel(n, nodes, models, settings));
+    warnings.push(...checkWorkflowModel(n, nodes, models, settings, previous && own(previous.nodes, n.id)));
     checkNodeReferences(s, n);
   }
   // A retry needs both a numeric bound and a route for exhausted attempts.
@@ -570,7 +544,7 @@ export function checkWorkflow(wf: WorkflowGraph, catalog: Catalog, models: Model
 }
 
 export function repairWorkflow(
-  wf: WorkflowGraph, catalog: Catalog, models: ModelTable, settings?: WorkflowSettings,
+  wf: WorkflowGraph, catalog: Catalog, models: ModelTable, settings?: WorkflowSettings, previous?: WorkflowGraph,
 ): { workflow: WorkflowGraph; warnings: Warning[] } {
   const g: WorkflowGraph = { nodes: { ...wf.nodes }, edges: { ...wf.edges }, groups: { ...wf.groups } };
   const warnings: Warning[] = [];
@@ -654,5 +628,5 @@ export function repairWorkflow(
   // A new loop can mix with remaining next links; resolve those in this call for idempotence.
   if (cycles.length) repairMixedOut();
   const workflow = warnings.length ? g : wf;
-  return { workflow, warnings: [...warnings, ...checkWorkflow(workflow, catalog, models, settings)] };
+  return { workflow, warnings: [...warnings, ...checkWorkflow(workflow, catalog, models, settings, previous)] };
 }

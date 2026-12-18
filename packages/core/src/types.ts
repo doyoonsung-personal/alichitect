@@ -131,7 +131,7 @@ export type Op =
   | { t: 'gap'; need: string; note: string }
   | { t: 'assume'; id: string; text: string; alt?: string } // an assumption the design rests on; shown as a chip, alt is the one-click alternative (research/phase1-asks-and-scope.md)
   | { t: 'ask'; id: string; text: string; options?: string[] } // a question whose answer would change the design; options become quick-reply buttons
-  | { t: 'done'; summary: string };
+  | { t: 'done'; summary: string; value?: WorkflowValue };
 
 export type WarningCode =
   | 'wf-bad-op' | 'wf-unknown-ref' | 'wf-id-collision' | 'wf-cloud-op'
@@ -194,6 +194,8 @@ export interface SessionMemory {
   tombstones: Array<GraphNode | GraphEdge | GraphGroup>;
   // The workflow view (research/ai-workflows/PLAN.md D1). All optional: a session without them is a cloud-only session.
   workflow?: WorkflowGraph;
+  /** Qualitative proposal for the committed workflow. No measured results or customer history. */
+  workflowValue?: WorkflowValue;
   deploymentSource?: string; // fingerprint of the committed workflow and placement settings used to draw the cloud graph
   workflowTombstones?: Array<WorkflowNode | WorkflowEdge | WorkflowGroup>; // removed workflow elements, bounded like tombstones
   workflowSettings?: WorkflowSettings; // session settings strip: region, approval overrides (PLAN.md D9)
@@ -352,6 +354,14 @@ export type WorkflowTask =
   | 'approve' | 'review' | 'takeover';
 export type WorkflowEdgeKind = 'next' | 'branch' | 'loop' | 'escalate';
 export type WorkflowOutcome = 'approve' | 'edit' | 'reject' | 'timeout' | 'exhausted';
+
+export interface WorkflowValue {
+  problem: string;
+  change: string;
+  owner: string;
+  metric: string;
+  safeguard: string;
+}
 
 export interface WorkflowNode {
   id: string; kind: WorkflowNodeKind; label: string;

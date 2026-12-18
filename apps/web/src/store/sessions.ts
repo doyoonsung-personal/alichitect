@@ -1,4 +1,5 @@
 import { failedRevision } from './reducer.ts';
+import { readWorkflowValue } from '@ali/core/workflow-value.ts';
 import type { SessionMemory } from '@ali/core/types.ts';
 import { layoutWorkflow } from '@ali/core/workflow-layout.ts';
 import type { WorkflowLayoutState } from '@ali/core/workflow-layout.ts';
@@ -64,6 +65,9 @@ export function reviveSession(v: unknown): SessionRecord | null {
   // Estimates belong to the retired pricing features. A broken legacy estimate cannot invalidate a design.
   const memory = { ...v.memory };
   delete memory.estimate;
+  const value = readWorkflowValue(memory.workflowValue);
+  if (value && memory.workflow && Object.keys(memory.workflow.nodes).length) memory.workflowValue = value;
+  else delete memory.workflowValue;
   return {
     id: v.id,
     mode: v.mode === 'workflow' ? 'workflow' : 'cloud',

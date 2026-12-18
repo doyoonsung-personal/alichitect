@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync, unlinkSync } fro
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { loadCatalog, loadModels } from '../../packages/core/src/catalog-node.ts';
-import { createModelTable } from '../../packages/core/src/models.ts';
+import { createModelTable, selectableModel } from '../../packages/core/src/models.ts';
 import { buildSystemPrompt, createMemory } from '../../packages/core/src/prompt.ts';
 import { applyWorkflowOp, createWorkflowCtx, emptyWorkflow } from '../../packages/core/src/workflow.ts';
 import { checkWorkflow, repairWorkflow, validateWorkflowOp } from '../../packages/core/src/workflow-validate.ts';
@@ -90,10 +90,15 @@ test('voice tasks accept model audio modalities without requiring separate ASR a
 
 test('task alternatives accept combined review or verification but still require a matching capability', () => {
   const g = approved();
-  for (const task of ['check', 'review'] as const) {
-    g.nodes.draft.task = task;
-    assert.deepEqual(failures(g, { tasksAny: [['check', 'review']] }), []);
-  }
+  g.nodes.draft.task = 'check';
+  assert.deepEqual(failures(g, { tasksAny: [['check', 'review']] }), []);
+  g.nodes.draft.task = 'review';
+  assert.ok(failures(g).some(a => a.name === 'workflow no errors after repair'));
+  g.nodes.draft.task = 'generate';
+  g.nodes.review = n('review', 'human', { task: 'review' });
+  g.edges['draft-approve'].to = 'review';
+  g.edges['review-approve'] = edge('review', 'approve');
+  assert.deepEqual(failures(g, { tasksAny: [['check', 'review']] }), []);
   assert.ok(failures(g, { tasksAny: [['extract', 'check']] }).length);
   assert.ok(failures(g, { tasksAny: [['check', 'review'], ['extract']] }).length);
 });
@@ -375,7 +380,7 @@ test('video cases accept table video models with native audio and reject missing
   const cases = loadCases(path.join(EVAL_DIR, 'cases-workflow')).filter((c) => ['wf-video-ad', 'wf-ko-video-ad'].includes(c.id));
   assert.equal(cases.length, 2); assert.deepEqual(checkCases(cases, catalog), []);
   // HappyWan writes video without an audio track: the voice-over reply below is only true of models that output both.
-  const videoIds = models.models.filter((m) => m.out.includes('video') && m.out.includes('audio')).map((m) => m.id);
+  const videoIds = models.models.filter((m) => selectableModel(m) && m.out.includes('video') && m.out.includes('audio')).map((m) => m.id);
   assert.ok(videoIds.length >= 6);
   for (const item of cases) for (const ai of videoIds) {
     const g = approved(); g.nodes.draft.task = 'create'; g.nodes.draft.ai = ai; g.nodes.send.effect = 'publish';
@@ -397,6 +402,18 @@ test('video cases accept table video models with native audio and reject missing
   }
 });
 
+test('evaluation distinguishes retaining an old model from a fresh recommendation', () => {
+  const g = approved();
+  g.nodes.draft.task = 'create';
+  g.nodes.draft.ai = 'wan2.7-t2v';
+  const v = view(g);
+  const score = () => workflowAssertions(v, {}, catalog, models).filter(a => !a.pass);
+  assert.equal(score().length, 1);
+  assert.match(score()[0].detail!, /retiring/);
+  v.workflowBefore = structuredClone(g);
+  assert.deepEqual(score(), []);
+});
+
 test('video cases reject an image-only design even when the reply names a video model', () => {
   const cases = loadCases(path.join(EVAL_DIR, 'cases-workflow')).filter((c) => ['wf-video-ad', 'wf-ko-video-ad'].includes(c.id));
   const g = approved(); g.nodes.draft.task = 'create'; g.nodes.draft.ai = 'qwen-image-2.0'; g.nodes.send.effect = 'publish';
@@ -410,7 +427,7 @@ test('video cases reject an image-only design even when the reply names a video 
 test('video voice-over accepts native audio or separate TTS and still rejects absent audio or tool-only models', () => {
   const e: WorkflowExpect = { tasks: ['speak'], tasksAny: [['speak']] };
   const g = approved(); g.nodes.draft.task = 'create';
-  for (const model of models.models.filter((m) => m.out.includes('video') && m.out.includes('audio'))) {
+  for (const model of models.models.filter((m) => selectableModel(m) && m.out.includes('video') && m.out.includes('audio'))) {
     g.nodes.draft.ai = model.id;
     assert.deepEqual(failures(g, e), []);
     g.nodes.draft.kind = 'tool';
@@ -459,7 +476,7 @@ test('offline video rescore preserves tool-kind failures until repair is explici
   assert.equal(scored.pass, false);
   assert.deepEqual(scored.turns[0].workflow, g);
   assert.deepEqual(scored.turns[0].assertions.filter((a) => !a.pass).map((a) => a.name), [
-    'workflow task speak', 'workflow model output create: video',
+    'workflow task speak', 'workflow model output create: video', 'workflow no errors after repair',
   ]);
   const repaired = repairWorkflow(g, catalog, models);
   assert.ok(repaired.warnings.some((w) => w.repaired));

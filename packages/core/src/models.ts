@@ -64,6 +64,10 @@ export function resolveModelPrice(model: ModelEntry, region = 'ap-southeast-1', 
     switched: priceRegion === region && (scope === 'global') !== (requested === 'global') };
 }
 
+export function selectableModel(model: ModelEntry): boolean {
+  return model.status === 'ga' || model.status === 'preview';
+}
+
 export function createModelTable(file: ModelFile): ModelTable {
   const models = structuredClone(file.models);
   const byId = new Map<string, ModelEntry>();
@@ -104,8 +108,8 @@ export function createModelTable(file: ModelFile): ModelTable {
     version: file.version, models, byId, tools,
     model: (id) => byId.get(id), tool: (id) => tools.get(id),
     promptRows: () => {
-      const unavailable = models.filter(m => ['retiring', 'retired', 'no-new-purchases'].includes(m.status));
-      const rows = models.filter(m => !unavailable.includes(m))
+      const unavailable = models.filter(m => !selectableModel(m));
+      const rows = models.filter(selectableModel)
         .map((m) => `${m.id} | ${m.tier} | ${m.in.join(',')}>${m.out.join(',')} | ${m.roles.join(',')} | ${m.note ?? ''}`);
       if (unavailable.length) rows.push('Do not select these models for new workflows; saved workflows may retain them: '
         + unavailable.map(m => `${m.id} (${m.status}${m.endOfService ? ', end of service ' + m.endOfService : ''}; ${m.note ?? ''})`).join('; '));

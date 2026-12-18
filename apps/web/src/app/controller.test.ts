@@ -43,7 +43,16 @@ test('C7 / Codex #5: Tidy persists reverse arrival and a removed middle step acr
     a.c.tidyWorkflowView();
     const after = store.getState().session.workflowLayout!.workflow.cells;
     await until(() => !a.c.hasUnsavedChanges());
-    assert.notDeepEqual(after, before);
+    if (scenario === 'reverse') {
+      // New designs with a backwards chain are already corrected at commit. Explicit Tidy is idempotent.
+      assert.deepEqual([before.a.column, before.b.column, before.end.column], [0, 1, 2]);
+      assert.deepEqual(after, before);
+    } else {
+      // An edit keeps the gap for a possible restore until the user asks to compact it.
+      assert.equal(before.end.column - before.a.column, 2);
+      assert.equal(after.end.column - after.a.column, 1);
+      assert.notDeepEqual(after, before);
+    }
     const back = setup({ sessions: a.sessions, resumeId: store.getState().session.id });
     await back.c.boot();
     assert.deepEqual(back.store.getState().workflowDisplay.layout?.workflow.cells, after);

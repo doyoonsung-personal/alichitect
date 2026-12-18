@@ -8,6 +8,14 @@ Use **Export PDF** to download the latest committed design directly in your brow
 
 Hosted sessions stay in the browser and are separated by the signed-in account. See [Recover a browser session archive](docs/SESSION-RECOVERY.md) for older unassigned sessions and backups after a save conflict. Use a separate browser profile on shared devices. Local storage is accessible to people with access to the profile.
 
+## AI workflow review
+
+Once a workflow has a proposed business outcome, it opens in **Business view**. Expand a stage to see the steps it contains. Select a step to locate it on the **Technical diagram**. You can also switch views above the diagram. Older designs open on the diagram and can use the overview without another AI request.
+
+The business view shows the proposed change, owner, pilot metric and quality check when available. Review these assumptions before using them. Compare handling time with your own case volume and minutes per case, including review time. The app keeps those inputs on screen only and clears them when you commit another revision or leave the workflow. Direct session PDFs include the saved proposal and step explanations when present.
+
+New workflow briefs can draw on up to two relevant examples from the [workflow library](packages/core/catalog/workflow-references.json). Matching runs locally in the application backend. It skips weak matches and edits to existing diagrams. Examples suggest possible steps and checks without supplying customer facts or measured gains.
+
 ## Languages
 
 Use the globe menu to select English, Simplified Chinese, Hindi, Spanish, French, Bengali, Portuguese, Indonesian, Russian, German, Japanese, Nigerian Pidgin, Marathi, Vietnamese, Telugu or Korean. The selection covers the [15 most spoken left-to-right languages by total speakers](https://visualstatbook.com/most-spoken-languages/) and retains Korean. The app remembers your choice. Changing the language leaves saved conversation text, catalog names and recordings as written.

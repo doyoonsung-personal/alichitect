@@ -8,6 +8,7 @@ import type { WorkflowOp } from '@ali/core/types.ts';
 import { buildProposal } from '../export/model.ts';
 import { createInitialState } from '../store/reducer.ts';
 import { models } from './models.ts';
+import { businessStages } from './business.ts';
 import { loadCatalog } from '@ali/core/catalog-node.ts';
 import { makeT } from '../i18n/t.ts';
 import type { WorkflowGraph } from '@ali/core/types.ts';
@@ -53,6 +54,15 @@ test('32 fixtures retain every step and compare actual PDF sections', () => {
       layout = layoutWorkflow(workflow, layout);
     }
     const rows = workflowPanelOrder(workflow, layout);
+    const stages = businessStages(buildWorkflowPanelModel({ workflow, layout, catalog, models, t: makeT('en') }).rows);
+    assert.ok(stages.length >= 4 && stages.length <= 7, file);
+    assert.deepEqual(stages.flat().map(r => r.id), rows.map(n => n.id), file);
+    for (const group of stages) {
+      for (const { id } of group) {
+        const host = workflow.nodes[id].on;
+        if (host) assert.ok(group.some(r => r.id === host), file + ': ' + id);
+      }
+    }
     assert.deepEqual(rows.map((n) => n.id).sort(), Object.keys(workflow.nodes).sort(), file);
     for (const host of rows) {
       const children = rows.filter((n) => n.on === host.id);

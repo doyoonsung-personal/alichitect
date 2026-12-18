@@ -34,6 +34,7 @@ export const PROPOSAL_SYSTEM = [
   'Why before what. Connect the stated business objective to a concrete design decision, explain how that choice could create value, and show what evidence would justify proceeding. Synthesize across the evidence rather than retelling the conversation. Select the important services and handoffs; do not write one paragraph per product, workflow node or assumption.',
   HANDOFF,
   'GROUNDING: Later customer messages override earlier notes. Product capabilities come only from the catalog evidence. Design settings are proposals, not confirmed customer requirements. Do not invent incidents, quantities, savings, service levels, regulations, deadlines, current infrastructure, migration plans or competitor disadvantages. Numerical claims must be supported by customer statements or catalog evidence. Do not claim a region is mandatory unless the customer asked for data to stay there. An open question already answered by the customer is closed.',
+  'For a workflow, state the bottleneck, the work AI removes, the proposed owner of exceptions and a pilot comparison against current practice with a quality safeguard. Treat proposedValue as an unverified hypothesis. If a baseline or volume is missing ask for it in the next steps. Never claim measured gains from a reference pattern.',
   'WORKFLOW FIDELITY: Trace the saved links before describing behavior. Approval, rejection and revision are separate outcomes: a link to an end node terminates that path; only an explicit loop returns for revision. Never combine rejection with a revision loop, imply execution before approval, or treat a proposed integration as already available. The edge outcome and target node kind take precedence over an ambiguous node label. Clearly distinguish a proposed pilot subset from the complete saved workflow.',
   'VALUE: Explain Alibaba Cloud value through the capabilities actually selected and their fit to the stated workload. Product names from the evidence are allowed in chapters when they help explain that fit. Explain specialist terms briefly. Never assert unsupported exclusivity, superiority, lower prices or guaranteed results. Describe a benefit as expected or conditional and state the validation that matters.',
   'STYLE: Write for a busy decision maker scanning a PDF. Lead with the decision and a small set of key takeaways. Give each chapter a specific title and a short orienting paragraph; use optional labeled points to separate the few details that matter. A point has a short, descriptive label and one or two focused sentences. Retain short connected prose when that reads better. Preserve useful reasoning and trade-offs while avoiding dense multi-paragraph blocks. Do not fill generic sections, quote lists of requirements, print long assumption registers, or repeat the same pain, caveat or recommendation in several places. No markdown, bullet characters, sales slogans or absolute promises (never, instantly, guarantees, eliminates, zero downtime; 보장, 제거, 해소; 保证, 消除). The renderer formats point labels. Use city/country names rather than region IDs. Never reference an appendix, attachment or a table below.',
@@ -335,6 +336,7 @@ function workflowFacts(memory: SessionMemory) {
   const ref = (id?: string) => id ? aliases.get(id) ?? id : undefined;
   const settings = memory.workflowSettings;
   return {
+    ...(memory.workflowValue ? { proposedValue: memory.workflowValue } : {}),
     settings: { region: regionName(settings?.region ?? 'ap-southeast-1'), regionSource: settings?.region ? 'selected' : 'default',
       approvalOn: settings?.approvalOn ?? [], approvalOff: settings?.approvalOff ?? [] },
     steps: Object.values(workflow.nodes).map(n => ({ id: ref(n.id), label: flat(n.label, 120), kind: n.kind, task: n.task,
@@ -357,6 +359,7 @@ function workflowBlock(memory: SessionMemory): string[] {
     '# WORKFLOW',
     'Workflow settings (selected region is a design choice unless confirmed by the customer):',
     JSON.stringify(facts.settings),
+    ...(facts.proposedValue ? ['Pilot hypothesis (unverified, not a promised result):', JSON.stringify(facts.proposedValue)] : []),
     'Workflow nodes (on means attached, not an inline step; notes are unverified design choices):',
     ...facts.steps.map(n => JSON.stringify(n)),
     'Workflow links:',

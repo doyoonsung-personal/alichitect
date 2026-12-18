@@ -40,7 +40,7 @@ export function workflowAssertions(
     return out;
   }
   const nodes = Object.values(v.workflow.nodes);
-  const warnings = checkWorkflow(v.workflow, catalog, models, v.workflowSettings);
+  const warnings = checkWorkflow(v.workflow, catalog, models, v.workflowSettings, v.workflowBefore);
   for (const kind of e.kinds ?? []) add(`workflow kind ${kind}`, nodes.some((n) => n.kind === kind));
   const modelStep = (n: WorkflowNode): boolean => ['ai', 'agent', 'knowledge'].includes(n.kind) && !!n.ai;
   const hasTask = (task: WorkflowTask): boolean => nodes.some((n) => {

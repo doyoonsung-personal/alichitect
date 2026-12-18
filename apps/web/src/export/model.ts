@@ -3,6 +3,7 @@
 // the canvas popover and the products panel use, so the document says what the screen says. A drafted narrative
 // (POST /api/proposal), when there is one, adds the business "why" on top; without one the model is exactly as before.
 import type { Catalog, Graph, NeedSource, ProposalAudience, ProposalDraft, SessionMemory } from '@ali/core/types.ts';
+import { readWorkflowValue } from '@ali/core/workflow-value.ts';
 import { workflowPanelOrder } from '../workflow/panel-model.ts';
 import type { WorkflowLayoutState } from '@ali/core/workflow-layout.ts';
 import type { LayoutState } from '@ali/core/layout.ts';
@@ -152,6 +153,7 @@ export interface RevisionEntry {
 }
 
 export interface WorkflowProposalModel {
+  value?: SessionMemory['workflowValue'];
   steps: Array<{ id: string; label: string; text: string }>;
   mapping: Array<{ id: string; label: string; runtime: string; service: string; on?: string }>;
   mappingTitle: string;
@@ -328,11 +330,15 @@ export function buildProposal(i: ProposalInput): ProposalModel {
   const doneRevs = committed.length;
   const summary: SummaryModel = {
     narration: committed.at(-1)?.note.trim() || [...new Set([...components, ...recs].map(c => c.name))].join(' · '),
-    facts: xt('summary.facts', {
-      products: t('panel.count', { n: products }),
-      connections: t('rec.connections', { n: Object.keys(graph.edges).length }),
-      revisions: t('sessions.revisions', { n: doneRevs }),
-    }),
+    facts: mem.workflow && Object.keys(mem.workflow.nodes).length && !Object.keys(graph.nodes).length
+      ? [t('workflow.panel.count', { n: Object.keys(mem.workflow.nodes).length }),
+        t('rec.connections', { n: Object.keys(mem.workflow.edges).length }),
+        t('sessions.revisions', { n: doneRevs })].join(' · ')
+      : xt('summary.facts', {
+        products: t('panel.count', { n: products }),
+        connections: t('rec.connections', { n: Object.keys(graph.edges).length }),
+        revisions: t('sessions.revisions', { n: doneRevs }),
+      }),
     requirements,
     assumptions: (mem.assumptions ?? []).map((a) => ({ text: a.text, alt: a.alt })),
     constraints: [...new Set(constraints)],
@@ -403,6 +409,7 @@ function buildWorkflow(mem: SessionMemory, catalog: Catalog, xt: XT, draft?: Pro
   const wf = mem.workflow;
   if (!wf || !Object.keys(wf.nodes).length) return null;
   const nodes = workflowPanelOrder(wf, layout);
+  const value = readWorkflowValue(mem.workflowValue);
   const name = (id: string | undefined): string => id === 'customer'
     ? xt('workflow.customerRuntime') : id ? catalog.byId.get(id)?.name ?? id : xt('workflow.unspecified');
   const openQuestions: WorkflowProposalModel['openQuestions'] = [
@@ -415,8 +422,9 @@ function buildWorkflow(mem: SessionMemory, catalog: Catalog, xt: XT, draft?: Pro
     })),
   ];
   return {
+    ...(value ? { value } : {}),
     steps: nodes.filter((n) => !n.on && n.kind !== 'trigger' && n.kind !== 'end').map((n) => ({
-      id: n.id, label: n.label, text: draft?.steps?.[n.id]?.trim() ?? '',
+      id: n.id, label: n.label, text: draft?.steps?.[n.id]?.trim() || n.why?.trim() || '',
     })),
     mapping: nodes.filter((n) => n.kind !== 'end').map((n) => ({
       id: n.id, label: n.label, runtime: name(n.runs), service: name(n.product), ...(n.on ? { on: n.on } : {}),

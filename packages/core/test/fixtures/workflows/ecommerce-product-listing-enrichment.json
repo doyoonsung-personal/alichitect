@@ -50,7 +50,7 @@
                     "runs":  "fc",
                     "product":  "model-studio",
                     "task":  "see",
-                    "ai":  "qwen3-vl-plus",
+                    "ai":  "qwen3.8-flash",
                     "why":  "Identify category, material, colour, and defects from images"
                 },
                 {

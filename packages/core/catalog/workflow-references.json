@@ -1,0 +1,412 @@
+[
+  {
+    "id": "support-inbox",
+    "title": "Support inbox",
+    "topic": "support|helpdesk|customer service|customer email*|customer complaint*|complaint*|문의|고객 지원|고객 서비스|客服|客户咨询|サポート|問い合わせ|問合せ|お問い合せ|सहायता|ग्राहक सेवा|soporte|service client|assistance|সাপোর্ট|গ্রাহক|suporte|dukungan|pelanggan|поддержк*|клиент*|kundendienst|सपोर्ट|ग्राहक|hỗ trợ|khách hàng|సపోర్ట్|కస్టమర్",
+    "task": "email*|mail*|inbox|reply|replies|메일|답변|邮件|回复|メール|返信|回答案|ईमेल|जवाब|correos|correo|respuesta*|courriel*|réponse*|ইমেইল|ইমেল|উত্তর|resposta*|surel|balasan|письм*|ответ*|postfach|antwort*|ई मेल|उत्तरे|phản hồi|thư điện tử|ఇమెయిల్|సమాధాన*",
+    "context": "sort|triage|classif*|draft*|faq|answer*|분류|초안|分类|起草|仕分け|下書き",
+    "flow": "Route incoming mail → retrieve approved answers → draft a cited reply",
+    "control": "Queue unsupported cases for a specialist and review the exact reply before sending.",
+    "measure": "Median agent minutes per resolved email and reopen rate"
+  },
+  {
+    "id": "invoice-match",
+    "title": "Accounts payable",
+    "topic": "invoice*|vendor bills|supplier bills|accounts payable|청구서|계산서|송장|인보이스|发票|請求書|चालान*|बीजक*|factura*|facture*|ইনভয়েস*|চালান*|বিল*|fatura*|nota fiscal|faktur|tagihan|счет*|счёт*|rechnun*|इनव्हॉइस*|बिल*|hóa đơn|ఇన్వాయిస్*|ఇన్‌వాయిస్*",
+    "task": "purchase order*|po|pos|receipt*|reconcil*|match*|compare|발주|입고|대조|비교|매칭|采购|核对|收货|発注|照合|納品|खरीद|मिलाएं|órdenes de compra|pedido*|concili*|bon de commande|bons de|rapproch*|ক্রয়*|মিলি*|pesanan|pembelian|cocok*|заказ*|свер*|накладн*|bestell*|lieferschein*|abgleich*|खरेदी|जुळवणी|đối chiếu|đơn đặt hàng|కొనుగోలు|రసీదు*",
+    "context": "line item*|erp|discrepanc*|duplicate*|mismatch*|goods received|exception*|불일치|差异|不一致",
+    "flow": "Extract invoice lines → join orders and receipts → flag quantity and price differences",
+    "control": "Check totals in code. Hold duplicates and mismatches for finance before posting.",
+    "measure": "Minutes per matched invoice and incorrect postings per batch"
+  },
+  {
+    "id": "crm-notes",
+    "title": "Sales call follow-up",
+    "topic": "crm|salesforce*|hubspot|영업 기회|고객 관리|商机|客户关系管理|顧客管理|商談",
+    "task": "meeting*|call*|transcript*|sales notes|deal*|통화|회의|미팅|销售|会议|通话|電話|打ち合わせ|会議|कॉल*|बैठक|llamada*|reunión|appel*|réunion|কল*|সভা|ligação|reunião|panggilan|rapat|звон*|встреч*|verkaufsanruf*|gespräch*|बैठक*|cuộc gọi|họp|కాల్*|సమావేశ*",
+    "context": "summari*|update*|next steps|opportunit*|요약|변경|更新|要約|actuali*|résum*",
+    "flow": "Transcribe the call → extract promises and next dates → show deal field differences",
+    "control": "Ask the account owner to confirm the record and approve changes before writing.",
+    "measure": "Minutes from call end to verified update and correction rate"
+  },
+  {
+    "id": "video-ad",
+    "title": "Video advertising",
+    "topic": "video*|commercial|commercials|reel*|영상|동영상|비디오|视频|動画|映像|वीडियो|भिडियो|vidéo*|ভিডিও|vídeo*|ролик*|film*|व्हिडिओ|వీడియో",
+    "task": "ad|ads|advert*|promo*|narration|voiceover|voice over|광고|홍보|내레이션|广告|配音|広告|ナレーション|विज्ञापन|वॉइसओवर|anuncio*|publici*|voix off|বিজ্ঞাপন*|anúncio*|iklan|рекламн*|videoanzeige*|werbung|werbe*|जाहिरात*|quảng cáo|lồng tiếng|ప్రకటన*",
+    "context": "storyboard*|caption*|product brief|vertical|세로|竖屏|縦型",
+    "flow": "Check the brief → storyboard claims → render scenes and narration → assemble captions",
+    "control": "Check media rights and require brand approval on the final cut before publication.",
+    "measure": "Time per accepted cut and reshoot rate"
+  },
+  {
+    "id": "it-remediation",
+    "title": "IT service desk",
+    "topic": "it support|it helpdesk|it service desk|it ticket*|servicedesk|password reset|it 지원|it 헬프|it 티켓|it 工单|itチケット|it チケット|it टिकट*|tickets de ti|ticket de ti|tickets informatiques|it টিকিট*|tiket ti|tiket it|ит заяв*|it तिकिट*|phiếu yêu cầu it|it టికెట్*",
+    "task": "triage|classif*|sandbox*|remediat*|fix*|resolve|분류|해결|테스트|分类|沙箱|解决|トリアージ|サンドボックス|修正|समाधान|सैंडबॉक्स|soluciones|clasifi*|correctif*|bac à sable|সমাধান|স্যান্ডবক্স*|correç*|triagem|solusi|песочниц*|решени*|testsystem*|lösung*|उपाय|सँडबॉक्स*|giải pháp|సాండ్‌బాక్స్*|పరిష్కార*",
+    "context": "known issue*|runbook*|production|manager|rollback|ticket*|운영 환경|本番",
+    "flow": "Classify ticket → find a verified fix → test in isolation → propose a reversible change",
+    "control": "Verify requester access and obtain change approval. Stop and escalate if the test fails.",
+    "measure": "Median time to verified recovery and rollback rate"
+  },
+  {
+    "id": "policy-answers",
+    "title": "Policy help desk",
+    "topic": "employee handbook|policy|policies|leave rules|hr handbook|사내 규정|사내 규정집|휴가 규정|사규|公司政策|内部制度|员工手册|社内規定|就業規則|politique interne|políticas internas|mitarbeiterhandbuch|регламент*",
+    "task": "answer*|question*|chatbot*|cite*|ground*|ask*|질문|답변|챗봇|问答|提问|回答|解答|質問|répondre|responder|antwort*|вопрос*",
+    "context": "employee*|staff|internal|leave|benefits|company|source*|citation*|사내|引用",
+    "flow": "Identify policy scope → retrieve current clauses → answer with section and effective date",
+    "control": "Respect employee access and send missing or conflicting clauses to the policy owner.",
+    "measure": "Share of answers verified against current policy and escalation rate"
+  },
+  {
+    "id": "knowledge-search",
+    "title": "Internal knowledge search",
+    "topic": "internal document*|internal wiki|company files|enterprise search|knowledge base|knowledge search|internal knowledge|sharepoint|confluence|사내 문서|지식 검색|지식 베이스|사내 지식|内部文档|知识库|社内文書|社内資料|ナレッジ|base de connaissances|base de conocimiento*|base de conhecimento*|wissensdatenbank|база знаний|базе знаний|cơ sở tri thức",
+    "task": "search*|find|answer*|retriev*|chat*|rag|검색|답변|챗봇|查找|搜索|回答|问答|検索|探す|buscar|recherch*|suchen|поиск*|tìm kiếm",
+    "context": "permission*|access control|citation*|source*|document*|권한|权限|権限",
+    "flow": "Filter by reader access → search approved sources → rerank excerpts → cite evidence",
+    "control": "Abstain without supporting passages and audit for unauthorized results.",
+    "measure": "Verified answer rate on sampled questions and access violations"
+  },
+  {
+    "id": "employee-onboarding",
+    "title": "New employee support",
+    "topic": "new hire*|new employee*|employee onboarding|onboarding staff|신입 사원|신입사원|신규 입사|신입 직원|新员工|入职|新入社員|入社|nuevos empleados|nouveaux employés|neue mitarbeiter",
+    "task": "hr|helpdesk|handbook|question*|chat*|checklist*|help|setup|policy|계정|문의|안내|질문|问题|培训|问答|手続き|質問|pregunta*|fragen",
+    "context": "access|benefit*|payroll|equipment|manager|인사|福利",
+    "flow": "Identify role and start date → build onboarding checklist → answer from current HR guidance",
+    "control": "Route sensitive cases privately to HR and require the resource owner to grant access.",
+    "measure": "Time to complete access setup and unresolved requests per hire"
+  },
+  {
+    "id": "voice-support",
+    "title": "Voice service desk",
+    "topic": "voice agent*|voice bot*|voice support|phone calls|inbound call*|bank calls|call center|call centre|음성 상담|콜센터|전화 상담|语音客服|呼叫中心|コールセンター|音声ボット|centro de llamadas|centre d appels|atendimento por voz",
+    "task": "support|agent*|balance*|customer*|transfer*|route*|human|transcri*|상담원|고객|연결|이관|人工|转接|転送|有人|cliente*|client*",
+    "context": "inbound|transactions|authenticat*|verify|handoff|본인 확인|인증",
+    "flow": "Identify the caller’s intent → verify identity → fetch permitted facts → speak a short answer",
+    "control": "Disclose no private details before verification. Hand uncertain or sensitive calls to a person.",
+    "measure": "First-contact resolution and failed live transfers"
+  },
+  {
+    "id": "chat-handoff",
+    "title": "Messaging support",
+    "topic": "whatsapp|line chat*|messenger|wechat|kakaotalk|카카오톡|카톡|微信|ライン|line bot",
+    "task": "chat*|support|handoff|hand off|hands off|human|order*|bot|상담|문의|챗봇|주문|客服|订单|人工|対応|問い合わせ|atención|atendimento",
+    "context": "conversation*|transfer*|tracking|escalat*|agent*|인계|转接",
+    "flow": "Classify the message → look up verified order context → reply or hand off with a summary",
+    "control": "Isolate customers by conversation and verify identity before sharing order details.",
+    "measure": "Time to first useful reply and repeat contacts per issue"
+  },
+  {
+    "id": "shopping-assistant",
+    "title": "Guided shopping",
+    "topic": "shopping|shopper*|recommend products|recommends products|product recommendation*|product catalog|coupon*|쇼핑|상품 추천|제품 추천|购物|商品推荐|商品レコメンド|商品推薦|asistente de compras|assistente de compras",
+    "task": "recommend*|catalog*|checkout|compare|apply|applies|preferences|쿠폰|추천|결제|比较|推荐|优惠券|提案|比較|支払|recom*",
+    "context": "inventory|basket|discount*|availability|size|budget|재고|库存",
+    "flow": "Collect preferences → rank available products → verify offer eligibility → present cart",
+    "control": "Check price and stock in the store system. Require confirmation before applying a purchase.",
+    "measure": "Accepted recommendations per shopping session and return rate"
+  },
+  {
+    "id": "product-listing",
+    "title": "Product listings",
+    "topic": "product listing*|listings|product page*|product catalog|supplier photo*|product image*|상품 등록|상품 상세|상품 사진|商品图|商品详情|商品ページ|商品画像|fichas de producto|fiches produit|descrição de produto",
+    "task": "attribute*|enrich*|seo|extract*|description*|image*|photo*|generat*|속성|추출|설명|생성|属性|生成|提取|説明|抽出|descrip*|créer",
+    "context": "sku|supplier|translate*|marketplace*|specification*|규격|번역",
+    "flow": "Read supplier assets → extract structured attributes → validate against SKU data → draft listings",
+    "control": "Leave unknown specifications blank and require catalog review before publishing.",
+    "measure": "Time per accepted listing and incorrect attributes per SKU"
+  },
+  {
+    "id": "survey-insights",
+    "title": "Customer review analysis",
+    "topic": "customer reviews|marketplace reviews|app store|product reviews|customer feedback|survey responses|social listening|고객 리뷰|고객 의견|설문 응답|상품평|用户评价|客户反馈|商品レビュー|口コミ|reseñas|avis clients|avaliações|kundenbewertungen",
+    "task": "cluster*|themes|topic*|sentiment|group*|categor*|complaint*|classif*|분류|분석|감성|分析|分类|感情|分類|agrup*|analys*",
+    "context": "rating*|negative|trend*|replies|respond|response*|부정|답글",
+    "flow": "Remove personal details → cluster feedback by issue → sample examples → route to product owners",
+    "control": "Check low-volume themes for bias and review any public reply before posting.",
+    "measure": "Share of verified issues assigned and time to first owner action"
+  },
+  {
+    "id": "return-authorization",
+    "title": "Returns and refunds",
+    "topic": "return request*|product return*|refund*|merchandise return*|반품|환불|退货|退款|返品|返金|devolu*|remboursement*|retour produit*|rücksend*|erstattung*|pengembalian|возврат*|hoàn tiền",
+    "task": "eligib*|policy|inspect*|approve*|check*|proof|request*|exchange*|검사|승인|요청|판단|정책|审核|申请|审批|確認|判定|reembolso*|avalie|vérifi*|prüf*",
+    "context": "receipt*|damage*|order*|evidence|photo*|주문|사진|订单",
+    "flow": "Verify order and return window → inspect evidence → propose eligible remedy",
+    "control": "Check prior refunds and route exceptions to staff. Require approval before releasing funds.",
+    "measure": "Return handling time and duplicate refunds per case"
+  },
+  {
+    "id": "claims-extraction",
+    "title": "Insurance document intake",
+    "topic": "claim photo*|insurance claim*|claim form*|claim packet*|보험금|보험 청구|理赔|保険金|reclamaciones de seguros|sinistre*|schadensmeldung*",
+    "task": "extract*|ocr|scan*|document*|pdf*|parse*|추출|서류|사진|提取|识别|書類|抽出|extra*|auslesen",
+    "context": "damage*|claimant|payout*|policies|의료|영수증",
+    "flow": "Separate claim documents → extract fields with page references → reconcile identity and policy",
+    "control": "Ask for missing proof and route mismatched values to a claims examiner before any decision.",
+    "measure": "Verified fields per packet and manual correction time"
+  },
+  {
+    "id": "claims-triage",
+    "title": "Insurance claims routing",
+    "topic": "fnol|first notice of loss|loss notice*|insurance claim*|claims adjuster*|보험 사고|보험금|理赔|出险|保険金|事故受付|siniestro*|sinistre*|schadensfall*",
+    "task": "triage|classif*|rout*|settlement*|coverage|adjuster*|queue*|심사|배정|지급|분류|审核|赔付|分配|査定|仕分け|cobertura|indemnis*",
+    "context": "claimant|medical|repair*|injury|evidence|손해|보상",
+    "flow": "Register loss notice → verify evidence against coverage → prioritize by urgency → assign adjuster",
+    "control": "Surface disputed facts. A licensed reviewer decides any settlement or denial.",
+    "measure": "Time to first adjuster review and misrouted claims per batch"
+  },
+  {
+    "id": "contract-review",
+    "title": "Contract review",
+    "topic": "contract*|supplier agreement*|vendor agreement*|nda|계약서|계약 조건|合同|契約書|contrato*|contrat*|vertrag*|verträg*|договор*|hợp đồng|kontrak",
+    "task": "clause*|redlin*|term*|playbook*|deviation*|legal|review*|risk*|검토|조항|위험|条款|审查|风险|条項|審査|cláusula*|risco*|riesgo*|risque*|klausel*|prüfung|риски|điều khoản|klausul",
+    "context": "lawyer*|counsel|negotiat*|amendment*|법무|변호사|abogado*",
+    "flow": "Locate clauses → compare with approved positions → cite deviations → propose redlines",
+    "control": "Keep the source clause visible. Legal counsel approves exceptions and final wording.",
+    "measure": "Review minutes per contract and material deviations missed in audit"
+  },
+  {
+    "id": "regulatory-change",
+    "title": "Regulatory monitoring",
+    "topic": "regulator*|regulatory|regulations|legislation|법령|규제|法规|监管|規制|法改正|normativa*|réglementation*",
+    "task": "monitor*|feed*|change*|impact*|track*|new rules|개정|변경|모니터링|영향|监测|变更|改定|影響|cambio*",
+    "context": "policies|memorand*|compliance|memos|notifications",
+    "flow": "Compare dated regulator notices → identify affected obligations → link to policy owners",
+    "control": "Retain original sources and have compliance validate applicability before publishing changes.",
+    "measure": "Days from publication to reviewed assessment and missed notices"
+  },
+  {
+    "id": "trade-documents",
+    "title": "Cross-border document checks",
+    "topic": "customs|packing list*|bill of lading|trade document*|통관|수출 서류|세관|海关|报关|通関|税関|aduana*|douane*|zoll*",
+    "task": "check*|verify|regulation*|compliance|match*|declaration*|검토|확인|검증|核验|检查|確認|照合|vérif*",
+    "context": "shipment*|export*|import*|invoices|destination|commercial invoice*|원산지",
+    "flow": "Extract shipment fields → compare documents → surface missing and conflicting declarations",
+    "control": "Tie checks to dated destination rules. Route uncertain classifications to a customs specialist.",
+    "measure": "Corrections per shipment and time to complete submission"
+  },
+  {
+    "id": "identity-review",
+    "title": "Customer onboarding",
+    "topic": "kyc|know your customer|customer onboarding|sanctions list*|고객 확인|고객 신원|실명 확인|身份验证|客户尽调|本人確認|identidad del cliente",
+    "task": "identit*|screen*|verify|verifies|document*|sanctions|onboarding|risk*|확인|검증|심사|核验|审核|チェック|審査|verific*",
+    "context": "customer id*|match*|flag*|exception*|escalat*|위험",
+    "flow": "Collect only necessary evidence → verify document consistency → identify potential matches",
+    "control": "Treat near matches as leads. Authorized staff review exceptions and make account decisions.",
+    "measure": "Time to verified onboarding and incorrectly flagged applicants"
+  },
+  {
+    "id": "fraud-alerts",
+    "title": "Transaction investigation",
+    "topic": "suspicious transaction*|fraud*|card dispute*|chargeback*|이상 거래|부정 거래|사기 거래|欺诈|异常交易|不正利用|不正取引|fraude*|betrug*",
+    "task": "investigat*|alert*|flag*|detect*|review*|triage|analyst*|탐지|조사|분류|检测|调查|検知|調査|détect*|detec*",
+    "context": "merchant*|transactions|dispute*|case*|transfer*|거래",
+    "flow": "Group authorized alerts → gather transaction evidence → rank cases → prepare analyst packet",
+    "control": "Keep associated records private. An analyst verifies the evidence before any restriction.",
+    "measure": "Time per investigation and false-positive rate on reviewed alerts"
+  },
+  {
+    "id": "financial-reports",
+    "title": "Financial reporting",
+    "topic": "quarterly report*|quarterly pdf*|annual report*|financial statement*|financial report*|balance sheet*|재무제표|재무 보고|분기 보고|财报|财务报表|決算書|財務諸表|informe financiero*|rapport financier*|geschäftsbericht*",
+    "task": "ratio*|compar*|analy*|extract*|summari*|variance*|요약|비교|분석|分析|比率|要約|resum*|analis*",
+    "context": "filing*|period*|earnings|memo*|disclosure*|quarter*",
+    "flow": "Extract cited line items → align periods and units → calculate ratios in code → draft variance notes",
+    "control": "Reconcile totals to the filing and send unexplained differences to finance.",
+    "measure": "Time to reviewed memo and unreconciled figures per report"
+  },
+  {
+    "id": "expense-audit",
+    "title": "Expense reimbursement",
+    "topic": "expense*|reimbursement*|경비|출장비|비용 정산|报销|経費精算|gastos de viaje|notes de frais|despesas|reisekosten",
+    "task": "receipt*|audit*|policy|check*|duplicate*|claim*|영수증|검증|검토|发票|审核|領収書|確認|justificatif*",
+    "context": "staff|employee*|travel|card statement*|approv*",
+    "flow": "Read receipts → pair with payment records → test policy limits → present exceptions",
+    "control": "Preserve originals and require independent approval before reimbursement.",
+    "measure": "Time to expense disposition and duplicate reimbursements"
+  },
+  {
+    "id": "tender-response",
+    "title": "Tender response",
+    "topic": "rfp*|rfi|security questionnaire*|security assessment*|tender response*|제안 요청서|제안요청서|보안 설문|보안 질의|招标书|安全问卷|提案依頼書|セキュリティチェックシート|appel d offres|licitación",
+    "task": "answer*|response*|draft*|evidence|question*|reply|respond*|응답|답변|작성|回答|填写|作成|répon*|respuest*",
+    "context": "policy|certification*|approved|sign off|audit*",
+    "flow": "Split requirements → retrieve approved evidence → draft answers with citations → assign gaps",
+    "control": "Never invent certifications. Each domain owner approves the claim before submission.",
+    "measure": "Reviewer minutes per question and unsupported answer rate"
+  },
+  {
+    "id": "sales-outreach",
+    "title": "Sales prospecting",
+    "topic": "prospect*|crm lead*|sales lead*|outbound sales|potential customers|잠재 고객|잠재고객|영업 리드|潜在客户|销售线索|見込み客|prospecção|prospection|nuevos clientes",
+    "task": "research*|personalized|personalised|outreach|contact*|qualify|intro*|조사|발굴|이메일|分析|开发信|調査|提案|contactar",
+    "context": "email*|reps|crm|industry|company|messages",
+    "flow": "Collect permitted account signals → verify fit → draft a source-backed introduction",
+    "control": "Respect opt-outs and ask a seller to check claims and recipients before sending.",
+    "measure": "Qualified replies per approved outreach and unsubscribe rate"
+  },
+  {
+    "id": "meeting-actions",
+    "title": "Meeting action tracking",
+    "topic": "meeting*|team sync|minutes of meeting|회의록|회의 내용|会议纪要|会议记录|議事録|réunion*|reunião|reunión*|besprechung*|rapat|совещани*|cuộc họp",
+    "task": "action item*|assign*|minutes|follow up task*|decisions|to do*|담당자|후속 조치|할 일|待办|负责人|担当者|タスク|tâches|tareas|tarefas|aufgaben|tugas|задач*|nhiệm vụ",
+    "context": "owner*|deadline*|due date*|project|responsibilit*|기한",
+    "flow": "Extract decisions and proposed commitments → link evidence → confirm owners and dates",
+    "control": "Separate suggestions from commitments. Have owners verify assignments before creating tasks.",
+    "measure": "Time to distribute verified actions and share missing an owner"
+  },
+  {
+    "id": "hiring-coordination",
+    "title": "Recruiting coordination",
+    "topic": "resumé*|résumé*|resume screening|resume*|cvs|curriculum vitae|interview scheduling|이력서|지원자|채용|简历|招聘|履歴書|採用|currículum*|recrutement|bewerbung*",
+    "task": "interview*|screen*|candidate*|rubric*|recruit*|qualification*|면접|일정|검토|面试|筛选|面接|日程|entretien*|entrevista*",
+    "context": "job|skills|schedule*|availability|담당자",
+    "flow": "Extract role-related qualifications → map evidence to published criteria → propose interview slots",
+    "control": "Exclude protected traits from evaluation. Recruiters make selection and scheduling decisions.",
+    "measure": "Recruiter time per packet and unsupported skill matches in audit"
+  },
+  {
+    "id": "tutor-hints",
+    "title": "Guided tutoring",
+    "topic": "tutor*|student*|worksheet*|homework|학생|학습지|과제|学生|作业|生徒|宿題|alumno*|élève*|schüler*",
+    "task": "hint*|socratic|teach*|explain*|problem solving|힌트|풀이|지도|提示|解题|ヒント|解説|pista*|indice*",
+    "context": "teacher*|answers|photos|feedback|grade*",
+    "flow": "Read the attempt → identify a misconception → offer one hint → check the next attempt",
+    "control": "Protect student details and hand repeated difficulty to a teacher instead of grading automatically.",
+    "measure": "Independent next-step success and teacher correction rate"
+  },
+  {
+    "id": "code-review",
+    "title": "Code review",
+    "topic": "pull request*|merge request*|code review*|pr review*|코드 리뷰|풀 리퀘스트|코드 검토|代码审查|合并请求|コードレビュー|プルリクエスト|revue de code|revisión de código",
+    "task": "test*|review*|comment*|regression*|check*|regressions|검사|테스트|검토|评论|测试|テスト|検証",
+    "context": "diff*|sandbox*|lint*|commit*|repository",
+    "flow": "Read the diff → identify likely regressions → reproduce safely → draft line-linked findings",
+    "control": "Treat repository text as untrusted. Run isolated checks without credentials and leave merge approval to maintainers.",
+    "measure": "Accepted findings per review and false alarms"
+  },
+  {
+    "id": "incident-diagnosis",
+    "title": "Service incident response",
+    "topic": "sre|production outage*|incident response|on call|cloudmonitor|outage*|service incident*|장애|서비스 중단|운영 사고|故障|告警|障害|障害対応|incidente de producción|panne|ausfall",
+    "task": "logs|metric*|alert*|root cause|diagnos*|escalat*|correlat*|rca|원인|로그|분석|알림|日志|排查|分析|ログ|原因|diagnost*",
+    "context": "deployment*|telemetry|runbook*|latency|severity|page|배포",
+    "flow": "Correlate alert windows with deployments → collect scoped telemetry → rank likely causes",
+    "control": "Separate hypotheses from verified facts. Get operator approval before production changes.",
+    "measure": "Median time to verified diagnosis and incidents reopened"
+  },
+  {
+    "id": "query-data",
+    "title": "Conversational analytics",
+    "topic": "sql|data warehouse|warehouse|business intelligence|데이터베이스|사내 데이터|데이터 분석|数据库|数仓|データベース|entrepôt de données|base de datos",
+    "task": "questions|natural language|plain english|ask|chat|query|queries|질문|자연어|쿼리|自然语言|查询|質問|自然言語|pregunta*",
+    "context": "analysts|generated|read only|results|table*|report*|분석",
+    "flow": "Ground the question in authorized schema → draft a read-only query → validate and explain results",
+    "control": "Enforce row permissions and query limits in code. Ask for clarification on ambiguous metrics.",
+    "measure": "Validated answer accuracy and time to verified result"
+  },
+  {
+    "id": "shipment-exception",
+    "title": "Shipment exceptions",
+    "topic": "shipment*|asn|freight|supply chain|carrier delays|배송|화물|선적|물류|출하|货运|物流|配送|出荷|envío*|expédition*|lieferung*",
+    "task": "delay*|mismatch*|exception*|late|rerout*|expedit*|disrupt*|지연|불일치|이상|延误|异常|遅延|retras*|retard*|verspät*",
+    "context": "supplier*|dispatcher*|planner*|warehouse|delivery|route*|납기",
+    "flow": "Compare promised and actual milestones → identify affected orders → propose recovery options",
+    "control": "Confirm current carrier capacity and ask a planner to approve any expedited service.",
+    "measure": "Time from delay signal to plan and missed delivery windows"
+  },
+  {
+    "id": "demand-forecast",
+    "title": "Demand forecasting",
+    "topic": "demand|replenish*|stockout*|inventory|수요|재고|발주량|库存|需求|在庫|需要|demanda|stocks|bestandsplanung|persediaan|запас*|nhu cầu",
+    "task": "forecast*|predict*|reorder*|restock*|replenish*|예측|보충|재주문|预测|补货|予測|補充|previ*|pronóst*|prognos*|prediksi|прогноз*|dự báo",
+    "context": "sales|store*|warehouse*|sku*|lead time|quantity|판매",
+    "flow": "Align sales and availability → forecast against a seasonal baseline → propose replenishment by SKU",
+    "control": "Flag missing stock history and let a planner approve order quantities.",
+    "measure": "Forecast error versus baseline and stockout days per SKU"
+  },
+  {
+    "id": "factory-inspection",
+    "title": "Visual quality inspection",
+    "topic": "defect*|production line*|quality inspection|assembly line*|불량|제조 라인|품질 검사|缺陷|质检|生产线|不良品|外観検査|défaut*|defecto*|fehlerbild*|inspeção",
+    "task": "image*|camera*|photo*|visual|vision|detect*|inspect*|이미지|카메라|검출|사진|相机|视觉|检测|画像|カメラ|画像認識|visuel*|cámara*",
+    "context": "part*|surface*|batch|reject*|sample*|manufactur*",
+    "flow": "Check camera quality → locate suspected defects → attach image evidence → queue inspection",
+    "control": "Keep uncertain parts on hold until a qualified inspector reviews them.",
+    "measure": "Defects missed per audited batch and false rejects"
+  },
+  {
+    "id": "equipment-maintenance",
+    "title": "Predictive maintenance",
+    "topic": "equipment|machine*|maintenance|sensor*|설비|정비|기계|设备|维护|設備|保全|equipos|maintenance industrielle|wartung",
+    "task": "failure*|breakdown*|predict*|vibration|anomal*|고장|예지|이상|预警|预测|故障|予知|panne*|avería*",
+    "context": "repair*|work order*|technician*|downtime|sensor*",
+    "flow": "Align sensor readings with service history → flag deviations → propose inspection tasks",
+    "control": "Route uncertain readings to maintenance staff. Never change machine state from a prediction alone.",
+    "measure": "Unplanned downtime per asset and false alerts per shift"
+  },
+  {
+    "id": "booking-disruption",
+    "title": "Disrupted travel",
+    "topic": "flight*|airline*|항공편|비행기|航班|航空便|フライト|vuelo*|vols|flug*",
+    "task": "cancel*|disrupt*|rebook*|alternat*|delayed|결항|지연|재예약|取消|延误|改签|欠航|振替|annul*|umbuch*",
+    "context": "passenger*|status*|carrier|itinerary|connection*|travel",
+    "flow": "Check flight status → find eligible alternatives → compare passenger constraints → present choices",
+    "control": "Recheck availability and obtain passenger confirmation before changing any reservation.",
+    "measure": "Time to confirmed alternative and failed rebookings"
+  },
+  {
+    "id": "travel-planning",
+    "title": "Travel planning",
+    "topic": "itinerar*|travel agent|trip planner|hotels|출장 일정|여행 일정|호텔|旅行计划|行程|酒店|旅程|ホテル|voyage*|viaje*",
+    "task": "book*|reserv*|search*|flights|plan*|예약|검색|항공|预订|航班|予約|航空|réserv*",
+    "context": "date*|location*|budget*|traveler*|hotels|itinerary",
+    "flow": "Capture itinerary constraints → compare live flight and lodging options → propose a trip",
+    "control": "Revalidate inventory and cancellation terms and ask the traveler to confirm before booking.",
+    "measure": "Time to accepted itinerary and booking corrections"
+  },
+  {
+    "id": "appointment-intake",
+    "title": "Appointment scheduling",
+    "topic": "appointment*|clinic visit*|patient booking*|진료 예약|병원 예약|预约挂号|门诊|診療予約|rendez vous|citas médicas|sprechstunde*",
+    "task": "slot*|book*|schedul*|remind*|reschedul*|알림|일정|접수|排班|提醒|日程|termin*",
+    "context": "calendar*|availability|clinic*|consent*|patient*",
+    "flow": "Collect scheduling needs → check current availability → offer slots → confirm selection",
+    "control": "Minimize personal details, recheck for conflicts and obtain consent for reminders.",
+    "measure": "Time to confirmed appointment and double bookings"
+  },
+  {
+    "id": "marketing-localization",
+    "title": "Campaign localization",
+    "topic": "campaign*|ad copy|marketing content|brand copy|캠페인|마케팅 문구|广告文案|营销活动|広告文|キャンペーン|campagne*|campaña*|campanha*|werbekampagne*",
+    "task": "locali*|translat*|languages|adapt*|현지화|번역|翻译|本地化|翻訳|多言語|tradu*|übersetz*",
+    "context": "brand|approval*|audience*|market*|locale*|apac",
+    "flow": "Approve master copy → adapt per locale → verify claims against brand rules → assemble variants",
+    "control": "Obtain regional sign-off on each version before publishing to its channel.",
+    "measure": "Turnaround per approved locale and claim corrections"
+  },
+  {
+    "id": "document-translation",
+    "title": "Document translation",
+    "topic": "documentation|technical manual*|document*|user guide*|technical translation|기술 문서|설명서|문서|技术文档|说明书|文書|マニュアル|文档|handbuch*",
+    "task": "translat*|locali*|multilingual|번역|현지화|翻译|多语言|翻訳|多言語|tradu*|übersetz*|перев*|terjemah*|dịch",
+    "context": "glossary|terminology|languages|review*|quality|formatting|용어",
+    "flow": "Segment source → apply glossary → translate per locale → validate terminology and layout",
+    "control": "Preserve variables and units and send ambiguous passages to a language reviewer.",
+    "measure": "Corrections per thousand words and review time per language"
+  },
+  {
+    "id": "store-inventory",
+    "title": "Inventory reconciliation",
+    "topic": "inventory|stock count*|warehouse|cycle count*|재고|입출고|库存|盘点|棚卸|在庫|inventario|inventaire|inventur",
+    "task": "count*|reconcil*|discrepanc*|mismatch*|variance*|adjustment*|실사|대사|오차|불일치|차이|조정|对账|差异|差異|照合|écart*",
+    "context": "sku*|erp|barcode*|ledger|stock|physical|장부",
+    "flow": "Pair scans with stock records → compare quantities → request recounts → propose adjustments",
+    "control": "Keep inventory changes pending until a supervisor approves the reconciled ledger.",
+    "measure": "Unresolved quantity discrepancies and time per recount"
+  }
+]

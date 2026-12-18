@@ -8,6 +8,7 @@ import type { Constraint, Graph, GraphEdge, GraphGroup, GraphNode, ProposalReque
 import type {
   TurnMode, WorkflowGraph, WorkflowNode, WorkflowEdge, WorkflowGroup, WorkflowSettings,
 } from '../../../packages/core/src/types.ts';
+import { readWorkflowValue } from '../../../packages/core/src/workflow-value.ts';
 import { DEFAULT_WORKFLOW_LIMITS } from '../../../packages/core/src/workflow.ts';
 import { createModelTable, WORKFLOW_TASKS } from '../../../packages/core/src/models.ts';
 import type { ModelFile } from '../../../packages/core/src/models.ts';
@@ -269,6 +270,8 @@ function memory(v: unknown, p: string): SessionMemory {
     if (list.length) m.questions = list;
   }
   if (own(o, 'workflow') !== undefined) m.workflow = workflow(own(o, 'workflow'), `${p}.workflow`);
+  const value = readWorkflowValue(own(o, 'workflowValue'));
+  if (value && m.workflow && Object.keys(m.workflow.nodes).length) m.workflowValue = value;
   if (own(o, 'deploymentSource') !== undefined) {
     const source = str(own(o, 'deploymentSource'), `${p}.deploymentSource`, 32)!;
     if (!/^wf1:[0-9a-f]{1,8}:\d{1,8}$/.test(source)) fail(`${p}.deploymentSource`, 'invalid workflow version');

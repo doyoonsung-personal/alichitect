@@ -45,3 +45,24 @@ test('export snapshot uses committed workflow and settings, isolated before asyn
   assert.deepEqual(snapshot.session.memory.workflowSettings?.approvalOff, ['send']);
   assert.equal(snapshot.layout, state.display.layout);
 });
+
+test('malformed value is omitted and draft reasons override saved reasons only when present', () => {
+  const { session } = createInitialState({ lang: 'en', id: 'support', now: 0 });
+  const workflow = workflowFixture(6);
+  session.memory.workflow = workflow;
+  session.memory.workflowValue = {
+    problem: 'Manual routing', change: 'Classify each request', owner: 'Support lead',
+    metric: 'Guaranteed 90% reduction', safeguard: 'Require approval',
+  };
+  workflow.nodes['step-1'].why = 'Earlier explanation';
+  workflow.nodes['step-2'].why = ' Require a human review. ';
+  workflow.nodes['tool-0'].why = 'Hidden attachment';
+  const model = buildProposal({ session, graph: session.memory.graph, layout: null, catalog, lang: 'en', now: new Date(0),
+    draft: { lang: 'en', complete: true, exec: 'Review the response.', needs: [], outcomes: [], why: {}, tradeoffs: [],
+      next: [], steps: { 'step-1': ' Revised explanation ', 'step-2': '   ' } } });
+  const data = workflowPdfData(model)!;
+  assert.equal(data.value, undefined);
+  assert.equal(data.steps.find(s => s.id === 'step-1')?.text, 'Revised explanation');
+  assert.equal(data.steps.find(s => s.id === 'step-2')?.text, 'Require a human review.');
+  assert.ok(!data.steps.some(s => s.id === 'tool-0'));
+});

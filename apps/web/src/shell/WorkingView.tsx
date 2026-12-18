@@ -3,7 +3,9 @@ import { useWorkflowProps } from '../workflow/props.ts';
 import { WorkflowPanel } from '../panel/WorkflowPanel.tsx';
 // The working view: header, console on the left, the stage on the right (canvas, with the products bar and panel under
 // it). The builders' components get their props from the store through the hooks in app/props.ts.
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { BusinessView } from '../workflow/BusinessView.tsx';
+import type { Pilot } from '../workflow/business.ts';
 import type { ReactElement } from 'react';
 import { Header } from './Header.tsx';
 import { Console } from '../console/index.tsx';
@@ -82,11 +84,43 @@ function CloudStage(): ReactElement {
 }
 
 function WorkflowStage(): ReactElement {
-  const workflow = useWorkflowProps();
+  const props = useWorkflowProps();
+  const memory = useAppState(s => s.session.memory);
+  const { workflow, disabled, panTo, actions, t } = props;
+  // The comparison is local to this committed revision. Aborting an edit keeps the inputs.
+  const revision = useAppState(s => s.session.revisions.findLast(r => r.status === 'done')?.n);
+  const [pilot, setPilot] = useState<{ revision: number | undefined; inputs: Pilot }>();
+  const comparison = {
+    inputs: pilot && pilot.revision === revision ? pilot.inputs : { volume: '', before: '', after: '' },
+    setInputs: (inputs: Pilot) => setPilot({ revision, inputs }),
+  };
+  const [choice, setChoice] = useState<{ business: boolean; pan?: number }>();
+  // Keep streaming and replay on the actual graph. A new "show step" request from the
+  // console must also bring its canvas back into view.
+  const ready = !disabled && Object.keys(workflow.nodes).length > 0;
+  const business = ready && (choice?.business ?? !!memory.workflowValue) && (!panTo || panTo.seq === choice?.pan);
+  const select = (business: boolean) => {
+    actions.setPanelOpen(false);
+    setChoice({ business, pan: panTo?.seq });
+  };
+  const show = (id: string) => {
+    select(false);
+    actions.panTo([id]);
+    actions.highlight({ view: 'workflow', source: 'panel', cards: [id], ghosts: [] });
+    document.getElementById('diagram')?.focus();
+  };
   return <>
-    <main id="diagram" className="stage__canvas" tabIndex={-1} aria-label={workflow.t('workflow.canvas.label')}>
-      <Canvas {...workflow} />
+    <main id="diagram" className="stage__canvas wf-views" data-business={business || undefined} tabIndex={-1}
+      aria-label={t(business ? 'workflow.value.business' : 'workflow.canvas.label')}>
+      {ready && <div className="wf-views__switch" role="group" aria-label={t('workflow.canvas.overview')}>
+        <button aria-pressed={business} onClick={() => select(true)}>{t('workflow.value.business')}</button>
+        <button aria-pressed={!business} onClick={() => select(false)}>{t('workflow.value.technical')}</button>
+      </div>}
+      {ready && <div className="wf-views__scroll" hidden={!business}>
+        <BusinessView {...props} memory={memory} comparison={comparison} show={show} />
+      </div>}
+      {!business && <div className="wf-views__canvas"><Canvas {...props} /></div>}
     </main>
-    <div className="stage__panel"><WorkflowPanel {...workflow} /></div>
+    {!business && <div className="stage__panel"><WorkflowPanel {...props} /></div>}
   </>;
 }

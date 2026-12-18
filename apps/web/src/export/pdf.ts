@@ -7,6 +7,7 @@
 // then the technical record (the summary, renamed the design record), connections and revision history.
 import type { TurnMode, WorkflowGraph } from '@ali/core/types.ts';
 import { makeT } from '../i18n/t.ts';
+import { VALUE_FIELDS } from '@ali/core/workflow-value.ts';
 import { workflowPdfData } from './workflow-data.ts';
 import { wt } from './workflow-strings.ts';
 import { planTablePages } from './workflow-pagination.ts';
@@ -258,7 +259,7 @@ export function buildDocument(i: PdfInput): PdfReport {
   // The technical fallback includes session details. The authored handoff presents its own recommendation.
   function summarySection(): void {
     const s = model.summary;
-    if (!s.narration && !s.requirements.length && !s.constraints.length &&
+    if (!model.workflow?.value && !s.narration && !s.requirements.length && !s.constraints.length &&
       (model.workflow || (!s.assumptions.length && !s.questions.length))) return;
     newPage(A4);
     outline(xt('summary.heading'));
@@ -274,6 +275,14 @@ export function buildDocument(i: PdfInput): PdfReport {
       y += 4;
       ts.line(margin, ts.baseline(y, 14, 8.5), s.facts, ink(8.5, 400, COLOR.ink3));
       y += 20;
+    }
+    if (model.workflow?.value) {
+      const t = makeT(model.lang);
+      sub(t('workflow.value.title'), body.lh * 3);
+      for (const key of VALUE_FIELDS) {
+        paragraph(t(`workflow.value.${key}`), 700);
+        paragraph(model.workflow.value[key]);
+      }
     }
     if (s.requirements.length) sub(xt('summary.requirements'));
     for (const r of s.requirements) {

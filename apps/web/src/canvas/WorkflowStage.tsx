@@ -128,10 +128,13 @@ function Stage(p: WorkflowViewProps) {
     const v = workflowInitialViewport(overviewLayout, { width: size.width, height: visible.h });
     return { ...v, y: v.y + 110 };
   };
-  const fit = () => setView(fittedView());
+  // A card requested from the business view can mount the canvas. Preserve that
+  // request through the initial size measurement and the asynchronous route pass.
+  const requested = useRef<{ id: string; version: number } | null>(null);
+  const fit = () => { requested.current = null; setView(fittedView()); };
   const started = useRef(false);
   const targetCard = () => {
-    let id = target;
+    let id = p.streaming ? target : requested.current?.version === p.version ? requested.current.id : null;
     const visited = new Set<string>();
     while (id && !scene.byId.has(id) && !visited.has(id)) {
       visited.add(id); id = layout.attachmentOwners[id];
@@ -141,7 +144,7 @@ function Stage(p: WorkflowViewProps) {
   const followView = (reset = false) => {
     const v = reset || !started.current || !p.streaming ? fittedView() : rf.getViewport();
     const card = targetCard();
-    return p.streaming && card ? workflowFollowViewport({ ...v, zoom: Math.max(minZoom, v.zoom) }, card, visible) : v;
+    return card ? workflowFollowViewport({ ...v, zoom: Math.max(minZoom, v.zoom) }, card, visible) : v;
   };
   useEffect(() => {
     if (!scene.cards.length) return;
@@ -150,7 +153,7 @@ function Stage(p: WorkflowViewProps) {
     }
   }, [p.version, p.streaming, following, size.width, size.height, occluded,
     p.streaming ? 0 : bounds.x, p.streaming ? 0 : bounds.y, p.streaming ? 0 : bounds.w, p.streaming ? 0 : bounds.h]);
-  const pause = () => { if (following) { setFollowing(false); setStatus(p.t('workflow.live.paused')); } };
+  const pause = () => { requested.current = null; if (following) { setFollowing(false); setStatus(p.t('workflow.live.paused')); } };
   const element = (id: string) => Array.from(root.current?.querySelectorAll<HTMLElement>('[data-wf-card]') ?? [])
     .find((el) => el.dataset.wfCard === id);
   const reveal = (id: string) => {
@@ -165,7 +168,11 @@ function Stage(p: WorkflowViewProps) {
     if (card.y * next.zoom + next.y < 120) next.y = 120 - card.y * next.zoom;
     if (v || next.y !== rf.getViewport().y) setView(next);
   };
-  useEffect(() => { if (p.panTo?.ids[0]) reveal(p.panTo.ids[0]); }, [p.panTo?.seq]);
+  useEffect(() => {
+    const id = p.panTo?.ids[0];
+    requested.current = id && !p.streaming ? { id, version: p.version } : null;
+    if (id) reveal(id);
+  }, [p.panTo?.seq]);
   useEffect(() => {
     if (focus && !scene.byId.has(focus)) {
       const active = document.activeElement;

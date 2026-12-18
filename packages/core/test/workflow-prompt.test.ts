@@ -26,7 +26,8 @@ test('workflow prompt is byte-stable with identical inputs and freshly loaded ta
 
 test('workflow prompt has a pinned budget band below 15,000 estimated tokens', () => {
   const tokens = estimateTokens(prompt);
-  assert.ok(tokens >= 10500 && tokens < 11500, `Workflow prompt grew or lost content: ${tokens} estimated tokens`);
+  // Includes the negative selection guidance and the complete, executable value example.
+  assert.ok(tokens >= 11750 && tokens < 12750, `Workflow prompt grew or lost content: ${tokens} estimated tokens`);
   assert.ok(tokens < 15000);
 });
 
@@ -221,7 +222,7 @@ test('schema-optional ai is required for every ai and agent step, including Clas
     assert.deepEqual(missing.map((w) => w.severity), ['error']);
     wf.nodes.work.ai = 'not-a-model';
     assert.equal(checkWorkflow(wf, catalog, models).filter((w) => w.code === 'wf-ai-missing').length, 1);
-    wf.nodes.work.ai = kind === 'agent' ? 'qwen3.8-max' : 'qwen3.8-flash';
+    wf.nodes.work.ai = kind === 'agent' ? 'qwen4-35b-a3b' : 'qwen3.8-flash';
     assert.deepEqual(checkWorkflow(wf, catalog, models), []);
   }
   assert.ok(prompt.includes('Other fields are schema-optional but may be required by step kind; omit only unused fields.'));
@@ -458,4 +459,24 @@ test('workflow tombstones retain at most 30 newest distinct removed elements, in
   assert.equal(lines.find((line) => line.id === 'removed-link').outcome, 'approve');
   assert.equal(lines.find((line) => line.id === 'removed-group').parallel, false);
   assert.deepEqual(memory, before);
+});
+
+test('the example explains every step and ends with a valid qualitative pilot proposal', async () => {
+  const { readWorkflowValue } = await import('../src/workflow-value.ts');
+  const ops = example();
+  assert.ok(ops.filter(o => o.t === 'step').every(o => typeof o.why === 'string' && o.why.trim()));
+  const value = ops.at(-1)?.value;
+  assert.ok(value);
+  assert.deepEqual(readWorkflowValue(value), value);
+});
+
+test('reference guidance is selective, per brief and absent from follow-up edits', () => {
+  const ask = 'Match supplier invoices to purchase orders and flag duplicates.';
+  const memory = createMemory();
+  assert.match(workflowUserContent(memory, ask, 'en'), /OPTIONAL WORKFLOW REFERENCES/);
+  assert.doesNotMatch(prompt, /OPTIONAL WORKFLOW REFERENCES/);
+  assert.doesNotMatch(workflowUserContent(memory, 'Can you help?', 'en'), /OPTIONAL WORKFLOW REFERENCES/);
+  memory.workflow = emptyWorkflow();
+  memory.workflow.nodes.in = { id: 'in', kind: 'trigger', label: 'Inbox' };
+  assert.doesNotMatch(workflowUserContent(memory, ask, 'en'), /OPTIONAL WORKFLOW REFERENCES/);
 });

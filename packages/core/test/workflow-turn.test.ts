@@ -182,3 +182,101 @@ test('workflow removals use their own tombstones and stable sorted change lines'
     ...wf, nodes: Object.fromEntries(Object.entries(wf.nodes).reverse()),
   }));
 });
+
+test('an embedding model chosen for drafting triggers one repair with compatible alternatives', async () => {
+  const bodies: any[] = [];
+  const draft = { t: 'step', id: 'draft', kind: 'ai', label: 'Draft a response', task: 'generate', ai: 'text-embedding-v4' };
+  const r = await runTurn(createMemory(), 'Draft a claim response', catalog, options([
+    [start, draft, end, { ...link, to: 'draft' }, { ...link, id: 'out', from: 'draft' }, done],
+    [{ ...draft, ai: 'qwen3.7-plus' }, done],
+  ], bodies));
+  assert.equal(bodies.length, 2);
+  assert.match(bodies[1].messages.at(-1).content, /wf-ai-mismatch.*Compatible choices: qwen3\.7-plus/);
+  assert.equal(r.memory.workflow!.nodes.draft.ai, 'qwen3.7-plus');
+  assert.deepEqual(r.stats.warningsAfter.filter(w => w.severity === 'error'), []);
+});
+
+const value = {
+  problem: 'Agents read each support ticket manually.',
+  change: 'AI prepares a draft from approved articles.',
+  owner: 'Support lead',
+  metric: 'Compare median handling time with manual triage.',
+  safeguard: 'Check rejected drafts before broadening access.',
+};
+
+test('the closing workflow op commits a value hypothesis, even across a legacy no-op or cloud turn', async () => {
+  const first = await runTurn(createMemory(), 'Draft replies', catalog, options([[start, end, link, { ...done, value }]]));
+  assert.deepEqual(first.memory.workflowValue, value);
+  const bodies: any[] = [];
+  const unchanged = await runTurn(first.memory, 'Explain this', catalog, options([[done]], bodies));
+  assert.deepEqual(unchanged.memory.workflowValue, value);
+  const prompt = bodies[0].messages.at(-1).content;
+  assert.match(prompt, /PRIOR VALUE HYPOTHESIS.*unverified/);
+  assert.ok(prompt.includes(value.metric));
+  const cloud = await runTurn(unchanged.memory, 'Keep the deployment', catalog, {
+    ...options([[{ ...done, value: { ...value, owner: 'Unrelated user' } }]]), mode: 'cloud',
+  });
+  assert.deepEqual(cloud.memory.workflowValue, value);
+  const refreshed = { ...value, owner: 'Support manager' };
+  const next = await runTurn(cloud.memory, 'Change the owner', catalog, options([[{ ...done, value: refreshed }]]));
+  assert.deepEqual(next.memory.workflowValue, refreshed);
+  assert.deepEqual(first.memory.workflowValue, value, 'earlier revisions keep their own value');
+});
+
+test('a changed workflow drops stale or invalid value without dropping the design', async () => {
+  const first = await runTurn(createMemory(), 'Draft replies', catalog, options([[start, end, link, { ...done, value }]]));
+  for (const closing of [done, { ...done, value: { ...value, metric: 'Guaranteed savings of 90%' } }]) {
+    const edited = await runTurn(first.memory, 'Route to a person', catalog, options([[
+      { ...end, label: 'Handed to support' }, closing,
+    ]]));
+    assert.equal(edited.memory.workflow!.nodes.end.label, 'Handed to support');
+    assert.equal(edited.memory.workflowValue, undefined);
+  }
+  const replacement = { ...value, change: 'AI routes exceptional cases to support.' };
+  const next = await runTurn(first.memory, 'Route to a person', catalog, options([[
+    { ...end, label: 'Handed to support' }, { ...done, value: replacement },
+  ]]));
+  assert.deepEqual(next.memory.workflowValue, replacement);
+  const empty = await runTurn(next.memory, 'Remove everything', catalog, options([[
+    { t: 'unstep', id: 'start' }, { t: 'unstep', id: 'end' }, { ...done, value },
+  ]]));
+  assert.deepEqual(empty.memory.workflow!.nodes, {});
+  assert.equal(empty.memory.workflowValue, undefined);
+});
+
+test('a repaired design uses the closing value from the follow-up', async () => {
+  const corrected = { ...value, change: 'The incoming ticket starts a triage run.' };
+  const result = await runTurn(createMemory(), 'Draft replies', catalog, options([
+    [end, { ...done, value }], [start, link, { ...done, value: corrected }],
+  ]));
+  assert.equal(result.stats.repair?.kind, 'repair');
+  assert.deepEqual(result.memory.workflowValue, corrected);
+});
+
+test('a repair that changes the workflow cannot retain an unsupported claim from the first draft', async () => {
+  const automatic = { ...value, change: 'Automatically send replies.' };
+  const result = await runTurn(createMemory(), 'Design support triage', catalog, options([
+    [{ ...end, label: 'Automatically sent' }, { ...done, value: automatic }],
+    [start, { ...end, label: 'Human review before sending' }, link, done],
+  ]));
+  assert.equal(result.stats.repair?.kind, 'repair');
+  assert.equal(result.memory.workflow!.nodes.end.label, 'Human review before sending');
+  assert.equal(result.memory.workflowValue, undefined);
+});
+
+test('a failed turn cannot replace the previous hypothesis or the approved design', async () => {
+  const first = await runTurn(createMemory(), 'Draft replies', catalog, options([[start, end, link, { ...done, value }]]));
+  const snapshot = structuredClone(first.memory);
+  const result = await runTurn(first.memory, 'Try an edit', catalog, options([400]));
+  assert.ok(result.stats.error);
+  assert.deepEqual(result.memory, snapshot);
+});
+
+test('a repair without workflow changes keeps the supported first-pass value', async () => {
+  const result = await runTurn(createMemory(), 'Draft replies', catalog, options([
+    [{ ...start, tool: 'unknown-tool' }, end, link, { ...done, value }], [done],
+  ]));
+  assert.equal(result.stats.repair?.kind, 'repair');
+  assert.equal(result.memory.workflow!.nodes.start.tool, undefined);
+  assert.deepEqual(result.memory.workflowValue, value);
+});
