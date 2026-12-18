@@ -44,7 +44,7 @@ async function fixture(status: 'current' | 'stale' | 'missing' = 'current') {
 }
 
 test('workshop returns evidence and instructions with no generated deck, model call, usage or snapshot mutation', async t => {
-  const { env, owner, designId, memory, estimate } = await fixture();
+  const { env, owner, designId, memory } = await fixture();
   const before = await env.DB.prepare('SELECT snapshot FROM mcp_revisions').first();
   const fetch = t.mock.method(globalThis, 'fetch', async () => { throw new Error('Workshop must not call a model or network'); });
   const goal = '</script><script>fetch("https://example.invalid")</script>';
@@ -56,14 +56,11 @@ test('workshop returns evidence and instructions with no generated deck, model c
   assert.equal(brief.snapshot.sourceUrl, `${ORIGIN}/?design=${designId}`);
   assert.deepEqual(brief.snapshot.workflow, memory.workflow);
   assert.deepEqual(brief.snapshot.workflowSettings, memory.workflowSettings);
-  assert.deepEqual(brief.snapshot.workflowEstimateSettings, memory.estimate);
   assert.equal(brief.snapshot.deployment?.stale, true);
   assert.equal(brief.snapshot.deployment?.sourceFingerprint, memory.deploymentSource);
   assert.ok(brief.snapshot.services.items.every(service => service.status && service.availability && service.verified));
   assert.equal(brief.snapshot.requirements[0].status, 'needs-validation');
   assert.equal(brief.snapshot.customerContext.statements[0].status, 'stated-in-input');
-  assert.deepEqual(brief.snapshot.pricing.estimate, estimate);
-  assert.equal(brief.snapshot.pricing.estimate!.oneTimeUsd, null, 'unpriced is retained as null, never zero');
   assert.equal(brief.meetingGoal?.text, goal);
   assert.ok(brief.authoring.instructions.every(instruction => !instruction.includes(goal)), 'source notes stay data');
   assert.match(brief.authoring.instructions.join('\n'), /textContent|Escape source strings/);
@@ -82,16 +79,12 @@ test('workshop returns evidence and instructions with no generated deck, model c
   assert.equal((await env.DB.prepare('SELECT count(*) AS n FROM mcp_pdf_exports').first<{ n: number }>())!.n, 0);
 });
 
-test('stale pricing withholds every old estimate field; missing pricing remains distinct', async () => {
-  for (const status of ['stale', 'missing'] as const) {
+test('workshop omits retired pricing and usage settings from every legacy snapshot', async () => {
+  for (const status of ['current', 'stale', 'missing'] as const) {
     const { env, owner, designId } = await fixture(status);
     const brief = await prepareWorkshop(env, owner.user, { designId, lang: 'zh', audience: 'alibaba' });
-    assert.equal(brief.snapshot.pricing.status, status);
-    assert.equal(brief.snapshot.pricing.stale, status === 'stale');
-    assert.equal(brief.snapshot.pricing.estimate, undefined);
-    assert.equal(brief.snapshot.pricing.statements, undefined);
-    assert.equal(brief.snapshot.pricing.priorAnswersWithheld, status === 'stale');
-    assert.equal(brief.snapshot.pricing.priorAnswerCount, status === 'stale' ? 1 : 0);
+    assert.equal(Object.hasOwn(brief.snapshot, 'pricing'), false);
+    assert.equal(Object.hasOwn(brief.snapshot, 'workflowEstimateSettings'), false);
     assert.doesNotMatch(JSON.stringify(brief), /98765|296295|Sizing pending validation|Use three runtime units/);
     assert.equal(brief.lang, 'zh');
     assert.match(brief.authoring.instructions.join('\n'), /Alibaba account\/SA team/);
@@ -115,7 +108,7 @@ test('workshop is discovered and callable with both key scopes, respects owner i
     assert.equal(response.result.structuredContent.snapshot.revision, 4);
     assert.equal(response.result.content.length, 1);
     assert.equal(response.result.content[0].type, 'text');
-    const invalid = await (await call(env, rpc('tools/call', { name: 'prepare_workshop', arguments: { designId, lang: 'fr' } }, key))).json();
+    const invalid = await (await call(env, rpc('tools/call', { name: 'prepare_workshop', arguments: { designId, lang: 'ar' } }, key))).json();
     assert.ok(invalid.error || invalid.result?.isError);
   }
   const otherKey = (await issueKey(env.DB, peer.user.id, 'peer', 'read', 30, Date.now()))!;
@@ -155,11 +148,14 @@ test('Japanese workshop schemas, explicit selection and account fallback preserv
     assert.equal(result.lang, 'ja');
     assert.ok(workshopInputSchema.safeParse(args).success);
     assert.ok(workshopOutputSchema.safeParse(result).success);
-    assert.match(result.authoring.instructions[0], /Japanese.*です・ます.*USD/);
+    assert.match(result.authoring.instructions[0], /Japanese.*です・ます/);
     assert.match(result.discussion[0].question as string, /ミーティング/);
     assert.ok(result.authoring.suggestedOutline.every(line => /[ぁ-んァ-ヶ一-龯]/.test(line)));
     assert.deepEqual(result.snapshot.workflow, memory.workflow);
-    assert.equal(result.snapshot.pricing.status, 'current');
   }
   assert.equal((await prepareWorkshop(env, { ...owner.user, lang: 'ja' }, { designId, lang: 'en' })).lang, 'en');
+  const bengali = await prepareWorkshop(env, owner.user, { designId, lang: 'bn' });
+  assert.equal(bengali.lang, 'bn');
+  assert.match(bengali.authoring.instructions[0], /Bengali/);
+  assert.match(bengali.discussion[0].question as string, /[\u0980-\u09ff]/u);
 });

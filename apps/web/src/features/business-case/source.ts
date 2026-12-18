@@ -1,4 +1,3 @@
-import { pricingDesignKey } from '@ali/core/solution-pricing.ts';
 import type { SessionRecord } from '../../store/types.ts';
 import type { BusinessCaseDocument, BusinessCaseSource } from '../../../../../packages/business-case/src/types.ts';
 
@@ -15,9 +14,7 @@ async function fingerprint(value: unknown): Promise<string> {
 
 /** Capture committed host facts only. No business-case data is ever written back to SessionRecord. */
 export async function captureSource(session: SessionRecord, now = Date.now()): Promise<BusinessCaseSource> {
-  const { memory, pricing } = session;
-  const designKey = pricingDesignKey(memory);
-  const estimateStatus = !pricing ? 'missing' : pricing.designKey === designKey ? 'current' : 'stale';
+  const { memory } = session;
   const userAsks = memory.turns.filter(turn => turn.role === 'user').map(turn => turn.text);
   const context = [userAsks[0], userAsks.length > 1 ? userAsks.at(-1) : undefined,
     ...memory.requirements.slice(0, 8),
@@ -25,16 +22,12 @@ export async function captureSource(session: SessionRecord, now = Date.now()): P
     ...Object.values(memory.workflow?.nodes ?? {}).slice(0, 20).map(node => node.label)]
     .filter((value): value is string => !!value).join('\n');
   const [designFingerprint, estimateFingerprint] = await Promise.all([
-    fingerprint(designKey), fingerprint(pricing ? { designKey: pricing.designKey, estimate: pricing.estimate } : null),
+    fingerprint(memory), fingerprint(null),
   ]);
   return {
     sessionId: session.id, title: clipped(session.title, 180) || 'Business case', capturedAt: now,
-    designFingerprint, estimateFingerprint, estimateStatus,
-    monthlyUsd: estimateStatus === 'current' ? pricing!.estimate.monthlyUsd : null,
-    oneTimeUsd: estimateStatus === 'current' ? pricing!.estimate.oneTimeUsd : null,
-    context: clipped(context, 4000),
-    caveats: [...(pricing?.estimate.unknowns ?? []), ...(pricing?.estimate.assumptions ?? [])]
-      .slice(0, 20).map(value => clipped(value, 500)),
+    designFingerprint, estimateFingerprint, estimateStatus: 'missing',
+    monthlyUsd: null, oneTimeUsd: null, context: clipped(context, 4000), caveats: [],
   };
 }
 

@@ -28,7 +28,7 @@ test('the main page offers an unseen release once across new and existing sessio
     const claims = await Promise.all([a.post(claim+'?lang=ko'), b.post(claim+'?lang=ko')]);
     assert.deepEqual(claims.map(r => r.status).sort(), [200,204]);
     const { content } = await claims.find(r => r.status === 200)!.json();
-    assert.ok(content.includes('비용 추산') && content.includes('/account/keys') && content.includes('/updates/keys-ko.webp'));
+    assert.ok(!content.includes('비용 추산') && content.includes('PDF') && content.includes('/account/keys') && content.includes('/updates/keys-ko.webp'));
     const again = new Browser(env);
     await again.post('/login', { email, password: PASSWORD });
     assert.doesNotMatch(await again.text('/account'), /login-notice\.js/);
@@ -55,12 +55,13 @@ test('preview is independent of the automatic main-page notice and both require 
   }
 });
 
-test('shared accounts get pricing instructions and personal-account guidance without a key issuance link', async () => {
+test('shared accounts get PDF instructions and personal-account guidance without a key issuance link', async () => {
   const env=makeEnv({ SHARED_ACCOUNTS:'shared@example.org' });
   const {cookie}=await signIn(env,'shared@example.org',{status:'approved'});
   const response=await call(env,req(claim+'?preview=1',{method:'POST',cookie}));
   const {content}=await response.json();
-  assert.match(content,/Estimate costs/);
+  assert.match(content,/Download your design/);
+  assert.doesNotMatch(content, /Estimate costs|pricing-/);
   assert.match(content,/personal account/);
   assert.doesNotMatch(content,/href="\/account\/keys"/);
 });
@@ -75,7 +76,7 @@ test('the archive and notice share localized entries and an independent language
   browser.jar.set('ab_lang', 'en');
   const initial = await browser.text('/changelog?fallbackLang=ko');
   assert.match(initial, /<html lang="ko"/);
-  assert.match(initial, /<time datetime="2026-11-04">/);
+  assert.match(initial, /<time datetime="2026-12-17">/);
   assert.match(initial, /data-changelog-link/);
   const chinese = await browser.text('/changelog?lang=zh');
   assert.match(chinese, /更新日志/);
@@ -105,13 +106,13 @@ test('Japanese release preferences are independent and reuse the English screens
   const page = await browser.text('/changelog?lang=ja');
   assert.match(page, /<html lang="ja"/);
   assert.match(page, /更新履歴/);
-  assert.match(page, /2026年11月4日/);
+  assert.match(page, /2026年12月17日/);
   assert.equal(browser.jar.get('ab_release_lang'), 'ja');
   assert.equal(browser.jar.get('ab_lang'), 'ko');
   const notice = await (await browser.post(claim + '?preview=1&fallbackLang=zh')).json();
   assert.equal(notice.lang, 'ja');
   assert.match(notice.content, /data-language="ja" aria-pressed="true">日本語/);
-  assert.match(notice.content, /width="610" height="395" src="\/updates\/pricing-en.webp"/);
+  assert.doesNotMatch(notice.content, /pricing-/);
   assert.match(notice.content, /width="890" height="371" src="\/updates\/keys-en.webp"/);
   assert.doesNotMatch(notice.content, /undefined|-ja.webp/);
   assert.equal((await (await browser.post(claim + '?preview=1&lang=en')).json()).lang, 'en');

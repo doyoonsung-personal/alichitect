@@ -4,6 +4,9 @@
 import type PDFDocument from 'pdfkit';
 import type { FontSet, Weight } from './fonts.ts';
 
+const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+const graphemes = (s: string): string[] => Array.from(segmenter.segment(s), g => g.segment);
+
 const CJK = /[\u2e80-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]/;
 /** No line starts with one of these. */
 const CLOSERS = new Set([...'，。、；：！？）」』】》〉”’…·、．,.;:!?)]}%）']);
@@ -99,7 +102,7 @@ export class Typesetter {
   /** The text cut with an ellipsis to fit `room` pt on one line. */
   clip(text: string, room: number, px: number, weight: Weight): string {
     if (this.width(text, px, weight) <= room) return text;
-    const chars = Array.from(text);
+    const chars = graphemes(text);
     while (chars.length > 1 && this.width(chars.join('').trimEnd() + '…', px, weight) > room) chars.pop();
     return chars.join('').trimEnd() + '…';
   }
@@ -124,7 +127,7 @@ export class Typesetter {
           // Japanese prohibited boundaries remain indivisible. If one group itself exceeds maxW, let it overflow
           // rather than detach a voiced mark, start a line with punctuation or strand an opening bracket.
           let piece = '';
-          const parts = this.lang === 'ja' ? japaneseGroups(Array.from(core)) : Array.from(core);
+          const parts = this.lang === 'ja' ? japaneseGroups(Array.from(core)) : graphemes(core);
           for (const ch of parts) {
             if (piece && this.width(piece + ch, px, weight) > maxW) {
               lines.push(piece);
@@ -154,6 +157,10 @@ export class Typesetter {
     const runs = this.fonts.runs(text, s.weight);
     const total = runs.reduce((a, r) => a + r.width, 0) * s.px;
     let cx = align === 'right' ? x - total : align === 'center' ? x - total / 2 : x;
+    // Indic fonts reorder vowel signs and substitute conjuncts. Preserve the logical
+    // Unicode line for readers that extract text from the positioned PDF glyphs.
+    const indic = /[\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Telugu}]/u.test(text);
+    if (indic) this.doc.markContent('Span', { actual: text });
     for (const r of runs) {
       const body = r.text.trim();
       if (body) {
@@ -163,6 +170,7 @@ export class Typesetter {
       }
       cx += r.width * s.px;
     }
+    if (indic) this.doc.endMarkedContent();
     return total;
   }
 

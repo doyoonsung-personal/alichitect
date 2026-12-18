@@ -130,7 +130,7 @@ async function startExport(page, l, open = true) {
   await page.keyboard.up('Control');
   await page.keyboard.type(`${l.title} ${++exports}`);
   if (open) await inputs[1].type(l.customer);
-  await page.click('.xp__actions .btn--primary');
+  await page.click('.xp__generate');
   await page.waitForSelector('.dov__panel');
 }
 
@@ -229,36 +229,16 @@ for (const lang of ['en', 'ko']) {
     check(s.gone && s.note.startsWith('Downloaded'), `round ${round}: the overlay closes and the dialog notes the download (${s.note})`);
     if (file && round === 1) {
       const info = await inspectPdf(new Uint8Array(readFileSync(path.join(dl, file))));
-      check(info.text.includes('Executive summary') && info.text.includes('What you told us') && info.text.includes('Design record'), 'the downloaded PDF leads with the drafted sections');
+      check(info.text.includes('Executive summary') && info.text.includes('What you told us'), 'the downloaded PDF leads with the drafted sections');
     }
   }
   await page.close();
 }
 {
-  // a replay has no server to write with: it says so and offers the basic version, which downloads
-  for (const theme of ['light', 'dark']) {
-    const { page, l } = await openApp({ lang: 'en', theme, width: 1440, height: 900, kind: 'none', replay: true });
-    await startExport(page, l);
-    await sleep(500);
-    const u = await page.evaluate(() => ({ title: document.querySelector('.dov__title')?.textContent, calls: window.__proposalCalls, focus: document.activeElement?.textContent }));
-    check(u.calls === 0 && /not available/.test(u.title ?? ''), `replay: no request, "${u.title}"`);
-    check((u.focus ?? '').includes('Download basic version'), 'replay: focus lands on Download basic version');
-    await page.screenshot({ path: path.join(out, `overlay-unavailable-en-${theme}-1440x900.png`) });
-    if (theme === 'light') {
-      const before = pdfs().length;
-      await page.click('.dov__actions .btn--primary');
-      let ok = false;
-      for (let i = 0; i < 100 && !ok; i++) {
-        await sleep(100);
-        ok = pdfs().length > before;
-      }
-      check(ok, 'replay: the basic version downloads');
-      await sleep(1500);
-      const note = await page.$eval('.xp__note', (n) => n.textContent);
-      check(note.includes('basic version'), `replay: the dialog says it was the basic version (${note})`);
-    }
-    await page.close();
-  }
+  const { page } = await openApp({ lang: 'en', theme: 'light', width: 1440, height: 900, kind: 'none', replay: true });
+  await page.click('.xp > button');
+  check(await page.$eval('.xp__generate', b => b.disabled), 'the AI proposal is disabled in replay');
+  await page.close();
 }
 
 await browser.close();

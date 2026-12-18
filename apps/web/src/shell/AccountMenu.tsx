@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 import { Menu } from './Menu.tsx';
 import { Icon } from './Icon.tsx';
 import { useAppState, useController, useT } from '../store/react.tsx';
-import { nextResetMs, quotaOf, shortName } from '../stream/account.ts';
+import { accountPage, nextResetMs, quotaOf, shortName } from '../stream/account.ts';
 import type { Account } from '../stream/account.ts';
 import type { Lang } from '../i18n/t.ts';
 import type { AppState } from '../store/types.ts';
@@ -55,9 +55,10 @@ function AccountMenuFor({ account }: { account: Account }): ReactElement {
         </>
       }
       items={[
-        { key: 'account', label: t('account.settings'), meta: t('account.settingsMeta'), href: account.links.account, onSelect: () => undefined },
-        ...(account.links.keys ? [{ key: 'keys', label: t('account.keys'), href: account.links.keys, onSelect: () => undefined }] : []),
-        ...(account.links.admin ? [{ key: 'admin', label: t('account.admin'), meta: t('account.adminMeta'), href: account.links.admin, onSelect: () => undefined }] : []),
+        { key: 'account', label: t('account.settings'), meta: t('account.settingsMeta'), href: accountPage(account.links.account, lang), onSelect: () => undefined },
+        ...(account.links.keys ? [{ key: 'keys', label: t('account.keys'), href: accountPage(account.links.keys, lang), onSelect: () => undefined }] : []),
+        { key: 'feedback', label: t('account.feedback'), href: accountPage('/feedback', lang), newTab: true, onSelect: () => undefined },
+        ...(account.links.admin ? [{ key: 'admin', label: t('account.admin'), meta: t('account.adminMeta'), href: accountPage(account.links.admin, lang), onSelect: () => undefined }] : []),
       ]}
       footer={{ key: 'out', label: t('account.signOut'), onSelect: () => c.signOut() }}
     />

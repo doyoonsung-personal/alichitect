@@ -1,7 +1,7 @@
-// Shell controls used on both the landing and the working view: the language switch (a segmented group on the landing,
-// a menu in the working view), the theme menu, the Sessions menu and the connection state label.
+// Shared controls on the landing screen and in saved sessions.
 import type { ReactElement } from 'react';
 import { Menu } from './Menu.tsx';
+import { useSessionArchive } from './SessionArchive.tsx';
 import { Icon } from './Icon.tsx';
 import type { UiIconName } from './Icon.tsx';
 import { THEME_CHOICES, setTheme, useTheme } from './theme.ts';
@@ -11,9 +11,7 @@ import { headerMode } from '../store/selectors.ts';
 import { LANGS, type Lang } from '../i18n/t.ts';
 import type { AppState } from '../store/types.ts';
 
-const LANG_LABEL: Record<Lang, string> = { en: 'EN', ko: '한국어', zh: '中文', ja: '日本語' };
-const LANG_NAME: Record<Lang, string> = { en: 'English', ko: '한국어', zh: '中文', ja: '日本語' };
-const LANG_TAG: Record<Lang, string> = { en: 'en', ko: 'ko', zh: 'zh', ja: 'ja' };
+import { LANGUAGE_LABELS } from '@ali/core/languages.ts';
 
 export function ChangelogLink(): ReactElement | null {
   const { lang, t } = useT();
@@ -24,19 +22,7 @@ export function ChangelogLink(): ReactElement | null {
     target={working ? '_blank' : undefined} rel={working ? 'noopener' : undefined}>{t('header.changelog')}</a>;
 }
 
-export function LanguageSwitch(): ReactElement {
-  const { lang, t } = useT();
-  const c = useController();
-  return (
-    <div className="seg" role="group" aria-label={t('header.language')}>
-      {LANGS.map((l) => (
-        <button key={l} type="button" className="seg__btn" lang={LANG_TAG[l]} aria-pressed={lang === l} onClick={() => c.setLanguage(l)}>
-          {LANG_LABEL[l]}
-        </button>
-      ))}
-    </div>
-  );
-}
+export const LanguageSwitch = LanguageMenu;
 
 export function LanguageMenu(): ReactElement {
   const { lang, t } = useT();
@@ -48,10 +34,13 @@ export function LanguageMenu(): ReactElement {
       trigger={
         <>
           <Icon name="globe" />
-          <span lang={LANG_TAG[lang]}>{LANG_LABEL[lang]}</span>
+          <span lang={lang}>{lang.toUpperCase()}</span>
         </>
       }
-      items={LANGS.map((l) => ({ key: l, label: LANG_NAME[l], lang: LANG_TAG[l], current: l === lang, onSelect: () => c.setLanguage(l) }))}
+      items={LANGS.map((l) => ({
+        key: l, lang: l, checked: l === lang, onSelect: () => c.setLanguage(l),
+        label: <>{LANGUAGE_LABELS[l]}<Icon name="check" className="menu__check" /></>,
+      }))}
     />
   );
 }
@@ -106,8 +95,11 @@ export function SessionsMenu(p: { withNew?: boolean }): ReactElement {
   const c = useController();
   const sessions = useAppState(selSessions);
   const current = useAppState(selCurrent);
-  const disabled = sessions.length === 0 && !p.withNew;
+  const canImport = useAppState(s => !!s.persistenceEnabled && !s.work && !s.replay);
+  const archive = useSessionArchive();
+  const disabled = sessions.length === 0 && !p.withNew && !canImport;
   return (
+    <>
     <Menu
       className="menu--sessions"
       triggerLabel={t('header.sessions')}
@@ -120,7 +112,7 @@ export function SessionsMenu(p: { withNew?: boolean }): ReactElement {
       disabled={disabled}
       disabledTitle={t('header.noSessions')}
       empty={t('header.noSessions')}
-      items={sessions.map((s) => ({
+      items={[...sessions.map((s) => ({
         key: s.id,
         label: <span className="menu__title" title={s.title || undefined}>{s.title || t('header.untitled')}</span>,
         text: s.title,
@@ -133,9 +125,12 @@ export function SessionsMenu(p: { withNew?: boolean }): ReactElement {
         ),
         current: s.id === current,
         onSelect: () => c.openSession(s.id),
-      }))}
-      footer={p.withNew ? { key: 'new', label: t('header.newSession'), onSelect: () => c.newSession() } : undefined}
+      })), ...(canImport && p.withNew ? [{ key: 'new', label: t('header.newSession'), onSelect: () => c.newSession() }] : [])]}
+      footer={canImport ? { key: 'import', label: t('sessionStorage.import'), onSelect: archive.open }
+        : p.withNew ? { key: 'new', label: t('header.newSession'), onSelect: () => c.newSession() } : undefined}
     />
+    {archive.dialog}
+    </>
   );
 }
 

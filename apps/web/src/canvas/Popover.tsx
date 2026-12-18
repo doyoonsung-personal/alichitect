@@ -1,4 +1,4 @@
-// The "why it's here" popover (spec 7.27). Rendered in a portal on the body so the canvas never clips it; placed beside
+// The "why it's here" popover (spec 7.27). Rendered in a portal outside the clipping canvas; placed beside
 // its card, never over it, and flipped to stay inside the canvas.
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
@@ -87,7 +87,6 @@ export function Popover(p: PopoverProps): ReactElement {
         </section>
       ) : null}
       {c.note ? <p className="cv-pop__note">{c.note}</p> : null}
-      {c.price ? <p className="cv-pop__price num">{c.price}</p> : null}
       {c.addedIn || c.docs ? (
         <footer className="cv-pop__foot">
           {c.addedIn ? (
@@ -110,6 +109,6 @@ export function Popover(p: PopoverProps): ReactElement {
         </footer>
       ) : null}
     </div>,
-    document.body,
+    document.getElementById('session-content') ?? document.body,
   );
 }

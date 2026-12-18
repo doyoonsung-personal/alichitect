@@ -1,9 +1,8 @@
-// GET /api/me: who is signed in and how much of today's quota is used. Only the hosted Worker (apps/worker) has this
-// route; the local turn server (apps/server) does not, so every failure here resolves to null and the header shows no
-// account control at all.
+import type { Lang } from '../i18n/t.ts';
 
 /** The shape of GET /api/me (apps/worker/src/index.ts). */
 export interface Account {
+  id?: string;
   email: string;
   name: string;
   role: 'admin' | 'verified' | 'member';
@@ -32,6 +31,7 @@ export function parseAccount(v: unknown): Account | null {
     ...(isObj(v.features) && v.features.bdBrief === true ? { bdBrief: true } : {}),
   };
   return {
+    ...(typeof v.id === 'string' && /^[\w.-]{1,128}$/.test(v.id) ? { id: v.id } : {}),
     email: v.email,
     name: typeof v.name === 'string' ? v.name.trim() : '',
     role: v.role === 'admin' || v.role === 'verified' ? v.role : 'member',
@@ -42,22 +42,37 @@ export function parseAccount(v: unknown): Account | null {
   };
 }
 
-export async function fetchAccount(o: { url?: string; fetchImpl?: typeof fetch; signal?: AbortSignal; timeoutMs?: number } = {}): Promise<Account | null> {
+export type Identity = { kind: 'account'; account: Account } | { kind: 'local' | 'unauthenticated' | 'unavailable' };
+
+type IdentityOptions = { url?: string; fetchImpl?: typeof fetch; signal?: AbortSignal; timeoutMs?: number };
+export async function fetchIdentity(o: IdentityOptions = {}): Promise<Identity> {
   const f = o.fetchImpl ?? fetch;
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), o.timeoutMs ?? 4000);
   const onAbort = (): void => ac.abort();
+  if (o.signal?.aborted) ac.abort();
   o.signal?.addEventListener('abort', onAbort, { once: true });
   try {
     const res = await f(o.url ?? '/api/me', { signal: ac.signal, cache: 'no-store', headers: { Accept: 'application/json' } });
-    if (!res.ok || !/json/i.test(res.headers.get('content-type') ?? '')) return null;
-    return parseAccount(await res.json());
+    if (res.status === 401 || res.status === 403) return { kind: 'unauthenticated' };
+    if (res.ok && /json/i.test(res.headers.get('content-type') ?? '')) {
+      const body: unknown = await res.json();
+      const account = parseAccount(body);
+      if (account) return { kind: 'account', account };
+      if (isObj(body) && body.local === true) return { kind: 'local' };
+    }
   } catch {
-    return null;
+    /* Timeouts and malformed responses do not establish ownership. */
   } finally {
     clearTimeout(timer);
     o.signal?.removeEventListener('abort', onAbort);
   }
+  return { kind: 'unavailable' };
+}
+
+export async function fetchAccount(o?: IdentityOptions): Promise<Account | null> {
+  const identity = await fetchIdentity(o);
+  return identity.kind === 'account' ? identity.account : null;
 }
 
 /** What the account menu says about the quota. */
@@ -77,6 +92,14 @@ export function nextResetMs(now: number): number {
 /** The name the header shows: the person's name, else the part of the address before the @. */
 export function shortName(a: Pick<Account, 'name' | 'email'>): string {
   return a.name || a.email.split('@')[0] || a.email;
+}
+
+/** Carry the current choice to Worker pages even if a previous login set a different language cookie. */
+export function accountPage(path: string, lang: Lang): string {
+  const [base, query] = path.split('?', 2);
+  const params = new URLSearchParams(query);
+  params.set('lang', lang);
+  return base + '?' + params.toString();
 }
 
 /** Where the SPA sends a person whose session ended: sign in, and come back to this page. */

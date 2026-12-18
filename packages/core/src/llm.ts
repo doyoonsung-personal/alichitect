@@ -1,3 +1,4 @@
+import type { Lang } from './languages.ts';
 // Streaming Chat Completions client for Model Studio (OpenAI-compatible endpoint) and the turn runner.
 // streamTurn() posts one request with fetch, parses the SSE stream, feeds content deltas to the NDJSON line parser,
 // validates each op against the catalog and applies it with the reducer, emitting say (partial and final), op, warn,
@@ -1053,6 +1054,7 @@ export interface BackupCall {
 export const BACKUP_MIN_MS_LEFT = 60_000;
 
 export interface RunTurnOptions<M extends TurnMode = 'cloud'> {
+  lang?: Lang;
   intent?: 'deployment';
   mode?: M;
   models?: ModelTable;
@@ -1327,7 +1329,7 @@ export async function runTurn<M extends TurnMode = 'cloud'>(
   if (workflowMode && !opts.models) throw new Error('Workflow turns need a model table');
   const system = opts.system ?? buildSystemPrompt(catalog, opts.mode, opts.models);
   const window = opts.window ?? DEFAULT_WINDOW;
-  const messages = buildMessages(memory, ask, { system, mode: opts.mode, intent: opts.intent, window, maxAskChars: opts.maxAskChars, cache: opts.cache });
+  const messages = buildMessages(memory, ask, { system, lang: opts.lang, mode: opts.mode, intent: opts.intent, window, maxAskChars: opts.maxAskChars, cache: opts.cache });
   const model = opts.model ?? DEFAULT_MODEL;
   const fb = opts.fallbackModel === undefined ? FALLBACK_MODEL : opts.fallbackModel;
   const fallback = fb && fb !== model ? fb : undefined;

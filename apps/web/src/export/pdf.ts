@@ -6,9 +6,7 @@
 // design answers them, the diagram, components led by why each is here, recommendations, trade-offs and next steps, and
 // then the technical record (the summary, renamed the design record), connections and revision history.
 import type { TurnMode, WorkflowGraph } from '@ali/core/types.ts';
-import { modelScopeLabel } from '@ali/core/models.ts';
 import { makeT } from '../i18n/t.ts';
-import { assumptionText, unpricedReason, usd } from '../workflow/panel-model.ts';
 import { workflowPdfData } from './workflow-data.ts';
 import { wt } from './workflow-strings.ts';
 import { planTablePages } from './workflow-pagination.ts';
@@ -168,9 +166,15 @@ export function buildDocument(i: PdfInput): PdfReport {
   logo(margin, 52, 34);
   {
     const w = 440;
-    const titleLines = ts.paragraph(model.title, w, 30, 700, cjk ? 42 : 38);
-    let ty = 276 - Math.max(0, titleLines.lines.length - 2) * titleLines.lh;
-    ty = ts.draw(titleLines, margin, ty, ink(30, 700));
+    let titleSize = 30;
+    const titleBlock = () => ts.paragraph(model.title, w, titleSize, 700, titleSize * 1.4);
+    let titleLines = titleBlock();
+    while (titleLines.height > 280 && titleSize > 14) {
+      titleSize -= 1;
+      titleLines = titleBlock();
+    }
+    let ty = Math.max(116, 276 - Math.max(0, titleLines.lines.length - 2) * titleLines.lh);
+    ty = ts.draw(titleLines, margin, ty, ink(titleSize, 700));
     ty += 14;
     ts.line(margin, ts.baseline(ty, 22, 14), xt(model.audience === 'alibaba' ? 'doc.alibaba' : 'doc.client'), ink(14, 400, COLOR.ink2));
     ty += 40;
@@ -192,7 +196,9 @@ export function buildDocument(i: PdfInput): PdfReport {
     let cx = margin;
     for (const c of cells) {
       ts.line(cx, ts.baseline(by + 10, 12, 8), c.label, ink(8, 500, COLOR.ink3));
-      ts.line(cx, ts.baseline(by + 24, 18, 12), c.value, ink(12, 500));
+      const cellWidth = W / cells.length - 8;
+      const valueSize = Math.min(12, cellWidth / Math.max(1, ts.width(c.value, 1, 500)));
+      ts.line(cx, ts.baseline(by + 24, 18, valueSize), c.value, ink(valueSize, 500));
       cx += W / cells.length;
     }
     doc.lineWidth(0.5).strokeColor(COLOR.line2).moveTo(margin, by + 52).lineTo(A4[0] - margin, by + 52).stroke();
@@ -209,13 +215,11 @@ export function buildDocument(i: PdfInput): PdfReport {
       // A stand-alone executive brief gives a decision maker a complete first read.
       newPage(A4);
       authoredSections(n.sections);
-      solutionPricingSection();
       authoredClosing(n);
       diagramSection();
       serviceReferences();
     } else {
       considerationsSection(n);
-      solutionPricingSection();
       needsSection(n);
       diagramSection();
       workflowSections();
@@ -224,7 +228,6 @@ export function buildDocument(i: PdfInput): PdfReport {
     }
   } else {
     summarySection();
-    solutionPricingSection();
     diagramSection();
     workflowSections();
     componentsSection();
@@ -366,9 +369,51 @@ export function buildDocument(i: PdfInput): PdfReport {
         warningCallback: () => {},
       });
     }
+    const tiled = scale < MIN_DIAGRAM_SCALE;
     const value = { size: size === A3_LANDSCAPE ? 'A3' as const : 'A4' as const, scale: Math.round(scale * 1000) / 1000 };
+    const overviewPage = doc.bufferedPageRange().count;
     report.diagramPage ??= value;
-    report.diagramPages.push({ id: 'cloud', page: doc.bufferedPageRange().count, ...value, overview: false });
+    report.diagramPages.push({ id: 'cloud', page: overviewPage, ...value, overview: tiled });
+    if (!tiled) return;
+
+    // Overlap adjacent sheets by a card width so a card crossing the seam is readable in full.
+    const maxW = (size[0] - 2 * margin) / MIN_DIAGRAM_SCALE;
+    const maxH = (size[1] - CONTENT_TOP - 92 - FOOTER_RULE_FROM_BOTTOM) / MIN_DIAGRAM_SCALE;
+    const offsets = (length: number, window: number, overlap: number) => {
+      const count = 1 + Math.ceil(Math.max(0, length - window) / (window - overlap));
+      return Array.from({ length: count }, (_, n) => count === 1 ? 0 : n * (length - window) / (count - 1));
+    };
+    const xs = offsets(d.width, maxW, 240);
+    const ys = offsets(d.height, maxH, 130);
+    const tileW = Math.min(d.width, maxW);
+    const tileH = Math.min(d.height, maxH);
+    const pageAt = (col: number, row: number) => overviewPage + 1 + row * xs.length + col;
+    const origin = /viewBox="([^"]+)"/.exec(d.svg)![1].split(/\s+/).map(Number);
+    for (const [row, top] of ys.entries()) for (const [col, left] of xs.entries()) {
+      const tx = x + left * scale, ty = y + top * scale;
+      doc.rect(tx, ty, tileW * scale, tileH * scale).lineWidth(0.7).strokeColor(COLOR.ink3).stroke();
+      doc.rect(tx, ty, 30, 16).fill('#ffffff');
+      ts.line(tx + 3, ty + 12, String(pageAt(col,row)), ink(10, 700));
+    }
+    for (const [row, top] of ys.entries()) for (const [col, left] of xs.entries()) {
+      newPage(size);
+      const page = pageAt(col, row);
+      heading(title + ' · ' + (row + 1) + '.' + (col + 1));
+      // The overview grid and neighbour references use the final physical page numbers.
+      const neighbours = [[col - 1, row, '←'], [col + 1, row, '→'], [col, row - 1, '↑'], [col, row + 1, '↓']] as const;
+      const refs = neighbours.filter(([c, r]) => c >= 0 && c < xs.length && r >= 0 && r < ys.length)
+        .map(([c, r, arrow]) => arrow + ' ' + pageAt(c, r));
+      ts.line(margin, y + 12, wt(model.lang, 'diagram.pages', { pages: overviewPage }) + '   ' + refs.join('   '), ink(10));
+      y += 24;
+      if (!i.dry) {
+        const svg = stripSize(d.svg).replace(/viewBox="[^"]+"/, `viewBox="${origin[0] + left} ${origin[1] + top} ${tileW} ${tileH}"`);
+        const width = tileW * MIN_DIAGRAM_SCALE, height = tileH * MIN_DIAGRAM_SCALE;
+        doc.save().rect(margin, y, width, height).clip();
+        SVGtoPDF(doc, svg, margin, y, { width, height, assumePt: true, fontCallback: family => family, warningCallback: () => {} });
+        doc.restore();
+      }
+      report.diagramPages.push({ id: 'cloud', page, size: 'A3', scale: MIN_DIAGRAM_SCALE, overview: false });
+    }
   }
 
   function workflowDiagram(diagram: PdfDiagram): void {
@@ -480,7 +525,6 @@ export function buildDocument(i: PdfInput): PdfReport {
       // Next decisions are already visible on the executive brief, without a duplicate closing paragraph.
     ];
     authoredSections(sections);
-    if (nv.pricingNote) prose(nv.pricingNote);
   }
 
   function serviceReferences(): void {
@@ -535,46 +579,6 @@ export function buildDocument(i: PdfInput): PdfReport {
     rule(); y += 8;
   }
 
-  function solutionPricingSection(): void {
-    const pricing = model.pricing;
-    if (!pricing) return;
-    if (pricing.stale) {
-      if (!y) newPage(A4);
-      sub(xt('price.heading'), body.lh * 3);
-      paragraph(xt('price.stale'));
-      return;
-    }
-    start(xt('price.heading'));
-    const { estimate } = pricing;
-    paragraph(xt('price.caveat'));
-    if (pricing.interpretation) {
-      if (n?.sections?.length) pricing.interpretation.split(/\n\s*\n/u).forEach(text => prose(text));
-      else paragraph(pricing.interpretation);
-    }
-    const number = new Intl.NumberFormat(model.lang, { maximumSignificantDigits: 17 });
-    const total = new Intl.NumberFormat(model.lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const money = (amount: number) => `USD ${total.format(amount)}`;
-    for (const period of ['monthly', 'one-time'] as const) {
-      const subtotal = period === 'monthly' ? estimate.monthlyUsd : estimate.oneTimeUsd;
-      sub(xt(period === 'monthly' ? 'price.monthly' : 'price.once'));
-      paragraph(subtotal === null ? xt('price.noRows') : money(subtotal), 700);
-      const rows = estimate.items.filter(item => item.period === period);
-      if (rows.length) table([xt('price.item'), xt('price.calculation'), xt('price.amount'), xt('price.basis')], rows.map(row => [
-        row.label, [`${number.format(row.quantity)} ${row.unit} × USD ${number.format(row.unitUsd)}`, row.quantityNote].filter(Boolean).join('\n'),
-        money(row.amountUsd), `${xt(`price.${row.basis}`)}\n${row.source}`,
-      ]), [.22, .27, .15, .36]);
-    }
-    if (!pricing.interpretation && estimate.assumptions.length) {
-      sub(xt('price.assumptions'));
-      for (const note of estimate.assumptions) paragraph(note);
-    }
-    if (estimate.unknowns.length && !(n?.sections?.length && pricing.interpretation)) {
-      sub(xt('price.open'));
-      for (const note of new Set(estimate.unknowns)) paragraph(note);
-    }
-    if (!n && model.workflow) paragraph(xt('price.workflow'));
-  }
-
   function workflowSections(): void {
     const data = workflowPdfData(model);
     if (!data) return;
@@ -600,70 +604,10 @@ export function buildDocument(i: PdfInput): PdfReport {
       start(data.mappingTitle, n && steps.length ? tableHeight : Infinity);
       table(runtimeHeaders, runtimeRows, runtimeWidths);
     }
-    const cost = data.cost;
-    // The sized solution is the client estimate. A separate default-usage scenario would look like a second quote.
-    if (!(n && model.pricing) && (cost.lines.length || cost.fixed.length || cost.unpriced.length)) {
-      workflowCost(data.costTitle, data.mapping.map(row => row.id));
-    }
     const questions = n ? [] : data.openQuestions.filter(q => q.source !== 'boundary');
     if (questions.length) start(data.questionsTitle);
     questions.forEach((q, k) => paragraph(`${k + 1}. ${q.text}` + (q.options.length ? ` (${q.options.join(' / ')})` : '')));
 
-    function workflowCost(title: string, ids: string[]): void {
-      start(title);
-      const costTable = (caption: string, headers: string[], rows: string[][], widths: number[]) => {
-        if (!rows.length) return;
-        const lines = (row: string[], weight: 400 | 500) => Math.max(...row.map((cell, k) =>
-          ts.wrap(cell, widths[k] * contentW() - 12, body.px, weight).length));
-        const headerHeight = lines(headers, 500) * body.lh + 30;
-        const firstHeight = lines(rows[0], 400) * body.lh + 12;
-        const captionHeight = ts.paragraph(caption, contentW(), body.px, 700, body.lh).height + 6;
-        // Keep a subsection caption with its table header and first row instead of leaving it above a page break.
-        ensure(captionHeight + headerHeight + Math.min(firstHeight, A4[1] - CONTENT_TOP - 54 - captionHeight - headerHeight));
-        paragraph(caption, 700);
-        table(headers, rows, widths);
-      };
-      if (!model.pricing) paragraph(xt('next.pricing'));
-      const order = new Map(ids.map((id, index) => [id, index]));
-      const ordered = <T extends { id: string }>(rows: readonly T[]): T[] =>
-        [...rows].sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity));
-      const triggers = cost.oneRun.filter((id) => i.workflow?.nodes[id]?.kind === 'trigger');
-      paragraph(t('workflow.cost.oneRun', { trigger: triggers.map((id) => i.workflow!.nodes[id].label).join(', ')
-        || t('workflow.unspecified') }));
-      paragraph(`${t('workflow.settings.scope')}: ${t(cost.scope === 'global' ? 'workflow.settings.global' : 'workflow.settings.international')}`);
-      if (cost.priceBasis.length) paragraph(t('workflow.cost.priceBasis', { value: cost.priceBasis.map((b) =>
-        `${b.region} · ${modelScopeLabel(b.scope, b.region)} · ${b.asOf}`).join('; ') }));
-      paragraph(`${t('workflow.cost.runs')}: ${cost.runsPerMonth}`);
-      paragraph(t('workflow.cost.scenarios'));
-      table(['', w('cost.typical'), w('cost.upper')], [
-        [w('cost.perRun'), usd(cost.typical.perRunUsd), usd(cost.upper.perRunUsd)],
-        [w('cost.perMonth'), usd(cost.typical.monthlyUsd), `${usd(cost.upper.monthlyUsd)} - ${w('cost.upperMonthly')}`],
-      ], [.25, .30, .45]);
-      paragraph(w('cost.coverage'), 700);
-      paragraph(cost.coverage);
-      table([w('cost.item'), w('cost.unit'), w('cost.typical'), w('cost.upper')],
-        ordered(cost.lines).map((r) => [`${r.id} - ${r.label}`, r.unit, usd(r.typical), usd(r.upper)]), [.40, .20, .20, .20]);
-      costTable(w('cost.fixed'), [w('cost.item'), w('cost.unit'), w('cost.perMonth')],
-        cost.fixed.map((r) => [r.label, r.unit, r.monthlyUsd === null ? w('cost.unpriced') : usd(r.monthlyUsd)]), [.45, .30, .25]);
-      costTable(w('cost.unpriced'), [w('cost.item'), w('cost.unit'), w('cost.reason')],
-        ordered(cost.unpriced).map((r) => [`${r.id} - ${r.label}`, r.unit, unpricedReason(r.why, t)]), [.34, .22, .44]);
-      if (!n && cost.assumptions.length) {
-        paragraph(w('cost.assumptions'), 700);
-        for (const a of cost.assumptions) paragraph(i.workflow ? assumptionText(a, i.workflow, t) : a.text);
-      }
-      const sources = [...new Set([...cost.lines, ...cost.fixed].map((r) => r.source).filter(Boolean))];
-      if (sources.length) paragraph(t('workflow.cost.source'), 700);
-      for (const source of sources) {
-        if (/^https:\/\//.test(source)) {
-          for (const line of ts.wrap(source, contentW(), body.px, 400)) {
-            ensure(body.lh);
-            ts.link(margin, ts.baseline(y, body.lh, body.px), line, source, ink(body.px, 400, COLOR.action));
-            y += body.lh;
-          }
-          report.links++;
-        } else paragraph(source);
-      }
-    }
   }
 
   // ---------- components ----------
@@ -876,9 +820,8 @@ export function buildDocument(i: PdfInput): PdfReport {
     const numW = 22;
     const steps = nv.next.map((t) => ts.paragraph(t, MEASURE - numW, body.px, 400, body.lh));
     const stepsHeight = steps.reduce((h, p) => h + p.height + 14, 0);
-    const priceNote = nv.pricingNote ? ts.paragraph(nv.pricingNote, MEASURE, body.px, 400, body.lh) : null;
     const height = 60 + (blocks.length ? 38 : 0) + blocks.reduce((h, b) => h + heightOf(b), 0)
-      + (steps.length ? 32 + stepsHeight : 0) + (priceNote ? priceNote.height + 12 : 0);
+      + (steps.length ? 32 + stepsHeight : 0);
     start(xt('next.heading'), height);
     if (nv.tradeoffs.length) {
       sub(xt('next.tradeoffs'), heightOf(blocks[0]));
@@ -901,11 +844,6 @@ export function buildDocument(i: PdfInput): PdfReport {
         y = ts.draw(p, margin + numW, y + 7, ink(body.px)) + 7;
       });
       rule();
-    }
-    // no product of the design has a catalog price: say who prepares the estimate rather than leave cost unanswered
-    if (priceNote) {
-      ensure(priceNote.height + 12);
-      y = ts.draw(priceNote, margin, y + 10, ink(body.px, 400, COLOR.ink2)) + 2;
     }
   }
 
@@ -938,7 +876,6 @@ export function buildDocument(i: PdfInput): PdfReport {
       : [{ label: t('components.role'), paragraphs: roleParas }];
     if (c.what && (!n || !c.draftWhy)) sections.push({ label: t('components.what'), paragraphs: [{ text: c.what, color: COLOR.ink2 }] });
     if (c.notes) sections.push({ label: t('components.notes'), paragraphs: [{ text: c.notes, color: COLOR.warn }] });
-    if (c.price && !(n && model.pricing)) sections.push({ label: t('components.price'), paragraphs: [{ text: c.price, color: COLOR.ink2 }] });
     // a construct (users, a mobile app) has no documentation; with a draft its entry leaves the row out
     if (!(n && c.construct)) sections.push({ label: t('components.docs'), paragraphs: [], link: c.docs ? { text: c.docs.replace(/^https:\/\//, ''), url: c.docs } : { missing: t('components.noDocs') } });
     return { product: c.product, name: c.name, meta, sections };
@@ -947,7 +884,6 @@ export function buildDocument(i: PdfInput): PdfReport {
   function recSpec(r: RecEntry, t: XT): EntrySpec {
     const why = r.draftWhy ?? r.why;
     const sections: EntrySpec['sections'] = [{ label: t('recs.why'), paragraphs: [{ text: why || t('components.roleNone'), color: why ? COLOR.ink : COLOR.ink3 }] }];
-    if (r.price) sections.push({ label: t('components.price'), paragraphs: [{ text: r.price, color: COLOR.ink2 }] });
     sections.push({ label: t('components.docs'), paragraphs: [], link: r.docs ? { text: r.docs.replace(/^https:\/\//, ''), url: r.docs } : { missing: t('components.noDocs') } });
     return { product: r.product, name: r.name, meta: [r.fitText], sections };
   }

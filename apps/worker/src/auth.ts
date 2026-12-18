@@ -42,7 +42,7 @@ import { clearSessionCookie, endSession, forgetUser, issueSession, sessionHashOf
 import { asLang, mailAlreadyRegistered, mailPasswordChanged, mailResetCode, mailVerifyCode } from './mail.ts';
 import { cleanNote, notifyNewRequest } from './admin.ts';
 import type { PageCtx } from './pages/layout.ts';
-import type { StringKey } from './pages/i18n.ts';
+import { isLang, type StringKey } from './pages/i18n.ts';
 import { accountPage, forgotPage, loginPage, resetPage, signupPage, verifyPage } from './pages/views.ts';
 import type { Note, SignupErrors } from './pages/views.ts';
 
@@ -232,7 +232,9 @@ async function startSession(a: AuthCtx, user: UserRow, to: string, evt: string, 
 
 export async function signOut(request: Request, env: Env, now = Date.now()): Promise<Response> {
   const clearCookie = await endSession(request, env, now);
-  return redirect('/login?signed_out=1', 303, [['Set-Cookie', clearCookie]]);
+  const lang = new URL(request.url).searchParams.get('lang');
+  const landing = '/login?signed_out=1' + (isLang(lang) ? '&lang=' + lang : '');
+  return redirect(landing, 303, [['Set-Cookie', clearCookie]]);
 }
 
 /* ---------- sign-up and its code ---------- */

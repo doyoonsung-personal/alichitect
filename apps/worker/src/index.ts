@@ -5,7 +5,7 @@
 //                   /verify/resend, /reset/resend, /auth/logout, GET /api/health, /robots.txt, /_auth/* (the pages'
 //                   CSS and script), the two Alibaba Cloud logo files
 //   signed in       GET /pending (the status; POST updates the note), GET /account, POST /account/password
-//   approved        the SPA (apps/web/dist), POST /api/turn, POST /api/proposal, GET /api/me
+//   approved        the SPA (apps/web/dist), GET and POST /feedback, POST /api/turn, POST /api/proposal, GET /api/me
 //   admin           /admin, POST /admin/users/:id/:action, POST /admin/pending/deny-old, /admin/api/*
 //
 // Pages answer 302 (to /login or /pending); the API answers 401 or 403 JSON (the bodies of POST /api/turn and POST
@@ -18,10 +18,10 @@ import * as auth from './auth.ts';
 import { currentUser } from './session.ts';
 import type { Signed } from './session.ts';
 import * as db from './db.ts';
+import { feedbackForm, feedbackInbox, reviewFeedback } from './feedback.ts';
 import { FLASH_COOKIE, adminApi, adminDenyOld, adminFormAction, adminNotice, updatePendingNote } from './admin.ts';
 import { handleTurn, health, reject, sharedTurnState, workerFatalMessage } from './turn.ts';
 import { handleProposal } from './proposal.ts';
-import { handlePricing } from './pricing.ts';
 import { handleSessionTitle } from './session-title.ts';
 // Meeting brief and business case are disabled for everyone, admins included (2026-11-10). Uncomment to restore.
 // import { businessCaseEligible } from './features/business-case/policy.ts';
@@ -42,7 +42,7 @@ import type { Note } from './pages/views.ts';
 import type { PageCtx } from './pages/layout.ts';
 
 const PUBLIC_ASSETS = new Set(['/brand/alibaba-cloud-logo-en.svg', '/brand/alibaba-cloud-logo-zh.svg']);
-const LANG_PAGES = new Set(['/login', '/signup', '/verify', '/forgot', '/reset', '/pending', '/account', '/account/keys', '/admin']);
+const LANG_PAGES = new Set(['/login', '/signup', '/verify', '/forgot', '/reset', '/pending', '/account', '/account/keys', '/feedback', '/admin']);
 /** The public sign-in pages: each answers GET with its page and POST with its form. */
 const AUTH_PAGES = new Set(['/login', '/signup', '/verify', '/forgot', '/reset']);
 const AUTH_POSTS = new Set(['/verify/resend', '/reset/resend']);
@@ -194,6 +194,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContextLike, url:
   }
 
   // ---------- approved ----------
+  if (path === '/feedback') return feedbackForm(request, env.DB, me, pageCtx(request, url), now);
   const pdf = /^\/account\/proposals\/([a-f0-9]{64})\.pdf$/.exec(path);
   if (pdf) return method === 'GET' ? downloadPdf(env, me.id, pdf[1]) : json(405, { error: 'method-not-allowed' }, { Allow: 'GET' });
   if (path === '/changelog') {
@@ -208,6 +209,9 @@ async function route(request: Request, env: Env, ctx: ExecutionContextLike, url:
     if (isSharedAccount(env, me.email)) return json(403, { error: 'personal-account-required' });
     return keyMenu(request, env, me, pageCtx(request, url));
   }
+  const account = request.headers.get('X-Alichitect-Account');
+  if ((isStreamApi(path) || path === '/api/session-title' || path.startsWith('/api/agent-designs/'))
+      && account !== null && account !== String(me.id)) return needSignIn(request, url);
   if (path.startsWith('/api/agent-designs/')) {
     if (method !== 'GET') return json(405, { error: 'method-not-allowed' }, { Allow: 'GET' });
     const row = await latestDesign(env.DB, me.id, path.slice('/api/agent-designs/'.length));
@@ -224,6 +228,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContextLike, url:
       // ...(bdBriefEligible(env, me) ? { bdBrief: true } : {}),
     };
     return json(200, {
+      id: String(me.id),
       email: me.email,
       name: me.name,
       role: me.role,
@@ -240,7 +245,6 @@ async function route(request: Request, env: Env, ctx: ExecutionContextLike, url:
   }
   if (path === '/api/turn') return method === 'POST' ? handleTurn(request, env, ctx, me) : reject(405, 'method-not-allowed', 'use POST', { Allow: 'POST' });
   if (path === '/api/session-title') return method === 'POST' ? handleSessionTitle(request, env, me.id) : json(405, { error: 'method-not-allowed' }, { Allow: 'POST' });
-  if (path === '/api/pricing') return method === 'POST' ? handlePricing(request, env, ctx, me) : reject(405, 'method-not-allowed', 'use POST', { Allow: 'POST' });
   if (path === '/api/proposal') return method === 'POST' ? handleProposal(request, env, ctx, me) : reject(405, 'method-not-allowed', 'use POST', { Allow: 'POST' });
   // Meeting brief and business case are disabled for everyone, admins included (2026-11-10). Uncomment to restore. Their routes now fall through to not-found.
   // if (path === '/api/features/business-case' || path.startsWith('/api/features/business-case/')) {
@@ -256,16 +260,25 @@ async function route(request: Request, env: Env, ctx: ExecutionContextLike, url:
   // ---------- admin ----------
   if (path === '/admin' || path === '/admin/' || path.startsWith('/admin/')) {
     if (me.role !== 'admin') return path.startsWith('/admin/api/') || !isGet(method) ? json(403, { error: 'admins-only', message: 'Admins only' }) : redirect('/');
+    const feedback = /^\/admin\/feedback\/([0-9a-f]{32})\/(review|reopen)$/.exec(path);
+    if (feedback && method === 'POST') return reviewFeedback(env.DB, url, feedback[1], feedback[2] === 'review', now);
     if (path.startsWith('/admin/api/')) return adminApi(request, env, ctx, me, path, now);
     const m = /^\/admin\/users\/([A-Za-z0-9_-]{1,64})\/([a-z]{1,16})$/.exec(path);
     if (m && method === 'POST') return adminFormAction(env, ctx, me, m[1], m[2], now);
     if (path === '/admin/pending/deny-old' && method === 'POST') return adminDenyOld(env, me, now);
     if ((path === '/admin' || path === '/admin/') && isGet(method)) {
       const c = pageCtx(request, url);
-      const [users, audit, flash] = await Promise.all([db.listUsers(env.DB, now), db.recentAudit(env.DB, 30), adminNotice(env, request, now)]);
+      const [users, audit, flash, inbox] = await Promise.all([
+        db.listUsers(env.DB, now), db.recentAudit(env.DB, 30), adminNotice(env, request, now),
+        // Keep access requests and account administration available if inbox reads fail.
+        feedbackInbox(env.DB, url).catch(() => {
+          console.warn(JSON.stringify({ evt: 'feedback-inbox-unavailable' }));
+          return null;
+        }),
+      ]);
       // the notice is shown once: its cookie is cleared with this page
       const clear: Array<[string, string]> = flash.present ? [['Set-Cookie', cookie(FLASH_COOKIE, '', { maxAge: 0 })]] : [];
-      return html(200, adminPage(c, { me, users, audit, turnsPerDay: turnsPerDay(env), notice: flash.notice }), clear);
+      return html(200, adminPage(c, { me, users, audit, inbox, turnsPerDay: turnsPerDay(env), notice: flash.notice }), clear);
     }
     return json(404, { error: 'not-found' });
   }

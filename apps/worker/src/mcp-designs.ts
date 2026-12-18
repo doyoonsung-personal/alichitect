@@ -1,27 +1,24 @@
+import type { Lang } from '../../../packages/core/src/languages.ts';
+import { encodeSessionRequest } from '../../../packages/core/src/session-transport.ts';
 import { createMemory } from '../../../packages/core/src/prompt.ts';
 import { compactSessionTitle, needsSessionTitle, SESSION_TITLE_VERSION } from '../../../packages/core/src/session-title.ts';
 import type { ServerEvent, SessionMemory, TurnMode } from '../../../packages/core/src/types.ts';
-import type { PricingSession } from '../../../packages/core/src/solution-pricing.ts';
-import { pricingDesignKey } from '../../../packages/core/src/solution-pricing.ts';
-import { langOf } from '../../server/src/messages.ts';
 import { sha256Hex } from './crypto.ts';
 import type { UserRow } from './db.ts';
 import type { D1Database, Env, ExecutionContextLike } from './env.ts';
-import { handlePricing } from './pricing.ts';
 import { handleTurn } from './turn.ts';
 import { cachedSessionTitle } from './session-title.ts';
 
 interface Snapshot {
-  title: string; titleVersion?: number; mode: TurnMode; memory: SessionMemory; summary: string; pricing?: PricingSession;
+  title: string; titleVersion?: number; mode: TurnMode; memory: SessionMemory; summary: string;
 }
 interface Receipt {
   design_id: string; revision: number; status: 'working' | 'failed' | 'done'; snapshot: string | null;
   fingerprint: string; error: string | null; created_at: number;
 }
 export interface Inputs {
-  ask: string; requestId: string; designId?: string; revision?: number; mode?: TurnMode; lang?: 'en' | 'ko' | 'zh' | 'ja';
+  ask: string; requestId: string; designId?: string; revision?: number; mode?: TurnMode; lang?: Lang;
 }
-type Tool = 'design_solution' | 'estimate_solution';
 export class DesignError extends Error { }
 
 /** Read access always includes the owner in the predicate, including for administrators. */
@@ -42,12 +39,17 @@ export async function refreshDesignTitle(env: Env, owner: string, row: Receipt) 
     return changed.meta.changes === 1 ? { ...row, snapshot: next } : row;
   } catch { return row; } // Optional naming must never make an existing design unreadable.
 }
-export function openedDesign(row: Receipt) {
+function readSnapshot(row: Receipt): Snapshot {
   const snapshot = JSON.parse(row.snapshot!) as Snapshot;
   // Older snapshots stored the graph diff as their summary even when the model narrated the design.
   const last = snapshot.memory.turns.at(-1);
   const summary = (last?.role === 'assistant' && last.text.trim()) || snapshot.summary;
-  return { ...snapshot, summary, designId: row.design_id, revision: row.revision, updatedAt: row.created_at };
+  const { estimate: _legacyEstimate, ...memory } = snapshot.memory;
+  return { title: snapshot.title, titleVersion: snapshot.titleVersion, mode: snapshot.mode, memory, summary };
+}
+
+export function openedDesign(row: Receipt) {
+  return { ...readSnapshot(row), designId: row.design_id, revision: row.revision, updatedAt: row.created_at };
 }
 
 /** Most clients choose a mode from the tool schema. Preserve the cloud default for ambiguous new briefs. */
@@ -59,16 +61,6 @@ function initialMode(brief: string): TurnMode {
   return approval && businessStep ? 'workflow' : 'cloud';
 }
 
-function pricingLanguage(ask: string, snapshot: Snapshot, user: UserRow) {
-  const current = langOf(ask);
-  if (current !== 'en') return current;
-  // Keep a number-only answer in the language of the question that prompted it.
-  const previous = snapshot.pricing?.messages.at(-1)?.text || snapshot.memory.turns.at(-1)?.text || snapshot.title;
-  if (!/\p{L}/u.test(ask)) return langOf(previous);
-  if (user.lang === 'ko' || user.lang === 'zh' || user.lang === 'ja' || user.lang === 'en') return user.lang;
-  return langOf(previous);
-}
-
 function answer(row: Receipt, origin: string) {
   if (row.status !== 'done') throw new DesignError(row.error ?? 'This request is still running. Retry with the same requestId.');
   const d = openedDesign(row);
@@ -76,8 +68,6 @@ function answer(row: Receipt, origin: string) {
     designId: d.designId, revision: d.revision, url: origin + '/?design=' + d.designId, title: d.title,
     summary: d.summary, mode: d.mode, architecture: d.memory.graph, workflow: d.memory.workflow,
     requirements: d.memory.requirements, assumptions: d.memory.assumptions, questions: d.memory.questions,
-    estimate: d.pricing?.estimate, pricingReply: d.pricing?.messages.at(-1)?.text,
-    estimateOutdated: d.pricing ? d.pricing.designKey !== pricingDesignKey(d.memory) : undefined
   };
 }
 export async function getDesign(env: Env, user: UserRow, id: string) {
@@ -102,12 +92,12 @@ async function applyTurn(response: Response, snapshot: Snapshot): Promise<Snapsh
   if (!result) throw new DesignError('No committed design was returned.');
   return result;
 }
-export async function changeDesign(tool: Tool, args: Inputs, env: Env, ctx: ExecutionContextLike, user: UserRow,
-  runners = { turn: handleTurn, price: handlePricing }) {
-  if (args.designId ? !args.revision : args.revision !== undefined || tool === 'estimate_solution') {
+export async function changeDesign(args: Inputs, env: Env, ctx: ExecutionContextLike, user: UserRow,
+  runners = { turn: handleTurn }) {
+  if (args.designId ? !args.revision : args.revision !== undefined) {
     throw new DesignError('Supply designId and its current revision together for an existing design.');
   }
-  const fingerprint = await sha256Hex(JSON.stringify([tool, args.designId, args.revision, args.ask, args.mode, args.lang]));
+  const fingerprint = await sha256Hex(JSON.stringify(['design_solution', args.designId, args.revision, args.ask, args.mode, args.lang]));
   const now = Date.now();
   const db = env.DB;
   const receipt = () => db.prepare('SELECT * FROM mcp_revisions WHERE user_id=? AND request_id=?').bind(user.id, args.requestId).first<Receipt>();
@@ -132,29 +122,21 @@ export async function changeDesign(tool: Tool, args: Inputs, env: Env, ctx: Exec
     throw new DesignError('Another revision is in progress or already committed. Use get_design.');
   }
   try {
-    let snapshot: Snapshot = prior ? JSON.parse(prior.snapshot!) : {
+    let snapshot: Snapshot = prior ? readSnapshot(prior) : {
       memory: createMemory(), title: compactSessionTitle(args.ask),
       mode: args.mode ?? initialMode(args.ask), summary: ''
     };
     // The internal request has no user-supplied headers or credential. The normal handlers enforce admission,
     // account quota, concurrency, redaction and usage accounting for the already authenticated owner.
-    const request = (path: string, body: object) => new Request(env.ALLOWED_ORIGIN + path,
-      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    if (tool === 'design_solution') {
-      snapshot.mode = args.mode ?? snapshot.mode;
-      snapshot = await applyTurn(await runners.turn(request('/api/turn', {
-        sessionId: designId, memory: snapshot.memory,
-        ask: args.ask, mode: snapshot.mode, ...(!prior ? { generateTitle: true } : {})
-      }), env, ctx, user), snapshot);
-    } else {
-      const resp = await runners.price(request('/api/pricing', {
-        sessionId: designId, memory: snapshot.memory, ask: args.ask,
-        pricing: snapshot.pricing, lang: args.lang ?? pricingLanguage(args.ask, snapshot, user)
-      }), env, ctx, user);
-      const result = await resp.json() as { pricing?: PricingSession; code?: string; message?: string };
-      if (!resp.ok || !result.pricing) throw new DesignError((result.code ?? 'pricing-error') + ': ' + (result.message ?? 'Estimate unavailable.'));
-      snapshot.pricing = result.pricing;
-    }
+    snapshot.mode = args.mode ?? snapshot.mode;
+    const request = new Request(env.ALLOWED_ORIGIN + '/api/turn', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: encodeSessionRequest({
+        sessionId: designId, memory: snapshot.memory, ask: args.ask, mode: snapshot.mode, lang: args.lang,
+        ...(!prior ? { generateTitle: true } : {}),
+      }),
+    });
+    snapshot = await applyTurn(await runners.turn(request, env, ctx, user), snapshot);
     const updated = await db.prepare("UPDATE mcp_revisions SET status='done',snapshot=? WHERE user_id=? AND request_id=? AND status='working'")
       .bind(JSON.stringify(snapshot), user.id, args.requestId).run();
     if (updated.meta.changes !== 1) throw new DesignError('Request expired before the result could be saved.');

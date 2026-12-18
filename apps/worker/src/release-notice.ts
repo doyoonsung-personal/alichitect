@@ -2,12 +2,12 @@ import type { UserRow } from './db.ts';
 import type { Env } from './env.ts';
 import { isSharedAccount } from './env.ts';
 import { cookie, escapeHtml as e, html, json, parseCookies } from './http.ts';
-import { isLang, LANGS, t, type Lang, type StringKey } from './pages/i18n.ts';
+import { isLang, LANGS, LANG_NAMES, t, type Lang, type StringKey } from './pages/i18n.ts';
 import { footer, shell, type PageCtx } from './pages/layout.ts';
 import { appbar } from './pages/views.ts';
 
 // New entries go first. Older releases stay available at /changelog.
-const releases = [{ id: '2026-11-pricing-mcp', date: '2026-11-04', title: 'release.entry', sections: pricingAndMcp }] as const;
+const releases = [{ id: '2026-12-session-pdf', date: '2026-12-17', title: 'release.entry', sections: exportAndMcp }] as const;
 const RELEASE = releases[0].id;
 const LANGUAGE_COOKIE = 'ab_release_lang';
 
@@ -33,25 +33,18 @@ function updateLanguage(request: Request, fallback: Lang): Lang {
   return [explicit, saved, pageLang].find(isLang) ?? fallback;
 }
 
-function pricingAndMcp(lang: Lang, personal: boolean): string {
+function exportAndMcp(lang: Lang, personal: boolean): string {
   const L = (key: StringKey) => e(t(lang, key));
-  // Reserve the captured image size so opening the first example doesn't move the second control as it loads.
-  const example = (feature: 'pricing' | 'keys', alt: StringKey) => {
-    const width = feature === 'pricing' ? 610 : 890;
-    const height = feature === 'pricing' ? { en: 395, ko: 423, zh: 394, ja: 395 }[lang] : { en: 371, ko: 401, zh: 374, ja: 371 }[lang];
-    const imageLang = { en: 'en', ko: 'ko', zh: 'zh', ja: 'en' }[lang];
-    return `<details><summary>${L('release.example')}</summary>
-      <img loading="lazy" width="${width}" height="${height}" src="/updates/${feature}-${imageLang}.webp" alt="${L(alt)}"></details>`;
-  };
-  // Only localized, escaped application copy and fixed same-origin links are inserted.
-  return `<section><h3>${L('release.pricing')}</h3><p>${L('release.pricingHow')}</p>${example('pricing','release.pricingAlt')}</section>
+  const imageLang = lang === 'ko' || lang === 'zh' ? lang : 'en';
+  const height = { en: 371, ko: 401, zh: 374 }[imageLang];
+  return `<section><h3>${L('release.pdf')}</h3><p>${L('release.pdfHow')}</p></section>
     <section><h3>${L('release.mcp')}</h3><p>${L(personal ? 'release.mcpHow' : 'release.shared')}</p>
-    ${personal ? example('keys','release.keysAlt') : ''}</section>`;
+    ${personal ? '<details><summary>' + L('release.example') + '</summary><img loading="lazy" width="890" height="' + height + '" src="/updates/keys-' + imageLang + '.webp" alt="' + L('release.keysAlt') + '"></details>' : ''}</section>`;
 }
 
 function dialogContent(lang: Lang, personal: boolean): string {
   const L = (key: StringKey) => e(t(lang, key));
-  const names = { en: 'English', ko: '한국어', zh: '中文', ja: '日本語' };
+  const names = LANG_NAMES;
   return `<header><h2 id="ab-release-title">${L('release.title')}</h2>
     <button type="button" data-minimize aria-label="${L('release.minimize')}" title="${L('release.minimize')}">−</button></header>
     <div class="ab-release-language" role="group" aria-label="${L('release.language')}">

@@ -17,6 +17,7 @@ import { configFromEnv } from '../src/config.ts';
 import type { ServerConfig } from '../src/config.ts';
 import { createTurnServer } from '../src/server.ts';
 import type { ServerDeps, TurnServer } from '../src/server.ts';
+import { LANGS } from '../../../packages/core/src/languages.ts';
 import { checkProposalRequest } from '../src/request.ts';
 import { PROPOSAL_FATAL_COPY, PROPOSAL_STATUS_COPY, proposalEndEvent } from '../src/messages.ts';
 
@@ -176,7 +177,7 @@ describe('POST /api/proposal on the local server', () => {
       assert.equal(await code(await post(base, 'x'.repeat(512 * 1024 + 1))), '413 body-too-large');
       assert.equal(await code(await post(base, '{nope')), '400 bad-json');
       assert.equal(await code(await post(base, line(proposal({ sessionId: 'bad id!' })))), '400 bad-request');
-      assert.equal(await code(await post(base, line(proposal({ lang: 'fr' as 'en' })))), '400 bad-request');
+      assert.equal(await code(await post(base, line(proposal({ lang: 'ar' as 'en' })))), '400 bad-request');
       assert.equal(await code(await post(base, line(proposal({ title: 'x'.repeat(161) })))), '400 bad-request');
       assert.equal(await code(await post(base, line(proposal({ customer: 'y'.repeat(81) })))), '400 bad-request');
       assert.equal(await code(await post(base, line({ ...proposal(), memory: null }))), '400 bad-request');
@@ -204,6 +205,9 @@ describe('POST /api/proposal on the local server', () => {
       const first = await fetch(`${base}/api/proposal`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN }, body: line(proposal()), signal: ac.signal });
       const reader = first.body!.getReader();
       await reader.read();
+      const same = await post(base, line(proposal()));
+      assert.equal(same.status, 409);
+      assert.equal((await same.json()).code, 'session-busy');
       const second = await post(base, line(proposal({ sessionId: 'other' })));
       assert.equal(second.status, 429);
       assert.equal(((await second.json()) as { code: string }).code, 'server-busy');
@@ -312,7 +316,7 @@ describe('POST /api/proposal on the local server', () => {
 
 describe('checkProposalRequest and the end event', () => {
   test('a fresh copy from known fields; cover fields default to empty; limits in code points', () => {
-    const r = checkProposalRequest({ ...proposal(), extra: 'x', __proto__: { polluted: true } });
+    const r = checkProposalRequest({ ...proposal(), pricing: { invalidLegacyAttachment: true }, extra: 'x', __proto__: { polluted: true } });
     assert.ok(r.ok);
     if (!r.ok) return;
     assert.deepEqual(Object.keys(r.value).sort(), ['customer', 'lang', 'memory', 'sessionId', 'title']);
@@ -323,12 +327,12 @@ describe('checkProposalRequest and the end event', () => {
     assert.ok(!bad.ok && /customer/.test(bad.message));
     const lang = checkProposalRequest({ ...proposal(), lang: 'EN' });
     assert.ok(!lang.ok && /lang/.test(lang.message));
-    for (const lang of ['en', 'ko', 'zh', 'ja'] as const) {
+    for (const lang of LANGS) {
       const checked = checkProposalRequest(proposal({ lang }));
       assert.ok(checked.ok);
       assert.equal(checked.value.lang, lang);
     }
-    for (const lang of ['fr', 'JA', 'ja-JP', '', null]) {
+    for (const lang of ['ar', 'JA', 'ja-JP', '', null]) {
       const checked = checkProposalRequest({ ...proposal(), lang });
       assert.ok(!checked.ok && /lang/.test(checked.message));
     }

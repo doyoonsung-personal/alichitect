@@ -4,8 +4,6 @@ import { createMemory } from '../../../packages/core/src/prompt.ts';
 import { checkTurnRequest, LIMITS } from '../src/request.ts';
 import { compactTurnMemory } from '../src/turn.ts';
 import type { SessionMemory } from '../../../packages/core/src/types.ts';
-import { ESTIMATE_LIMITS } from '../../../packages/core/src/workflow-estimate-limits.ts';
-import type { VideoEstimateSettings } from '../../../packages/core/src/workflow-estimate.ts';
 
 const request = (memory = createMemory(), mode?: unknown) => ({ sessionId: 's', ask: 'Design', memory, ...(mode === undefined ? {} : { mode }) });
 
@@ -40,40 +38,23 @@ test('workflow parser round trips all settings, independently parses tombstones 
   const memory = dual();
   const r = checkTurnRequest(request(memory, 'workflow'));
   assert.ok(r.ok);
-  assert.deepEqual(r.value.memory, memory);
+  const { estimate: _legacy, ...design } = memory;
+  assert.deepEqual(r.value.memory, design);
   const raw: any = structuredClone(memory);
   raw.workflow.nodes.start.provider = 'hidden';
   raw.estimate.steps.start.model = 'hidden';
   const clean = checkTurnRequest(request(raw));
   assert.ok(clean.ok);
-  assert.deepEqual(clean.value.memory, memory);
+  assert.deepEqual(clean.value.memory, design);
 });
 
-test('admission retains video settings within global limits, including estimator-rounded seconds', () => {
-  for (const clipSeconds of [0, 1, 2.1, 15, ESTIMATE_LIMITS.clipSeconds]) for (const resolution of ESTIMATE_LIMITS.resolutions) {
-    const memory = dual();
-    memory.workflow!.nodes.start = { id: 'start', kind: 'ai', label: 'Video', task: 'create', ai: 'wan3.0-video' };
-    const settings: VideoEstimateSettings = { steps: { start: { clipSeconds, resolution, inTokens: 5, thinking: false } } };
-    memory.estimate = settings;
-    const before = structuredClone(memory), parsed = checkTurnRequest(request(memory, 'workflow'));
-    assert.ok(parsed.ok);
-    assert.deepEqual(parsed.value.memory.estimate, settings);
-    assert.deepEqual(memory, before);
-  }
-});
-
-test('admission drops invalid video values independently without rejecting the request', () => {
-  for (const [field, invalid] of [
-    ['clipSeconds', [-1, ESTIMATE_LIMITS.clipSeconds + 1, NaN, Infinity, '15', null, true, {}]],
-    ['resolution', [-1, 0, 481, 720.5, 2160, NaN, Infinity, '720', null, true, {}]],
-  ] as const) for (const value of invalid) {
-    const step = { clipSeconds: 15, resolution: 720, outTokens: 9, [field]: value };
-    const parsed = checkTurnRequest({ ...request(dual(), 'workflow'), memory: { ...dual(), estimate: { steps: { start: step } } } });
-    assert.ok(parsed.ok, `${field}: ${String(value)}`);
-    const expected = { ...step };
-    delete expected[field];
-    assert.deepEqual(parsed.value.memory.estimate, { steps: { start: expected } });
-  }
+test('admission ignores obsolete calculation settings from a saved workflow', () => {
+  const memory = dual();
+  const raw = { ...memory, estimate: { steps: JSON.parse('{"__proto__": {"cost": 12}}') } };
+  const parsed = checkTurnRequest(request(raw, 'workflow'));
+  assert.ok(parsed.ok);
+  assert.equal(parsed.value.memory.estimate, undefined);
+  assert.deepEqual(parsed.value.memory.workflowSettings, memory.workflowSettings);
 });
 
 test('workflow parser rejects bad shapes, prototype keys and oversized documents', () => {
@@ -85,7 +66,6 @@ test('workflow parser rejects bad shapes, prototype keys and oversized documents
     (m: any) => m.workflow.nodes.start.label = 'x'.repeat(401),
     (m: any) => m.workflowSettings.approvalOn = ['unknown'],
     (m: any) => m.workflowTombstones = Array(81).fill(m.workflowTombstones[0]),
-    (m: any) => m.estimate.steps = JSON.parse('{"__proto__":{}}'),
     (m: any) => m.workflow.nodes = Object.fromEntries(Array.from({ length: 41 }, (_, i) => ['n-' + i, { id: 'n-' + i, kind: 'end', label: '' }])),
     (m: any) => m.workflow.edges = Object.fromEntries(Array.from({ length: 61 }, (_, i) => ['e-' + i, { id: 'e-' + i, from: 'a', to: 'b' }])),
     (m: any) => m.workflow.groups = Object.fromEntries(Array.from({ length: 9 }, (_, i) => ['g-' + i, { id: 'g-' + i, over: '' }])),
@@ -111,7 +91,7 @@ test('stored workflow references resolve through the model table and catalog, in
   assert.deepEqual(valid.value.memory.workflow!.nodes.start, memory.workflow!.nodes.start);
 });
 
-test('noncanonical workflow ids are rejected in records, references, tombstones and every estimate map', () => {
+test('noncanonical workflow ids are rejected in records, references and tombstones', () => {
   for (const id of ['constructor', '__proto__', 'a--b', 'a-']) {
     const mutations: Array<(m: any) => void> = [
       (m) => m.workflow.nodes = Object.fromEntries([[id, { id, kind: 'trigger', label: 'Start' }]]),
@@ -122,9 +102,6 @@ test('noncanonical workflow ids are rejected in records, references, tombstones 
       (m) => m.workflowTombstones = [{ id, kind: 'trigger', label: 'Start' }],
       (m) => m.workflowTombstones = [{ id: 'route', from: id, to: 'start' }],
       (m) => m.workflowTombstones = [{ id, over: 'Items' }],
-      ...['steps', 'items', 'shares', 'loops', 'agents', 'guardTypes'].map((key) => (m: any) => {
-        m.estimate = { [key]: Object.fromEntries([[id, key === 'shares' || key === 'guardTypes' ? 1 : {}]]) };
-      }),
     ];
     for (const mutate of mutations) {
       const m = dual(); mutate(m);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { authHandoff, fetchAccount, loginUrl, nextResetMs, parseAccount, quotaOf, shortName } from './account.ts';
+import { accountPage, authHandoff, fetchAccount, loginUrl, nextResetMs, parseAccount, quotaOf, shortName } from './account.ts';
 import { probeHealth } from './ndjson-client.ts';
 
 const ME = { email: 'mina@example.com', name: 'Mina Park', role: 'member', status: 'approved', lang: 'en', createdAt: 1, turnsToday: 12, turnsPerDay: 60, links: { account: '/account', admin: null, signOut: '/auth/logout' } };
@@ -99,4 +99,12 @@ test('probeHealth tells the anonymous { ok: true } of the hosted Worker from a m
   assert.deepEqual(await probeHealth({ fetchImpl: f({ ok: true, other: 1 }) }), { health: null, anonymous: false });
   assert.deepEqual(await probeHealth({ fetchImpl: f({ error: 'x' }, 500) }), { health: null, anonymous: false });
   assert.deepEqual(await probeHealth({ fetchImpl: (async () => Promise.reject(new TypeError('fetch failed'))) as typeof fetch }), { health: null, anonymous: false });
+});
+
+test('account navigation carries the current app language through a nested return URL', () => {
+  assert.equal(accountPage('/account', 'bn'), '/account?lang=bn');
+  assert.equal(accountPage('/admin?lang=ja', 'de'), '/admin?lang=de');
+  const url = new URL(accountPage(loginUrl('/?design=123&lang=en'), 'pcm'), 'https://example.org');
+  assert.equal(url.searchParams.get('next'), '/?design=123&lang=en');
+  assert.equal(url.searchParams.get('lang'), 'pcm');
 });

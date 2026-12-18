@@ -4,32 +4,22 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateProposalPdf } from '../../src/export/generate.ts';
 import { nodeFontSource } from '../../src/export/fonts-node.ts';
-import { avoidRoute, catalog, generateFromState, loadDraft, logoFor, playFixture } from './node-env.ts';
+import { avoidRoute, channelRoute, catalog, generateFromState, loadDraft, logoFor, playFixture } from './node-env.ts';
 import { bigGraph } from './big.ts';
 import { HIDDEN, checkPdf } from './checks.ts';
 import { inspectPdf, pageOps } from './inspect.ts';
-import { calculateSolutionEstimate, pricingDesignKey } from '@ali/core/solution-pricing.ts';
-
-test('a proposal prints the reviewed pricing, but a changed design withholds its old figures', async () => {
+test('client PDFs omit historical prompts and legacy pricing in the local and fallback renderers', async () => {
   const state = playFixture('residency', 'en').getState();
-  state.session.pricing = { messages: [], designKey: pricingDesignKey(state.session.memory),
-    estimate: calculateSolutionEstimate({ items: [
-      { label: 'Planned servers', period: 'monthly', quantity: 1460, quantityNote: 'Two servers at 730 hours',
-        unit: 'hour', unitUsd: .23, basis: 'user', source: 'Customer agreement' },
-      { label: 'Migration assistance', period: 'one-time', quantity: 8, unit: 'hour', unitUsd: 85, basis: 'assumption', source: 'Planning input' },
-    ], assumptions: ['One migration window'], unknowns: ['Egress charge not confirmed'] }) };
-  const draft = { ...loadDraft('residency-en'), cost: 'Confirm the egress charge before choosing the migration window.' };
-  const result = await generateFromState(state, { draft });
-  const page = (await inspectPdf(result.bytes)).pages.find(p => p.text.includes('Solution price breakdown'))!;
-  const words = page.text.replace(/\s+/g, ' ');
-  assert.ok(!words.includes('One migration window'), 'internal assumptions are input to the writer');
-  for (const value of ['USD 335.8', 'USD 680', 'Customer agreement', 'Egress charge not confirmed', draft.cost]) {
-    assert.ok(words.includes(value), `missing ${value}`);
+  const last = state.session.revisions.at(-1)!;
+  state.session.title = 'PRIVATE_FIRST_ASK';
+  state.session.revisions[0].ask = state.session.title;
+  state.session.revisions.push({ ...last, status: 'stopped', ask: 'PRIVATE_STOPPED_ASK', note: 'PRIVATE_NOTE' });
+  Object.assign(state.session, { pricing: { estimate: { unknowns: ['PRIVATE_PRICE'] } } });
+  for (const draft of [null, { ...loadDraft('residency-en'), cost: 'PRIVATE_COST' }]) {
+    const { bytes, fileName } = await generateFromState(state, { draft });
+    const info = await inspectPdf(bytes);
+    assert.doesNotMatch(info.text + info.title + fileName, /PRIVATE_|Revision history|Solution price breakdown/);
   }
-  state.session.pricing.designKey += '0';
-  const stale = await inspectPdf((await generateFromState(state, { draft })).bytes);
-  assert.match(stale.text, /design changed after pricing/);
-  assert.doesNotMatch(stale.text, /USD 335\.8|USD 680|Customer agreement|Confirm the egress charge/);
 });
 
 test('English: a four-revision session makes a complete, checkable PDF', async () => {
@@ -40,11 +30,11 @@ test('English: a four-revision session makes a complete, checkable PDF', async (
   assert.deepEqual(check.problems, []);
   assert.equal(check.info.title, 'Customer portal');
   const pages = check.info.pages;
-  assert.ok(pages.length >= 8 && pages.length <= 12, `${pages.length} pages`);
+  assert.ok(pages.length >= 6 && pages.length <= 12, `${pages.length} pages`);
   assert.deepEqual([pages[0].width, pages[0].height], [595, 842], 'the cover is A4 portrait');
   assert.ok(pages[2].width > pages[2].height, 'the diagram page is landscape');
   // the order of the sections
-  const order = ['Summary', 'Architecture diagram', 'Components', 'Connections', 'Revision history'].map((h) => pages.findIndex((p) => p.text.includes(h)));
+  const order = ['Summary', 'Architecture diagram', 'Components', 'Connections'].map((h) => pages.findIndex((p) => p.text.includes(h)));
   assert.ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), `section pages in order: ${order.join(',')}`);
   assert.ok(pages[0].text.includes('AI-generated. Review with a solutions architect before you build.'));
   assert.ok(check.info.text.includes('Documentation link not yet available'), 'a product with no docs URL says so');
@@ -89,7 +79,7 @@ test('Chinese: simplified characters render with the Chinese family, and every c
   const check = await checkPdf(r.bytes, state, { title: '外卖应用后端架构方案', customer: '星河餐饮有限公司' });
   assert.deepEqual(check.problems, []);
   const text = check.info.text.replace(/\s/g, '');
-  for (const word of ['摘要', '修订历史', '连接', '组件', '星河餐饮有限公司']) assert.ok(text.includes(word), word);
+  for (const word of ['摘要', '连接', '组件', '星河餐饮有限公司']) assert.ok(text.includes(word), word);
   assert.ok(r.report.faces > 3);
 });
 
@@ -102,13 +92,13 @@ test('Japanese: kana, kanji, cover date and language metadata survive PDF genera
   assert.deepEqual(check.problems, []);
   assert.equal(check.info.lang, 'ja');
   const text = check.info.text.replace(/\s/g, '');
-  for (const word of [title, customer, '2026年10月31日', '構成要素', 'リビジョン履歴']) assert.ok(text.includes(word), word);
+  for (const word of [title, customer, '2026年10月31日', '構成要素']) assert.ok(text.includes(word), word);
   assert.ok(r.report.faces > 3);
   assert.ok(r.report.fontBytes < 2_000_000);
   assert.equal(r.fileName, '日本語の構成図-architecture-proposal-2026-10-31.pdf');
 });
 
-test('a product-need answer gets a recommendations page with dated prices and links', async () => {
+test('a product-need answer gets a recommendations page with documentation links and no prices', async () => {
   const state = playFixture('ai-agent', 'en').getState();
   const r = await generateFromState(state);
   const check = await checkPdf(r.bytes, state);
@@ -116,7 +106,7 @@ test('a product-need answer gets a recommendations page with dated prices and li
   assert.equal(check.model.mode, 'solution');
   const recPage = check.info.pages.find((p) => p.text.includes('Recommendations'))!;
   assert.ok(recPage.text.includes('Recommended') && recPage.text.includes('Optional'));
-  assert.ok(/as of 2026-10-31/.test(recPage.text.replace(/\s+/g, ' ')), 'prices carry their date');
+  assert.ok(!/as of 2026-10-31/.test(recPage.text.replace(/\s+/g, ' ')), 'catalog prices are omitted');
   assert.ok(recPage.links.length >= 3);
 });
 
@@ -127,7 +117,7 @@ test('a session with nothing drawn still exports a valid, honest document', asyn
   assert.ok(info.pages.length < 5);
   assert.ok(!info.text.includes('There is no diagram yet.'));
   assert.ok(!info.pages.some(page => page.width > page.height));
-  assert.ok(info.text.includes('This revision was not applied.'));
+  assert.ok(!info.text.includes('This revision was not applied.'));
   assert.equal(info.links.length, 0);
 });
 
@@ -156,12 +146,13 @@ test('a 25-plus-card diagram takes under 3 s from click to bytes', async () => {
   assert.ok(Math.max(...times) < 3000, `times ${times.join(', ')} ms`);
 });
 
-test('a diagram too tall for A4 at a readable scale moves to an A3 sheet instead of shrinking', async () => {
+test('an oversized architecture has an A3 overview with numbered, readable detail sheets', async () => {
   const state = playFixture('ecommerce', 'en').getState();
-  const { graph, layout } = bigGraph(state, 26);
-  const r = await generateProposalPdf({ session: state.session, graph, layout, catalog, lang: 'en', title: 'Large', customer: '', now: new Date(2026, 9, 31), fontSource: nodeFontSource(), route: avoidRoute, logo: logoFor('en') });
+  const { graph, layout } = bigGraph(state, 65);
+  const r = await generateProposalPdf({ session: state.session, graph, layout, catalog, lang: 'en', title: 'Large', customer: '', now: new Date(2026, 9, 31), fontSource: nodeFontSource(), route: channelRoute, logo: logoFor('en') });
   assert.equal(r.report.diagramPage?.size, 'A3');
-  assert.ok(r.report.diagramPage!.scale >= 0.62);
+  assert.ok(r.report.diagramPages[0].overview && r.report.diagramPages.length > 2);
+  assert.ok(r.report.diagramPages.filter(p => !p.overview).every(p => p.scale >= 0.62));
   const info = await inspectPdf(r.bytes);
   assert.deepEqual([info.pages[2].width, info.pages[2].height], [1191, 842]);
 });
@@ -175,7 +166,7 @@ test('a proposal from a revision that was finished after a content-filter stop n
     const state = playFixture(id, 'en').getState();
     const r = await generateFromState(state, { title: 'Web tier', customer: 'Acme' });
     const info = await inspectPdf(r.bytes);
-    assert.ok(info.text.includes('Revision history'), `${id}: the revision history is in the PDF`);
+    assert.ok(!info.text.includes('Revision history'), `${id}: the client PDF excludes revision history`);
     assert.doesNotMatch(info.text, hidden, `${id}: page text`);
     assert.doesNotMatch(info.title, hidden, `${id}: title`);
     assert.doesNotMatch(Buffer.from(r.bytes).toString('latin1'), hidden, `${id}: raw bytes (document information, font names)`);
@@ -195,7 +186,7 @@ test('the handoff keeps the client recommendation and the real connections witho
   const check = await checkPdf(r.bytes, state, { title: 'Customer portal', customer: 'Acme Pay Pte Ltd', draft });
   assert.deepEqual(check.problems, [], 'sections in order, every need, quote and reason present, links resolve, nothing overflows');
   const text = check.info.text;
-  assert.ok(text.includes('“customer data must stay in Singapore”'), 'a stated need quotes the customer');
+  assert.ok(text.includes('Stated in the conversation'));
   assert.ok(!text.includes('Role in this design'), "components lead with Why it's here instead");
   assert.equal((text.match(/Why it's here/g) ?? []).length, check.model.components.length, 'every component entry leads with it');
   assert.ok(text.includes('Connections'));
@@ -220,8 +211,7 @@ test("Korean, Chinese and Japanese drafts: CJK text, quotes in the customer's wo
     const r = await generateFromState(state, { title: fx, customer, draft });
     const check = await checkPdf(r.bytes, state, { title: fx, customer, draft });
     assert.deepEqual(check.problems, [], lang);
-    const quote = draft.needs.find((n) => n.quote)!.quote!;
-    assert.ok(check.info.text.replace(/\s+/g, '').includes(quote.replace(/\s+/g, '')), `${lang}: the quote is printed`);
+    assert.ok(check.model.narrative!.needs.filter(n => n.source === 'stated').every(n => !n.sourceText.includes('“')));
   }
 });
 
@@ -261,4 +251,15 @@ test('a drafted proposal names nobody: no hidden word in its text, title, bytes 
     assert.doesNotMatch(Buffer.from(r.bytes).toString('latin1'), HIDDEN, `${id}: bytes`);
     assert.doesNotMatch(r.fileName, HIDDEN);
   }
+});
+
+test('a 160-character unbroken Korean cover title fits between the logo and metadata', async () => {
+  const title = '한글제목'.repeat(40);
+  const state = playFixture('korean', 'ko').getState();
+  const pdf = await inspectPdf((await generateFromState(state, { title })).bytes);
+  const items = pdf.pages[0].items;
+  const end = items.findIndex(item => !/^[한글제목]+$/u.test(item.str));
+  const lines = items.slice(0, end);
+  assert.equal(lines.map(line => line.str).join('').replace(/\s/g, ''), title);
+  assert.ok(lines.every(line => line.y > 96 && line.y < 645 && line.x >= 47 && line.x + line.w < 548));
 });

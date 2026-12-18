@@ -3,6 +3,8 @@
 // resolves with the assembled ProposalDraft. Every other way a draft can end is a DraftError the overlay can explain.
 // Pure apart from fetch, which the caller can replace; the AbortSignal is the overlay's Stop.
 import type { NeedSource, ProposalAudience, ProposalDraft, ProposalEvent, ProposalNeed, ProposalRequest, ProposalSection } from '@ali/core/types.ts';
+import { isLang } from '@ali/core/languages.ts';
+import { encodeSessionRequest } from '@ali/core/session-transport.ts';
 import { createLineDecoder } from '../stream/ndjson-client.ts';
 import type { AppState } from '../store/types.ts';
 
@@ -28,6 +30,7 @@ export class DraftError extends Error {
 
 export interface DraftOptions {
   url?: string;
+  accountId?: string;
   fetchImpl?: typeof fetch;
   signal: AbortSignal;
   onSection?(section: ProposalSection): void;
@@ -38,8 +41,7 @@ export interface DraftOptions {
 /** The request for the session on screen: the cover fields as typed, in the UI's language. */
 export function buildProposalRequest(s: Pick<AppState, 'session' | 'lang'>, title: string, customer: string, audience?: ProposalAudience): ProposalRequest {
   return { sessionId: s.session.id, lang: s.lang, title: title.trim(), customer: customer.trim(), memory: s.session.memory,
-    ...(audience ? { audience } : {}),
-    ...(s.session.pricing ? { pricing: s.session.pricing } : {}) };
+    ...(audience ? { audience } : {}) };
 }
 
 // ---------- reading the wire ----------
@@ -56,7 +58,6 @@ export function asSection(v: unknown): ProposalSection | null {
   if (!isObj(v)) return null;
   switch (v.k) {
     case 'exec':
-    case 'cost':
       return text(v.text) ? { k: v.k, text: v.text } : null;
     case 'need':
       if (!str(v.id) || !text(v.need) || !text(v.answer) || !str(v.source) || !SOURCES.has(v.source)) return null;
@@ -85,7 +86,7 @@ export function asSection(v: unknown): ProposalSection | null {
 /** The assembled draft from a 'done' event, with every part checked so a malformed field can never break the PDF. */
 export function asDraft(v: unknown): ProposalDraft | null {
   if (!isObj(v) || !str(v.exec)) return null;
-  const lang = v.lang === 'ko' || v.lang === 'zh' || v.lang === 'ja' ? v.lang : 'en';
+  const lang = isLang(v.lang) ? v.lang : 'en';
   const needs: ProposalNeed[] = [];
   for (const n of Array.isArray(v.needs) ? v.needs : []) {
     const s = asSection({ ...(isObj(n) ? n : {}), k: 'need' });
@@ -109,7 +110,6 @@ export function asDraft(v: unknown): ProposalDraft | null {
     ...(v.audience === 'client' || v.audience === 'alibaba' ? { audience: v.audience } : {}),
     ...(Array.isArray(v.sections) ? { sections } : {}),
     exec: v.exec,
-    ...(text(v.cost) ? { cost: v.cost } : {}),
     needs,
     outcomes: (Array.isArray(v.outcomes) ? v.outcomes : []).filter((o): o is { title: string; text: string } => isObj(o) && text(o.title) && text(o.text)).map((o) => ({ title: o.title, text: o.text })),
     why,
@@ -160,10 +160,32 @@ const describe = (e: unknown): string => String((e as Error)?.message ?? e);
  * without 'done', and Stop.
  */
 export async function requestDraft(req: ProposalRequest, o: DraftOptions): Promise<ProposalDraft> {
+  const body = encodeSessionRequest(req);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fetchDraft(body, o);
+    } catch (error) {
+      if (!(error instanceof BusyResponse) || attempt >= 2) throw error;
+      await new Promise<void>((resolve, reject) => {
+        if (o.signal.aborted) { reject(aborted()); return; }
+        const stop = () => { clearTimeout(timer); reject(aborted()); };
+        const timer = setTimeout(() => {
+          o.signal.removeEventListener('abort', stop);
+          resolve();
+        }, 500 * (attempt + 1));
+        o.signal.addEventListener('abort', stop, { once: true });
+      });
+    }
+  }
+}
+
+class BusyResponse extends DraftError {}
+
+async function fetchDraft(body: string, o: DraftOptions): Promise<ProposalDraft> {
   const f = o.fetchImpl ?? fetch;
   let res: Response;
   try {
-    res = await f(o.url ?? '/api/proposal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req), signal: o.signal });
+    res = await f(o.url ?? '/api/proposal', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(o.accountId ? { 'X-Alichitect-Account': o.accountId } : {}) }, body, signal: o.signal });
   } catch (e) {
     if (isAbort(e) || o.signal.aborted) throw aborted();
     throw new DraftError('network', 'network', describe(e), true);
@@ -181,6 +203,7 @@ export async function requestDraft(req: ProposalRequest, o: DraftOptions): Promi
     } catch {
       ev = null;
     }
+    if (res.status === 409 && ev?.type === 'fatal' && (ev.code === 'user-busy' || ev.code === 'session-busy')) throw new BusyResponse('fatal', ev.code, ev.message, ev.retryable);
     if (ev?.type === 'fatal') throw new DraftError('fatal', ev.code, ev.message, ev.retryable);
     throw new DraftError('fatal', `http-${res.status}`, '', res.status >= 500 || res.status === 429);
   }

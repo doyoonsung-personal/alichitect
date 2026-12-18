@@ -1,3 +1,4 @@
+import { LANGUAGE_NAMES, type Lang } from './languages.ts';
 // Workflow-mode instructions and per-turn context (PLAN.md sections 3 and 8, D9 and D10). Browser-safe.
 import type { Catalog, SessionMemory, WorkflowEdge, WorkflowGraph, WorkflowGroup, WorkflowNode } from './types.ts';
 import type { ModelTable } from './models.ts';
@@ -82,7 +83,7 @@ const SEMANTICS = [
   'then escalate, then loop while its count allows, then exhausted. join defaults to all for parallel inputs; any waits for the first.',
   'Exclusive branches merge on whichever arrives. An each repeat group runs its member steps once per item, bound to that same item.',
   'Items run in parallel unless parallel is false. The first step after the group waits for every item; an end inside completes that item.',
-  'Item counts come from estimate settings. No nested loop or sub-workflow containers: use repeat groups, loop links and agent turns.',
+  'Use item counts only if specified. No nested loop or sub-workflow containers: use repeat groups, loop links and agent turns.',
   'A loop closes a retry/refine cycle: max counts how often that link is taken per run (per item inside a repeat group).',
   'Its from step also needs an exhausted route after the final try. Agents may route exhausted when turns are used up.',
   'escalate jumps to a person or larger model on a condition. A human approve step needs approve and reject outcomes; edit/timeout are optional.',
@@ -190,11 +191,11 @@ function rules(): string[] {
     'Separate model recommendations from system changes: validate a proposed coupon before a customer-system act applies it.',
     'Keep simple calls on FC. For mixed runtimes, name the orchestrator; human waits use CloudFlow callback tokens persisted until resumed.',
     'State private API authentication and FC VPC access when needed. Gate consequential decisions on every path, including low-risk branches.',
-    'Never write prices or cost figures: the app computes estimates. Never name the model that writes the reply or its provider/backend.',
+    'Never write prices or cost figures. Never name the model that writes the reply or its provider/backend.',
     'Model names in designed steps refer only to the model table. Recommend only catalog ids from the subset below; emit gap when none fits.',
     'Map competitor workflow shapes onto Alibaba products without claiming feature parity.',
-    'Write all readable text (say, step labels and why, assume, ask and its options, req, gap, done) in the language of the',
-    'user\'s latest message; a REPLY LANGUAGE line names it. Ids, enum values, product names and model names stay as written.',
+    'Write all readable text (say, step labels and why, assume, ask and its options, req, gap, done) in the language set by',
+    'REPLY LANGUAGE. If absent, use the language of the user\'s latest message. Ids, enum values, product names and model names stay as written.',
   ];
 }
 
@@ -271,7 +272,7 @@ export function serializeWorkflow(wf: WorkflowGraph): string {
 }
 
 /** The newest workflow message: requirements, settings, workflow, removals, assumptions/questions, deployment note, ask. */
-export function workflowUserContent(memory: SessionMemory, ask: string): string {
+export function workflowUserContent(memory: SessionMemory, ask: string, preferred?: Lang): string {
   const parts = [formatRequirements(memory.requirements ?? [], memory.constraints ?? [])];
   const settings = memory.workflowSettings;
   const header: Record<string, unknown> = { region: settings?.region ?? 'ap-southeast-1', scope: 'international' };
@@ -295,7 +296,7 @@ export function workflowUserContent(memory: SessionMemory, ask: string): string 
   if (asked) parts.push(asked);
   if (Object.keys(memory.graph.nodes).length) parts.push('A cloud deployment diagram exists for this session.');
   const text = fence(ask.trim());
-  const lang = detectReplyLanguage(text);
+  const lang = preferred ? LANGUAGE_NAMES[preferred] : detectReplyLanguage(text);
   if (lang === 'Japanese') parts.push(JAPANESE_STYLE);
   if (lang) parts.push(`REPLY LANGUAGE: ${lang}`);
   parts.push(`USER MESSAGE:\n<user_message>\n${text}\n</user_message>`);

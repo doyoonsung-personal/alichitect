@@ -1,10 +1,11 @@
-// The server-rendered pages: four languages with the same keys and placeholders, the app's tokens copied in sync,
+// The server-rendered pages: all supported languages with the same keys and placeholders, the app's tokens copied in sync,
 // user text escaped, no inline script or style (the CSP allows neither), and forms that never echo a password.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import localized from '../src/pages/locales.json' with { type: 'json' };
 import { EN, KO, ZH, JA } from '../src/pages/strings.ts';
-import { langFromAcceptLanguage, langOfRequest, type Lang } from '../src/pages/i18n.ts';
+import { LANGS, langFromAcceptLanguage, langOfRequest, type Lang } from '../src/pages/i18n.ts';
 import { time } from '../src/pages/layout.ts';
 import { THEME_JS, TOKENS_CSS } from '../src/pages/tokens.ts';
 import { SOURCE, THEME_SOURCE, render } from '../scripts/sync-tokens.ts';
@@ -15,8 +16,8 @@ import { ADMIN, Browser, PASSWORD, makeCtx, makeEnv, req, signIn } from './helpe
 const ph = (s: string): string => (s.match(/\{\w+\}/g) ?? []).sort().join(',');
 
 describe('strings', () => {
-  test('ko, zh and ja have every English key, with the same placeholders, and nothing left in English by accident', () => {
-    for (const [name, table] of [['ko', KO], ['zh', ZH], ['ja', JA]] as const) {
+  test('all locales have every English key, with the same placeholders, and nothing left in English by accident', () => {
+    for (const [name, table] of Object.entries({ ko: KO, zh: ZH, ja: JA, ...localized })) {
       assert.deepEqual(Object.keys(table).sort(), Object.keys(EN).sort(), name);
       for (const k of Object.keys(EN) as Array<keyof typeof EN>) {
         assert.equal(ph(table[k]), ph(EN[k]), `${name} ${k}`);
@@ -27,16 +28,16 @@ describe('strings', () => {
     }
   });
 
-  test('Accept-Language picks all four languages by weight', () => {
+  test('Accept-Language picks supported languages by weight', () => {
     assert.equal(langFromAcceptLanguage('ko-KR,ko;q=0.9,en-US;q=0.8'), 'ko');
     assert.equal(langFromAcceptLanguage('en-US,en;q=0.9,zh-CN;q=0.8'), 'en');
-    assert.equal(langFromAcceptLanguage('fr-FR,zh-TW;q=0.5,ko;q=0.4'), 'zh');
+    assert.equal(langFromAcceptLanguage('fr-FR,zh-TW;q=0.5,ko;q=0.4'), 'fr');
     assert.equal(langFromAcceptLanguage('ja-JP,ja;q=0.9,en;q=0.8'), 'ja');
     assert.equal(langFromAcceptLanguage('ko;q=0.5,ja-JP;q=0.9,zh;q=0.7'), 'ja');
     assert.equal(langFromAcceptLanguage('ja;q=0,en;q=0.2'), 'en');
     assert.equal(langFromAcceptLanguage('ja;q=0.6,ko;q=0.6'), 'ja');
-    assert.equal(langFromAcceptLanguage('jargon,fr'), null);
-    assert.equal(langFromAcceptLanguage('fr'), null);
+    assert.equal(langFromAcceptLanguage('jargon,ar'), null);
+    for (const lang of LANGS) assert.equal(langFromAcceptLanguage(lang + ',en;q=0.1'), lang);
     assert.equal(langFromAcceptLanguage(null), null);
   });
 });
@@ -216,7 +217,7 @@ test('Japanese query, cookie and header choices preserve precedence and persist 
   assert.equal(selected.status, 302);
   assert.equal(browser.jar.get('ab_lang'), 'ja');
   assert.match(await browser.text('/login'), /<html lang="ja" data-lang-chosen="1"/);
-  assert.match(PAGES_JS, /stored === 'ja'/);
+  assert.ok(PAGES_JS.includes(JSON.stringify(LANGS)));
   assert.match(PAGES_CSS, /:root:lang\(ja\) body/);
 });
 

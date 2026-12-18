@@ -1,13 +1,14 @@
-// Typed UI strings with {placeholders} and plural forms (key.one / key.other). English is the source: a key missing
-// in ko, zh or ja falls back to English, never to the raw key. Server fatal and status copy arrives localized in the
+// Typed UI strings with {placeholders} and plural forms (key.one / key.other and separate Russian few forms). English is the source: a key missing
+// in a translation falls back to English, never to the raw key. Server fatal and status copy arrives localized in the
 // stream (apps/server/src/messages.ts) and is not repeated here.
 import raw from './strings.json' with { type: 'json' };
 
-export type Lang = 'en' | 'ko' | 'zh' | 'ja';
-export const LANGS: readonly Lang[] = ['en', 'ko', 'zh', 'ja'];
+import { localeFromTag, type Lang } from '@ali/core/languages.ts';
+export { LANGS, isLang, type Lang } from '@ali/core/languages.ts';
+import localized from './locales.json' with { type: 'json' };
+import russianFew from './ru-few.json' with { type: 'json' };
 
-type Table = Record<string, string>;
-const tables: Record<Lang, Table> = { en: raw.en as Table, ko: raw.ko as Table, zh: raw.zh as Table, ja: raw.ja as Table };
+const tables: Record<Lang, Record<string, string>> = { ...localized, en: raw.en, ko: raw.ko, zh: raw.zh, ja: raw.ja };
 
 type EnKey = keyof typeof raw.en;
 type StripPlural<K extends string> = K extends `${infer B}.one` ? B : K extends `${infer B}.other` ? B : K;
@@ -16,6 +17,8 @@ export type StringKey = StripPlural<EnKey>;
 export type Vars = Record<string, string | number>;
 export type TFn = (key: StringKey, vars?: Vars) => string;
 
+// Russian counts such as 2, 3 and 22 have a separate form. Other integer plurals use .other.
+const fewForms: Partial<Record<Lang, Partial<Record<StringKey, string>>>> = { ru: russianFew };
 const rules = new Map<Lang, Intl.PluralRules>();
 function pluralRule(lang: Lang): Intl.PluralRules {
   let r = rules.get(lang);
@@ -47,8 +50,10 @@ export function t(lang: Lang, key: StringKey, vars?: Vars): string {
   if (tpl === undefined) {
     const n = vars && typeof vars.n === 'number' ? vars.n : undefined;
     if (n !== undefined) {
-      const form = pluralRule(lang).select(n) === 'one' ? 'one' : 'other';
-      tpl = lookup(lang, `${k}.${form}`) ?? lookup(lang, `${k}.other`);
+      const form = pluralRule(lang).select(n);
+      if (form === 'few') tpl = fewForms[lang]?.[key];
+      if (form === 'one') tpl = lookup(lang, k + '.one');
+      tpl ??= lookup(lang, k + '.other');
       if (tpl === undefined && lang !== 'en') {
         const enForm = pluralRule('en').select(n) === 'one' ? 'one' : 'other';
         tpl = lookup('en', `${k}.${enForm}`);
@@ -64,20 +69,12 @@ export function makeT(lang: Lang): TFn {
   return (key, vars) => t(lang, key, vars);
 }
 
-export function isLang(v: unknown): v is Lang {
-  return v === 'en' || v === 'ko' || v === 'zh' || v === 'ja';
-}
-
 /** The UI language from a navigator.language-style tag; English when unknown. */
 export function langFromTag(tag: string | undefined | null): Lang {
-  const s = (tag ?? '').toLowerCase();
-  if (s.startsWith('ko')) return 'ko';
-  if (s.startsWith('zh')) return 'zh';
-  if (s.startsWith('ja')) return 'ja';
-  return 'en';
+  return localeFromTag(tag) ?? 'en';
 }
 
-/** All string keys of a language table, for tests that compare the four languages. */
+/** All string keys of a language table, for tests that compare all languages. */
 export function keysOf(lang: Lang): string[] {
   return Object.keys(tables[lang]);
 }

@@ -71,14 +71,28 @@ describe('route gating', async () => {
     const res = await call(env, req('/api/me', { cookie: cookies.approved }));
     const text = await res.text();
     const me = JSON.parse(text) as Record<string, unknown>;
-    assert.deepEqual(Object.keys(me).sort(), ['createdAt', 'email', 'lang', 'links', 'name', 'role', 'status', 'turnsPerDay', 'turnsToday']);
+    assert.deepEqual(Object.keys(me).sort(), ['createdAt', 'email', 'id', 'lang', 'links', 'name', 'role', 'status', 'turnsPerDay', 'turnsToday']);
     assert.equal(me.email, 'approved@example.com');
     assert.equal(me.turnsPerDay, 3);
     assert.deepEqual(me.links, { account: '/account', admin: null, signOut: '/auth/logout', keys: '/account/keys' });
     assert.doesNotMatch(text, /pw_|hash|salt/);
     const admin = (await (await call(env, req('/api/me', { cookie: cookies.admin }))).json()) as Record<string, unknown>;
+    assert.equal(typeof me.id, 'string');
+    assert.notEqual(me.id, admin.id);
     assert.equal(admin.turnsPerDay, null, 'admins are unlimited');
     assert.deepEqual(admin.links, { account: '/account', admin: '/admin', signOut: '/auth/logout', keys: '/account/keys' });
+  });
+
+  test('an account switch prevents a stale page from submitting another owner’s session', async () => {
+    const me = await (await call(env, req('/api/me', { cookie: cookies.approved }))).json();
+    for (const path of ['/api/turn', '/api/proposal', '/api/session-title', '/api/agent-designs/design']) {
+      const response = await call(env, req(path, { cookie: cookies.admin,
+        method: path.startsWith('/api/agent-designs/') ? 'GET' : 'POST', type: 'application/json',
+        headers: { 'X-Alichitect-Account': me.id } }));
+      assert.equal(response.status, 401, path);
+      const result = await response.json();
+      assert.equal(result.code ?? result.error, 'signed-out', path);
+    }
   });
 
   test('/api/health: the SPA shape and no secret for signed-in users', async () => {
@@ -202,6 +216,13 @@ describe('route gating', async () => {
     assert.equal(where(res), '303 /login?signed_out=1');
     assert.match(res.headers.get('Set-Cookie') ?? '', /^__Host-ab_session=; Path=\/; Max-Age=0/);
     assert.equal((await call(env, req('/api/me', { cookie: s.cookie }))).status, 401, 'the old cookie is dead even if the browser keeps it');
+  });
+
+  test('sign-out carries only supported language choices back to login', async () => {
+    for (const lang of ['fr', 'pcm', 'invalid']) {
+      const res = await call(env, req('/auth/logout?lang=' + lang, { method: 'POST', cookie: '' }));
+      assert.equal(where(res), '303 /login?signed_out=1' + (lang === 'invalid' ? '' : '&lang=' + lang));
+    }
   });
 
   test('a misconfigured Worker fails closed', async () => {

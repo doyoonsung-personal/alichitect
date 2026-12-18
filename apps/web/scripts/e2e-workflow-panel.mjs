@@ -90,12 +90,14 @@ try {
     assert.ok(check.scroll <= check.panel + 1, name + ' horizontal overflow');
     assert.ok(check.named && check.glyphs && !check.inert && !check.noise, name);
     assert.equal(check.ids[0], 'in');
+    assert.equal(await page.$('.wf-cost, .pricing-toggle'), null);
+    assert.ok(await page.$('.workflow-settings select'), 'deployment settings remain available');
     assert.ok(!/products/i.test(check.handle));
-    for (const section of ['steps', 'mapping', 'cost']) {
+    for (const section of ['steps', 'mapping']) {
       await page.evaluate((section) => {
         const body = document.querySelector('#products-body');
         const target = document.querySelector(section === 'steps' ? '.wf-panel__steps'
-          : section === 'mapping' ? '.wf-panel__section' : '.wf-cost');
+          : '.wf-panel__section');
         body.scrollTop += target.getBoundingClientRect().top - body.getBoundingClientRect().top;
       }, section);
       const file = `${name}-${section}.png`;
@@ -132,7 +134,7 @@ try {
   assert.deepEqual(errors, []);
   // Overview sheets let reviewers inspect every requested combination in a few images.
   const review = await browser.newPage();
-  for (const section of ['steps', 'mapping', 'cost']) for (const theme of ['light', 'dark']) {
+  for (const section of ['steps', 'mapping']) for (const theme of ['light', 'dark']) {
     const selected = shots.filter((s) => s.section === section && s.name.endsWith(theme));
     await review.setViewport({ width: 1500, height: 1850, deviceScaleFactor: 1 });
     await review.setContent('<style>body{margin:0;display:grid;grid-template-columns:repeat(3,500px)}figure{margin:0}img{width:500px}</style>' +

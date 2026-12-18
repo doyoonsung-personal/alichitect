@@ -1,16 +1,13 @@
-// Saved sessions in localStorage under "ab.sessions.v1". Every read and write is wrapped, because storage can be
-// missing (private window, blocked site data), full (quota), or hold something that is not ours (corruption, an older
-// shape). The app works without it; a failed save is reported to the caller, never thrown.
 import { failedRevision } from './reducer.ts';
 import type { SessionMemory } from '@ali/core/types.ts';
 import { layoutWorkflow } from '@ali/core/workflow-layout.ts';
-import { PRICING_ASK_LIMIT, validatePricingSession } from '@ali/core/solution-pricing.ts';
 import type { WorkflowLayoutState } from '@ali/core/workflow-layout.ts';
 import type { Revision, SessionRecord, SessionSummary } from './types.ts';
 
 export const STORAGE_KEY = 'ab.sessions.v1';
-/** Newest sessions kept. */
-export const MAX_SESSIONS = 20;
+/** The original unowned key is only read on the explicitly local server. */
+export const sessionStorageKey = (scope: string): string =>
+  scope === 'local' ? STORAGE_KEY : 'ab.sessions.v2.' + encodeURIComponent(scope);
 
 export interface KeyValueStorage {
   getItem(key: string): string | null;
@@ -45,7 +42,6 @@ function validMemory(m: unknown): m is SessionMemory {
   if (wf !== undefined && (!isObj(wf) || !isObj(wf.nodes) || !isObj(wf.edges) || !isObj(wf.groups))) return false;
   if (m.workflowTombstones !== undefined && !Array.isArray(m.workflowTombstones)) return false;
   if (m.workflowSettings !== undefined && !isObj(m.workflowSettings)) return false;
-  if (m.estimate !== undefined && !isObj(m.estimate)) return false;
   const g = m.graph;
   return isObj(g) && isObj(g.groups) && isObj(g.nodes) && isObj(g.edges) && Array.isArray(g.recs);
 }
@@ -65,20 +61,12 @@ export function reviveSession(v: unknown): SessionRecord | null {
     revisions.push(r.status === 'waiting' || r.status === 'streaming' ? failedRevision(r, 'stopped', null) : r);
   }
   const workflowLayout = savedWorkflowLayout(v.workflowLayout, v.memory);
-  // An unreadable price breakdown must not make the design itself disappear from Sessions.
-  let pricing: SessionRecord['pricing'];
-  if (v.pricing) {
-    // checked against where the saved design deploys: a line priced for another region is corrected and the estimate marked stale
-    try { pricing = validatePricingSession(v.pricing, v.memory); } catch { /* preserve the rest of the session */ }
-  }
-  const pricingPending = typeof v.pricingPending === 'string' && Array.from(v.pricingPending).length <= PRICING_ASK_LIMIT
-    ? v.pricingPending : '';
+  // Estimates belong to the retired pricing features. A broken legacy estimate cannot invalidate a design.
+  const memory = { ...v.memory };
+  delete memory.estimate;
   return {
     id: v.id,
     mode: v.mode === 'workflow' ? 'workflow' : 'cloud',
-    ...(pricing ? { pricing } : {}),
-    ...(pricingPending ? { pricingPending } : {}),
-    ...(v.pricingOpen === true ? { pricingOpen: true } : {}),
     ...(workflowLayout ? { workflowLayout } : {}),
     ...(isObj(v.workflowProvenance) ? { workflowProvenance: v.workflowProvenance as SessionRecord['provenance'] } : {}),
     createdAt: typeof v.createdAt === 'number' ? v.createdAt : 0,
@@ -86,7 +74,7 @@ export function reviveSession(v: unknown): SessionRecord | null {
     title: v.title,
     ...(v.titleVersion === 1 ? { titleVersion: 1 } : {}),
     ...(typeof v.titleRetryAt === 'number' && Number.isFinite(v.titleRetryAt) ? { titleRetryAt: v.titleRetryAt } : {}),
-    memory: v.memory,
+    memory,
     revisions,
     reqPinnedIn: isObj(v.reqPinnedIn) ? (v.reqPinnedIn as Record<string, number>) : {},
     provenance: isObj(v.provenance) ? (v.provenance as SessionRecord['provenance']) : {},
@@ -125,49 +113,137 @@ function browserStorage(): KeyValueStorage | null {
   }
 }
 
+export type SaveIssue = 'unavailable' | 'conflict';
+export type SaveResult = { ok: true; version: string } | { ok: false; issue: SaveIssue };
+
+type Stored = Record<string, unknown> & SessionSummaryFields;
+interface SessionSummaryFields {
+  id: string;
+  title: string;
+  revisions: Revision[];
+  updatedAt?: number;
+}
+interface Collection {
+  entries: unknown[];
+  records: Map<string, Stored>;
+}
+interface TitleFields {
+  title: string;
+  titleVersion?: number;
+  titleRetryAt?: number;
+}
 export interface SessionStore {
   list(): SessionSummary[];
   get(id: string): SessionRecord | null;
-  /** Saves (or replaces) a session. Resolves false when nothing could be stored. Replay sessions are never saved. */
-  save(s: SessionRecord): boolean;
-  remove(id: string): void;
+  open(id: string): { record: SessionRecord; version: string } | null;
+  titleCandidates(): Array<TitleFields & { id: string; brief: string }>;
+  /** Use the version from open or the preceding save. Null allows creating a new record. */
+  save(s: SessionRecord, expectedVersion?: string | null): Promise<SaveResult>;
+  /** Title migration updates metadata only, even if another tab has committed more revisions. */
+  setTitle(id: string, expected: TitleFields, next: TitleFields): Promise<boolean>;
+  remove(id: string, expectedVersion: string): Promise<boolean>;
+}
+
+function usable(v: unknown): v is Stored {
+  return isObj(v) && typeof v.id === 'string' && !!v.id && typeof v.title === 'string' &&
+    validMemory(v.memory) && Array.isArray(v.revisions) && v.revisions.every(validRevision);
+}
+function versionOf(entry: Stored): string {
+  if (typeof entry.storageVersion === 'string') return entry.storageVersion;
+  const snapshot = { ...entry };
+  delete snapshot.titleVersion;
+  delete snapshot.titleRetryAt;
+  return 'legacy:' + JSON.stringify({ ...snapshot, title: '' });
 }
 
 /**
- * The session list over a storage. On a quota error it drops the oldest sessions one at a time and retries, down to
- * the session being saved alone, so a full storage costs history, not the session you are in.
+ * Coordinated writes compare the version the editing tab opened. Browser Web Locks protect the read/compare/write
+ * cycle across tabs. The collection is parsed once per change and layout validation runs only when opening a design.
+ * Quota or write errors leave the original collection intact.
  */
-export function createSessionStore(storage: KeyValueStorage | null = browserStorage()): SessionStore {
-  const read = (): SessionRecord[] => {
+export function createSessionStore(storage: KeyValueStorage | null = browserStorage(), key = STORAGE_KEY): SessionStore {
+  let raw: string | null | undefined;
+  let cached: Collection | null;
+  const read = (): Collection | null => {
+    if (!storage) return null;
     try {
-      return parseStored(storage ? storage.getItem(STORAGE_KEY) : null);
+      const incoming = storage.getItem(key);
+      if (incoming === raw) return cached;
+      raw = incoming;
+      cached = null;
+      const v: unknown = incoming === null ? { sessions: [] } : JSON.parse(incoming);
+      if (isObj(v) && Array.isArray(v.sessions)) {
+        cached = { entries: v.sessions, records: new Map(v.sessions.filter(usable).map(entry => [entry.id, entry])) };
+      }
+      return cached;
     } catch {
-      return [];
+      return null;
     }
   };
-  const write = (sessions: SessionRecord[]): boolean => {
-    if (!storage) return false;
-    let list = sessions;
-    for (;;) {
-      try {
-        storage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, sessions: list }));
-        return true;
-      } catch {
-        if (list.length <= 1) return false;
-        list = list.slice(0, -1); // the list is newest first
-      }
+  const write = (entries: unknown[]): boolean => {
+    try {
+      storage!.setItem(key, JSON.stringify({ v: 1, sessions: entries }));
+      return true;
+    } catch {
+      return false;
     }
+  };
+  const underLock = async <T>(fn: () => T, failure: T): Promise<T> => {
+    try {
+      return typeof navigator === 'undefined' || !navigator.locks ? fn() : await navigator.locks.request(key, fn);
+    } catch {
+      return failure;
+    }
+  };
+  const unavailable: SaveResult = { ok: false, issue: 'unavailable' };
+  const open = (id: string) => {
+    const entry = read()?.records.get(id);
+    const record = entry && reviveSession(entry);
+    return record ? { record, version: versionOf(entry!) } : null;
   };
   return {
-    list: () => read().map(summaryOf),
-    get: (id) => read().find((s) => s.id === id) ?? null,
-    save(s) {
-      if (s.replayOf || !s.revisions.length) return false;
-      const rest = read().filter((x) => x.id !== s.id);
-      return write([s, ...rest].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, MAX_SESSIONS));
-    },
-    remove(id) {
-      write(read().filter((x) => x.id !== id));
-    },
+    list: () => [...(read()?.records.values() ?? [])].map(entry => ({
+      id: entry.id, title: entry.title, updatedAt: typeof entry.updatedAt === 'number' ? entry.updatedAt : 0,
+      revisions: entry.revisions.length,
+    })).sort((a, b) => b.updatedAt - a.updatedAt),
+    get: (id) => open(id)?.record ?? null,
+    open,
+    titleCandidates: () => [...(read()?.records.values() ?? [])].map(entry => ({
+      id: entry.id, title: entry.title,
+      titleVersion: typeof entry.titleVersion === 'number' ? entry.titleVersion : undefined,
+      titleRetryAt: typeof entry.titleRetryAt === 'number' ? entry.titleRetryAt : undefined,
+      brief: entry.revisions[0]?.ask || (entry.memory as SessionMemory).turns.find(turn => turn?.role === 'user')?.text || '',
+    })),
+    save: (s, expectedVersion = null) => underLock<SaveResult>(() => {
+      if (s.replayOf || !s.revisions.length) return unavailable;
+      const collection = read();
+      if (!collection) return unavailable;
+      const old = collection.records.get(s.id);
+      if ((old ? versionOf(old) : null) !== expectedVersion) return { ok: false, issue: 'conflict' };
+      const version = crypto.randomUUID();
+      const persisted = { ...s, storageVersion: version };
+      if (old?.titleVersion === 1 && s.titleVersion !== 1) {
+        persisted.title = old.title;
+        persisted.titleVersion = 1;
+      }
+      if (typeof old?.titleRetryAt === 'number' && old.title === persisted.title && !persisted.titleVersion) {
+        persisted.titleRetryAt = old.titleRetryAt;
+      }
+      if (persisted.titleVersion === 1) delete persisted.titleRetryAt;
+      const entries = old ? collection.entries.map(entry => entry === old ? persisted : entry) : [...collection.entries, persisted];
+      return write(entries) ? { ok: true, version } : unavailable;
+    }, unavailable),
+    setTitle: (id, expected, next) => underLock(() => {
+      const collection = read(), old = collection?.records.get(id);
+      if (!collection || !old || old.title !== expected.title || old.titleVersion !== expected.titleVersion ||
+          old.titleRetryAt !== expected.titleRetryAt) return false;
+      const updated = { ...old, ...next };
+      return write(collection.entries.map(entry => entry === old ? updated : entry));
+    }, false),
+    remove: (id, expectedVersion) => underLock(() => {
+      const collection = read(), old = collection?.records.get(id);
+      return !!collection && !!old && versionOf(old) === expectedVersion &&
+        write(collection.entries.filter(entry => entry !== old));
+    }, false),
   };
 }

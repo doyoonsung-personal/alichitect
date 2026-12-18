@@ -10,7 +10,6 @@ import { loadCatalog } from '../src/catalog-node.ts';
 import { assembleDraft, buildProposalMessages, capText, draftProposal, leadWithEngagement, lintSection, parseProposalLine, proposalCtx, PROPOSAL_LIMITS, regionWords } from '../src/proposal.ts';
 import type { DraftProposalOptions } from '../src/proposal.ts';
 import { PROPOSAL_KEEP_LAST, estimateProposalTokens, proposalEditorialMessages } from '../src/proposal-prompt.ts';
-import { calculateSolutionEstimate, pricingDesignKey } from '../src/solution-pricing.ts';
 import { BACKUP_MIN_MS_LEFT } from '../src/llm.ts';
 import { needsApproval } from '../src/approval.ts';
 import type { BackupCall, BackupCompleteOptions, BackupCompleteResult, BackupProvider } from '../src/llm.ts';
@@ -182,7 +181,7 @@ describe('audience-specific authored reports', () => {
     }
   });
 
-  test('region, repeat and usage changes are preserved in both evidence packs with consistent aliased references', () => {
+  test('region and repeat changes survive both evidence packs with consistent aliased references', () => {
     const req = workflowRequest();
     const baseline = String(proposalEditorialMessages(req, CAT, [])[1].content);
     req.memory.workflowSettings = { region: 'ap-northeast-1', approvalOn: ['write'] };
@@ -204,16 +203,10 @@ describe('audience-specific authored reports', () => {
     assert.notEqual(groupId, 'claude-items');
     assert.equal(workflow.steps.find((step: { id: string }) => step.id === 'draft').repeat, groupId);
     assert.equal(workflow.steps.find((step: { id: string }) => step.id === 'review').subject, 'draft');
-    assert.deepEqual(workflow.usage.items[groupId], { typical: 2, upper: 5 });
-    assert.equal(workflow.usage.runsPerMonth, 1200);
-    assert.deepEqual(workflow.usage.loops.edit, { typical: 1, upper: 2 });
-    assert.equal(workflow.usage.steps.draft.thinking, true);
     const continuation = String(buildProposalMessages(req, CAT)[1].content);
     assert.ok(continuation.includes(JSON.stringify(workflow.settings)));
     assert.ok(continuation.includes(JSON.stringify(workflow.groups[0])));
-    assert.ok(continuation.includes(JSON.stringify(workflow.usage)));
-    assert.doesNotMatch(raw + continuation, /claude-items/);
-    assert.match(continuation, /scenario settings, not confirmed customer quantities/);
+    assert.doesNotMatch(raw + continuation, /claude-items|runsPerMonth|1800/);
   });
 
   test('compact catalog evidence keeps restrictions and caveats so a service is not pitched as generally available', () => {
@@ -317,19 +310,12 @@ describe('audience-specific authored reports', () => {
     assert.equal(r.draft?.outcomes.length, 2);
   });
 
-  test('current pricing requires a qualitative cost interpretation before an authored draft is complete', () => {
-    const req = request();
-    req.pricing = { designKey: pricingDesignKey(req.memory), messages: [],
-      estimate: calculateSolutionEstimate({ items: [], assumptions: [], unknowns: ['Provider transfer charge'] }) };
+  test('obsolete estimate attachments and cost lines do not change authored completeness', () => {
+    const req = { ...request(), pricing: { estimate: { items: [] } } };
     const ctx = proposalCtx(req, CAT);
     const sections = [parseProposalLine(L.exec, ctx)!, ...CHAPTERS, parseProposalLine(L.next2, ctx)!];
-    assert.equal(assembleDraft(sections, ctx).complete, false);
-    assert.equal(assembleDraft([...sections, { k: 'cost', text: 'Confirm the provider transfer charge before choosing a migration window.' }], ctx).complete, true);
-    req.memory.requirements.push('Another application');
-    const stale = proposalCtx(req, CAT);
-    assert.equal(stale.pricing, 'stale');
-    assert.equal(assembleDraft(sections, stale).complete, true);
-    assert.equal(parseProposalLine(line({ k: 'cost', text: 'The old estimate still applies.' }), stale), null);
+    assert.equal(assembleDraft(sections, ctx).complete, true);
+    assert.equal(parseProposalLine(line({ k: 'cost', text: 'The old estimate still applies.' }), ctx), null);
   });
 });
 
@@ -702,7 +688,19 @@ describe('buildProposalMessages', () => {
     assert.match(ja, /です・ます体/);
     assert.match(ja, /120 Japanese characters/);
     assert.match(ja, /names in Latin script/);
-    assert.match(ja, /US dollars/);
+  });
+
+  test('both passes retain the same middle correction under history pressure', () => {
+    const m = memory();
+    const correction = 'Actually, Seoul is the only permitted data location.';
+    m.turns = Array.from({ length: 80 }, (_, i) => ({
+      role: i % 2 ? 'assistant' : 'user', text: i === 24 ? correction : `message ${i} ` + '한국어 '.repeat(370),
+    }));
+    const req = request({ memory: m });
+    const initial = String(buildProposalMessages(req, CAT)[1].content);
+    const editorial = JSON.parse(String(proposalEditorialMessages(req, CAT, PRODUCTS)[1].content));
+    assert.match(initial, /Seoul is the only permitted data location/);
+    assert.deepEqual(editorial.requests, initial.split('\n').filter(line => line.startsWith('[Customer message ')));
   });
 
   test('a long history is trimmed from the middle: the first customer message and the last six entries stay', () => {
@@ -722,31 +720,15 @@ describe('buildProposalMessages', () => {
 // ---------- drafting ----------
 
 describe('draftProposal', () => {
-  test('a current price review informs the authored cost analysis, while old figures and private reasoning stay out', async () => {
-    const req = request();
-    const estimate = calculateSolutionEstimate({ items: [{ label: 'Migration labour', period: 'one-time',
-      quantity: 8, unit: 'hour', unitUsd: 85, basis: 'user', source: 'Customer planning rate' }],
-      assumptions: ['One transition window'], unknowns: ['Provider egress charges'] });
-    req.pricing = { designKey: pricingDesignKey(req.memory), estimate, messages: [{ role: 'user', text: 'We need one transition window.' }] };
-    const cost = 'The transfer charge is still open. Confirm the provider fee before choosing the migration window.';
-    const body = chunk({ reasoning_content: 'Private reasoning must not appear on the wire.' }) +
-      sseOf([L.exec, line({ k: 'cost', text: 'The project costs $9943.' }), line({ k: 'cost', text: cost })].join('\n'));
+  test('obsolete estimates stay out of the writer and a complete draft needs only one model call', async () => {
+    const req = { ...request(), pricing: { estimate: { items: [{ label: 'Migration labour', amountUsd: 9943 }] },
+      messages: [{ role: 'user', text: 'Old pricing conversation' }] } };
     const calls: Call[] = [];
-    const run = await draftProposal(req, CAT, opts(fakeFetch([c => streamResponse(c, body), ok(FULL.slice(1))], calls)));
-    assert.equal(run.draft?.cost, cost);
+    const run = await draftProposal(req, CAT, opts(fakeFetch([ok([L.exec, ...CHAPTERS.map(line), L.next2])], calls)));
     assert.equal(run.draft?.complete, true);
-    assert.deepEqual(calls.map(c => [c.body.model, c.body.enable_thinking, c.body.thinking_budget]),
-      [['qwen4-max', true, PROPOSAL_LIMITS.thinkingBudget], ['qwen4-max', true, PROPOSAL_LIMITS.thinkingBudget]]);
-    assert.ok(lastUser(calls[1]).includes(cost));
-    assert.equal(run.stats.lint.price, 1);
-    assert.doesNotMatch(JSON.stringify(run.draft), /Private reasoning|9943/);
-    assert.match(lastUser(calls[0]), /Migration labour/);
-    assert.match(lastUser(calls[0]), /Provider egress charges/);
-    req.memory.requirements.push('A second application server is required.');
-    const stale = String(buildProposalMessages(req, CAT)[1].content);
-    assert.match(stale, /earlier design/);
-    assert.doesNotMatch(stale, /Migration labour|Provider egress charges/);
-    assert.equal(parseProposalLine(line({ k: 'cost', text: cost }), proposalCtx(req, CAT)), null);
+    assert.equal(run.draft?.cost, undefined);
+    assert.equal(calls.length, 1);
+    assert.doesNotMatch(lastUser(calls[0]), /Migration labour|9943|Old pricing conversation/);
   });
   test('happy path: one high-reasoning qwen4-max call; sections stream out in order as their lines complete', async () => {
     const calls: Call[] = [];
@@ -1160,7 +1142,7 @@ test('only the design model ids may be named; workflow vocabulary is relaxed onl
   }
 });
 
-test('workflow prompt has steps, attachments, runtime products and generated-table instructions', () => {
+test('workflow prompt has steps, attachments, runtime products and grounding instructions', () => {
   const req = workflowRequest(true);
   const ctx = proposalCtx(req, CAT);
   assert.deepEqual(ctx.products, [...PRODUCTS, 'eventbridge', 'model-studio', 'fc', 'tablestore']);
@@ -1169,7 +1151,7 @@ test('workflow prompt has steps, attachments, runtime products and generated-tab
   assert.match(text, /"ai":"qwen3.5-plus"/);
   assert.match(text, /"on":"draft"/);
   assert.match(text, /Write no cost figures/);
-  assert.match(text, /saved solution-estimate table when one exists/);
+  assert.match(text, /Omit prices, estimates, budgets and monetary figures/);
   assert.match(text, /critical path and the meaningful review or system handoff/);
   assert.doesNotMatch(text, /This is workflow-only/);
 });
@@ -1362,7 +1344,7 @@ describe('Japanese proposal grounding', () => {
   });
   test('Japanese copied price labels and unsupported budget vocabulary are blocked with negative controls', () => {
     for(const label of ['料金','価格','単価']) assert.equal(lintSection(section(label+'：個別確認'),ctx())?.rule,'price',label);
-    const noPrice={...ctx(),authored:false,hasPrice:false,pricing:'none' as const};
+    const noPrice={...ctx(),authored:false,hasPrice:false};
     for(const text of ['料金を確認します。','予算を確認します。','見積もりを作成します。','月額費用を確認します。']) assert.equal(lintSection(section(text),noPrice)?.rule,'price',text);
     assert.equal(lintSection(section('運用負担を確認します。'),noPrice),null);
     assert.equal(lintSection(section('見積もりを確認します。'),{...ctx(),hasPrice:true}),null);

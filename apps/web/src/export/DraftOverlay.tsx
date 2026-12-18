@@ -5,6 +5,7 @@
 import { useEffect, useId, useRef } from 'react';
 import type { KeyboardEvent, ReactElement, RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { useAppState } from '../store/react.tsx';
 import { Icon } from '../shell/Icon.tsx';
 import { DownloadIcon } from './DownloadIcon.tsx';
 import type { Lang } from '../i18n/t.ts';
@@ -55,8 +56,9 @@ export function errorMessage(e: FlowError, xt: XT): string {
   return xt('overlay.unavailable');
 }
 
-export function DraftOverlay(p: DraftOverlayProps): ReactElement {
+export function DraftOverlay(p: DraftOverlayProps): ReactElement | null {
   const { flow, xt } = p;
+  const suspended = useAppState((s) => !!s.identityGuard);
   const titleId = useId();
   const hintId = useId();
   const panel = useRef<HTMLDivElement>(null);
@@ -68,6 +70,7 @@ export function DraftOverlay(p: DraftOverlayProps): ReactElement {
 
   // the workspace behind goes inert (no pointer, no Tab, hidden from screen readers) while the overlay is up
   useEffect(() => {
+    if (suspended) return;
     const root = document.getElementById('root');
     root?.setAttribute('inert', '');
     const back = p.returnFocus;
@@ -76,7 +79,7 @@ export function DraftOverlay(p: DraftOverlayProps): ReactElement {
       root?.removeAttribute('inert');
       back.current?.focus();
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [suspended, p.returnFocus]);
 
   // Stop goes away with a failure: focus moves to the first way forward instead of falling to the page. On any other
   // change of phase (Try again, the basic version, done) the button that had focus may have gone: focus returns to Stop
@@ -105,6 +108,7 @@ export function DraftOverlay(p: DraftOverlayProps): ReactElement {
   const active = activeStep(flow);
   const live = phase === 'done' ? xt('overlay.live.done') : active && !basic ? xt(STEP_LABEL[active]) : '';
 
+  if (suspended) return null;
   return createPortal(
     <div className="dov" data-phase={phase}>
       <div className="dov__scrim" aria-hidden="true" />

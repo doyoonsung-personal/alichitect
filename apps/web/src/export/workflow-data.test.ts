@@ -15,7 +15,7 @@ test('adapter retains the exact p7a data and hidden attachment mapping without c
   assert.equal(data, model.workflow);
   assert.ok(data.mapping.some((r) => r.id === 'tool-3' && r.on === 'step-3'));
   assert.ok(data.openQuestions.length >= 3);
-  assert.ok(data.cost.unpriced.length);
+  assert.ok(!('cost' in data));
   const { workflow: omitted, ...cloud } = model;
   assert.ok(omitted);
   assert.equal(workflowPdfData(cloud), null);

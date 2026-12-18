@@ -7,11 +7,9 @@ import { checkPdf } from './checks.ts';
 import { pageOps } from './inspect.ts';
 import { wt } from '../../src/export/workflow-strings.ts';
 import type { ProposalDraft } from '@ali/core/types.ts';
-import { usd } from '../../src/workflow/panel-model.ts';
 import { xt } from '../../src/export/strings.ts';
 import { makeT } from '../../src/i18n/t.ts';
 import { deploymentSource } from '@ali/core/workflow-deployment.ts';
-import { calculateSolutionEstimate, pricingDesignKey } from '@ali/core/solution-pricing.ts';
 
 test('large fragmented fanout PDF keeps group references and every connection in its printed table', async () => {
   const state = createInitialState({ lang: 'en', id: 'fanout', now: 0 });
@@ -27,28 +25,26 @@ test('large fragmented fanout PDF keeps group references and every connection in
   assert.match(table, /C\d+\s*·\s*G\d+/u, 'connection rows map bounded G markers back to exact C references');
 });
 
-test('Korean handoff shows the approval decision and priced scope without an empty Connections page or competing estimate', async () => {
+test('Korean handoff preserves the approval decision and omits legacy pricing', async () => {
   const state = createInitialState({ lang: 'ko', id: 'handoff', now: 0 });
   state.session.mode = 'workflow';
   const memory = state.session.memory;
   memory.workflow = workflowFixture(6, 'ko');
   memory.assumptions = [{ id: 'noise', text: '내부 설정 전체 목록', alt: '대체 설정' }];
-  const estimate = calculateSolutionEstimate({ items: [{ label: '검색 저장소', quantity: 1, unit: '개', period: 'monthly',
-    unitUsd: 50, basis: 'assumption', source: '검증용 단가' }], assumptions: ['내부 산정 메모'], unknowns: ['모델 사용료 미산정'] });
-  state.session.pricing = { designKey: pricingDesignKey(memory), messages: [], estimate };
+  Object.assign(state.session, { pricing: { estimate: { unknowns: ['모델 사용료 미산정'] } } });
   const draft: ProposalDraft = { lang: 'ko', complete: true, exec: '승인 전 발송을 차단하도록 제안합니다.',
-    cost: '검색 저장소가 월 비용을 결정합니다.', needs: [], outcomes: [], why: {}, tradeoffs: [], next: ['승인 거부 시 발송되지 않는지 확인합니다.'] };
+    needs: [], outcomes: [], why: {}, tradeoffs: [], next: ['승인 거부 시 발송되지 않는지 확인합니다.'] };
   const { bytes } = await generateFromState(state, { draft });
   const { info } = await checkPdf(bytes, state, { draft });
   const text = info.text.replace(/\s/g, '');
-  for (const s of [draft.exec, draft.cost!, draft.next[0], 'USD 50.00', '모델 사용료 미산정']) assert.ok(text.includes(s.replace(/\s/g, '')), s);
-  for (const s of ['내부 설정 전체 목록', '내부 산정 메모', xt('ko','summary.requirementsNone'), xt('ko','workflow.cost'), xt('ko','workflow.questions'), xt('ko','rev.heading')]) {
+  for (const s of [draft.exec, draft.next[0]]) assert.ok(text.includes(s.replace(/\s/g, '')), s);
+  for (const s of ['내부 설정 전체 목록', '내부 산정 메모', xt('ko','summary.requirementsNone'), 'USD 50.00', '모델 사용료 미산정', xt('ko','workflow.questions'), xt('ko','rev.heading')]) {
     assert.ok(!text.includes(s.replace(/\s/g, '')), s);
   }
   assert.ok(!info.pages.some(page => page.text.includes(xt('ko','conn.intro'))));
 });
 
-test('inventory cost subsection stays with its table instead of becoming an orphan at the page end', async () => {
+test('inventory workflow includes its technical details and omits cost tables', async () => {
   const state = createInitialState({ lang: 'ko', id: 'inventory-cost', now: 0 });
   state.session.mode = 'workflow';
   state.session.memory.workflow = inventoryWorkflowFixture();
@@ -57,9 +53,7 @@ test('inventory cost subsection stays with its table instead of becoming an orph
   const { bytes } = await generateFromState(state, { draft });
   const check = await checkPdf(bytes, state, { draft });
   assert.deepEqual(check.problems, []);
-  const unpriced = check.info.pages.find(page => page.text.includes(wt('ko', 'cost.unpriced')))!;
-  assert.ok(unpriced, 'unpriced cost section exists');
-  assert.ok(unpriced.text.includes('review:human'), 'its first cost row stays with the subsection heading');
+  assert.doesNotMatch(check.info.text, /review:human|USD/);
 });
 
 for (const lang of ['en', 'ko', 'zh', 'ja'] as const) for (const mixed of [false, true]) {
@@ -104,19 +98,8 @@ for (const lang of ['en', 'ko', 'zh', 'ja'] as const) for (const mixed of [false
     if (!check.model.summary.requirements.length) assert.ok(!texts.includes(xt(lang, 'summary.requirementsNone').replace(/\s/g, '')));
     assert.ok(texts.includes(wt(lang, 'diagram.connections').replace(/\s/g, '')));
     assert.equal(texts.includes(wt(lang, 'steps.heading').replace(/\s/g, '')), mixed);
-    for (const key of ['cost.coverage', 'cost.unpriced'] as const) {
-      assert.ok(texts.includes(wt(lang, key).replace(/\s/g, '')));
-    }
     assert.ok(texts.includes(lang === 'ja' ? '付属ツール3' : 'Attachedtool3'));
-    assert.ok(check.model.workflow!.cost.lines.length);
-    assert.ok(check.model.workflow!.cost.fixed.length);
-    assert.ok(texts.includes('$438.00'));
-    for (const scenario of [check.model.workflow!.cost.typical, check.model.workflow!.cost.upper]) {
-      assert.ok(scenario.perRunUsd > 0);
-      assert.notEqual(usd(scenario.perRunUsd), '$0.00');
-      assert.ok(texts.includes(usd(scenario.perRunUsd)));
-      assert.ok(texts.includes(usd(scenario.monthlyUsd)));
-    }
+    assert.doesNotMatch(texts, /\$438/);
     assert.equal((await pageOps(result.bytes, diagrams[1].page)).images, 0);
   });
 }

@@ -10,12 +10,12 @@
 import type { Env } from './env.ts';
 import { allowedOrigin, isSharedAccount, mailLogAllowed } from './env.ts';
 import { escapeHtml } from './http.ts';
-import { t } from './pages/i18n.ts';
+import { isLang, t } from './pages/i18n.ts';
 import type { Lang } from './pages/i18n.ts';
 
 type Block = { p: string; muted?: boolean } | { rows: Array<[string, string]> } | { button: string; href: string } | { code: string };
 
-export const asLang = (v: string | null | undefined): Lang => (v === 'ko' || v === 'zh' || v === 'ja' ? v : 'en');
+export const asLang = (v: string | null | undefined): Lang => isLang(v) ? v : 'en';
 
 function page(env: Env, lang: Lang, title: string, blocks: Block[]): string {
   // Japanese mail names Japanese fonts only: the shared stack would draw kanji with the Chinese or Korean fonts it lists first.

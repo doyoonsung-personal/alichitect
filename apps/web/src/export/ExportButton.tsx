@@ -1,7 +1,3 @@
-// "Export proposal": a header control that opens a small dialog (title, customer). Download writes the proposal's
-// narrative on the server (POST /api/proposal) under a modal overlay with live steps and Stop, then lays
-// out the PDF in this tab with it. The heavy code (pdfkit, fonts, router) loads while the narrative is being written.
-// When no narrative can be written, the overlay offers the basic version: the same PDF without it.
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactElement } from 'react';
 import type { ProposalAudience, ProposalDraft } from '@ali/core/types.ts';
@@ -30,11 +26,14 @@ export function ExportButton(): ReactElement {
   const store = useStore();
   const catalog = useCatalog();
   const controller = useController();
-  const busy = useAppState((s) => isStreaming(s) || s.pricingStatus === 'working');
+  const busy = useAppState(isStreaming);
+  const draftUnavailable = useAppState(s => !!s.replay || s.conn.mode === 'offline');
+  const summarizing = useAppState(s => s.session.summarizing);
   const exportable = useAppState(canExport);
   const sessionId = useAppState(selSession);
   const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState('');
+  const [customTitle, setTitle] = useState<string | null>(null);
+  const title = customTitle ?? defaultTitle(store.getState().session, xt);
   const [customer, setCustomer] = useState('');
   const [audience, setAudience] = useState<ProposalAudience>('client');
   const [phase, setPhase] = useState<Phase>('idle');
@@ -67,7 +66,7 @@ export function ExportButton(): ReactElement {
     run.current++;
     ac.current?.abort();
     setFlow(null);
-    setTitle('');
+    setTitle(null);
     setCustomer('');
     setAudience('client');
     setPhase('idle');
@@ -76,7 +75,7 @@ export function ExportButton(): ReactElement {
   }, [sessionId]);
 
   // leaving the page mid-draft aborts the request
-  useEffect(() => () => ac.current?.abort(), []);
+  useEffect(() => () => { run.current++; ac.current?.abort(); }, []);
 
   // the overlay's clock: elapsed time, and the latest line's turn to change
   const ticking = flow?.phase === 'drafting' || flow?.phase === 'layout';
@@ -109,8 +108,8 @@ export function ExportButton(): ReactElement {
 
   const toggle = (): void => {
     if (open) return close(false);
-    // the title defaults to the first ask; the person can change it before downloading
-    if (!title.trim()) setTitle(defaultTitle(store.getState().session, xt));
+    // Shared documents start with an editable neutral title.
+    if (!title.trim()) setTitle(null);
     setPhase('idle');
     setNote('');
     setOpen(true);
@@ -142,7 +141,8 @@ export function ExportButton(): ReactElement {
     try {
       const { exportProposalPdf, saveBytes } = await import('./browser.ts');
       const r = await exportProposalPdf({ state: snapshot.current ?? store.getState(), catalog, title, customer, audience, draft });
-      if (run.current !== mine) return;
+      const current = store.getState();
+      if (run.current !== mine || snapshot.current?.session.id !== current.session.id || snapshot.current?.account?.id !== current.account?.id) return;
       saveBytes(r.bytes, r.fileName);
       send({ type: 'saved', now: Date.now() });
       setTimeout(() => {
@@ -156,7 +156,7 @@ export function ExportButton(): ReactElement {
 
   const startDraft = (): void => {
     const st = store.getState();
-    if (isStreaming(st) || st.pricingStatus === 'working') return;
+    if (isStreaming(st) || st.session.summarizing) return;
     snapshot.current = st;
     const mine = ++run.current;
     ac.current?.abort();
@@ -182,6 +182,7 @@ export function ExportButton(): ReactElement {
     ac.current = mineAc;
     requestDraft(buildProposalRequest(st, title, customer, audience), {
       signal: mineAc.signal,
+      accountId: st.account?.id,
       onSection: (section) => {
         if (run.current === mine) send({ type: 'section', section, now: Date.now() });
       },
@@ -211,7 +212,13 @@ export function ExportButton(): ReactElement {
   const submit = (e: FormEvent): void => {
     e.preventDefault();
     if (phase === 'working' || flow) return;
-    startDraft();
+    const st = store.getState();
+    snapshot.current = st;
+    drafted.current = null;
+    setFlow(startFlow(Date.now(), [], st.session.memory.workflow, false, false));
+    setPhase('working');
+    setNote('');
+    void layOut(null, ++run.current);
   };
 
   const stop = (): void => {
@@ -267,7 +274,11 @@ export function ExportButton(): ReactElement {
             <legend className="xp__label">{xt('dialog.audience')}</legend>
             {(['client', 'alibaba'] as const).map(value => <label key={value} className="xp__choice">
               <input type="radio" name={`${panelId}-audience`} value={value} checked={audience === value} onChange={() => setAudience(value)} />
-              <span><strong>{xt(`dialog.audience.${value}`)}</strong><small>{xt(`dialog.audience.${value}.hint`)}</small></span>
+              <span>
+                <strong>{xt(`dialog.audience.${value}`)}</strong>
+                <small>{xt(`dialog.audience.${value}.hint`)}</small>
+                {value === 'alibaba' && audience === value && <small>{xt('rev.heading')} · {xt('rev.intro')}</small>}
+              </span>
             </label>)}
           </fieldset>
           <label className="xp__field">
@@ -282,6 +293,9 @@ export function ExportButton(): ReactElement {
             <button ref={download} type="submit" className="btn btn--primary" disabled={phase === 'working'}>
               <DownloadIcon />
               <span>{phase === 'working' ? xt('dialog.working') : xt('dialog.download')}</span>
+            </button>
+            <button type="button" className="btn btn--secondary xp__generate" disabled={phase === 'working' || summarizing || busy || draftUnavailable} onClick={startDraft}>
+              {xt('dialog.generate')}
             </button>
             <button type="button" className="btn btn--secondary" onClick={() => close(true)}>
               {xt('dialog.close')}

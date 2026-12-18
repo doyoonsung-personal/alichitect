@@ -1,0 +1,17 @@
+{
+  "workflow.card.attachments": "+{n} связанных шага",
+  "rec.connections": "{n} соединения",
+  "panel.count": "{n} продукта",
+  "rec.connectionsRemoved": "{n} соединения удалены",
+  "rec.more": "Еще {n} изменения",
+  "rec.autoFixes": "{n} исправления размещения применены правилами каталога",
+  "sessions.revisions": "{n} ревизии",
+  "panel.recs": "{n} рекомендации",
+  "panel.zone": "Зоны {z}",
+  "workflow.edge.loop": "Повтор, до {n} дополнительных проходов",
+  "workflow.fix.heading": "{n} исправления рабочего процесса применены автоматически",
+  "workflow.live.updated": "Рабочий процесс обновлен: {n} шага.",
+  "workflow.panel.count": "{n} шага",
+  "workflow.attachments.count": "Ещё {n} связанных шага",
+  "workflow.badge.turns": "До {n} запросов к модели"
+}

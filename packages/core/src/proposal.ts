@@ -26,9 +26,8 @@ import type { BackupCall, BackupGateResult, BackupProvider, BackupSkipped, Compl
 import type { Price } from './pricing.ts';
 import { normalizeKey } from './catalog.ts';
 import type { ChatMessage } from './prompt.ts';
-import { RESIDENCY_ASK, continuationMessage, customerWords, designProducts, proposalEditorialMessages, proposalMessages, regionWords } from './proposal-prompt.ts';
+import { RESIDENCY_ASK, continuationMessage, customerWords, designProducts, prepareProposalEvidence, proposalEditorialMessages, proposalMessages, regionWords } from './proposal-prompt.ts';
 import { PROPOSAL_HIDDEN as HIDDEN, proposalWorkflowIds } from './proposal-prompt.ts';
-import { pricingDesignKey } from './solution-pricing.ts';
 
 export { PROPOSAL_SYSTEM, designProducts, regionWords } from './proposal-prompt.ts';
 
@@ -92,7 +91,6 @@ export interface ProposalCtx {
   stepIds: ReadonlyMap<string, string>;
   workflow: boolean;
   workflowOnly: boolean;
-  pricing: 'none' | 'stale' | 'current';
   modelNames: string[];
   /** The customer's own messages (memory.turns role 'user', correction prefixes removed), normalised for the quote check. */
   customerText: string[];
@@ -112,20 +110,17 @@ export function proposalCtx(req: ProposalRequest, catalog: Catalog): ProposalCtx
   const memory = req.memory;
   const stepIds = proposalWorkflowIds(memory.workflow);
   const products = designProducts(memory.graph, catalog, memory.workflow);
-  const pricing = !req.pricing ? 'none' : req.pricing.designKey === pricingDesignKey(memory) ? 'current' : 'stale';
   const own = (memory.turns ?? []).filter((t) => t.role === 'user').map((t) => customerWords(t.text));
-  if (pricing === 'current') own.push(...req.pricing!.messages.filter(m => m.role === 'user').map(m => customerWords(m.text)));
   const words = own.join('\n').normalize('NFKC').toLowerCase();
   const modelNames = [...new Set(Object.values(memory.workflow?.nodes ?? {}).flatMap((n) => n.ai ? [n.ai.toLowerCase()] : []))];
   const entries = products.map((p) => catalog.byId.get(p)).filter((e): e is NonNullable<typeof e> => !!e);
   // "Elastic Compute Service (ECS)" is also written "Elastic Compute Service" and "ECS"
   const names = [...new Set(entries.flatMap((e) => [e.name, e.name.replace(/\s*\([^)]*\)$/, ''), e.short]).map((n) => n.trim()).filter((n) => Array.from(n).length >= 2))];
   return {
-    lang: req.lang === 'ko' || req.lang === 'zh' || req.lang === 'ja' ? req.lang : 'en',
+    lang: req.lang,
     audience: req.audience ?? 'client',
     authored: req.audience !== undefined,
     products,
-    pricing,
     steps: Object.values(memory.workflow?.nodes ?? {})
       .filter((n) => !n.on && n.kind !== 'trigger' && n.kind !== 'end').map((n) => stepIds.get(n.id) ?? n.id),
     stepIds,
@@ -249,11 +244,6 @@ function sanitize(raw: unknown, ctx: ProposalCtx): ProposalSection | null {
         s = { k: 'section', title, text: t, ...(points.length ? { points } : {}) };
       break;
     }
-    case 'cost': {
-      const t = text(o.text, L.exec);
-      if (ctx.pricing === 'current' && t) s = { k: 'cost', text: t };
-      break;
-    }
     case 'exec': {
       const t = text(o.text, L.exec, true);
       if (t) s = { k: 'exec', text: t };
@@ -326,7 +316,7 @@ export interface LintProblem {
   reason: string;
 }
 
-const ABSOLUTE: Record<ProposalCtx['lang'], RegExp> = {
+const ABSOLUTE: Partial<Record<ProposalCtx['lang'], RegExp>> & { en: RegExp } = {
   en: /\b(?:never|zero(?!-trust)\b|instant(?:ly)?\b|in seconds\b|guarantee[sd]?\b|eliminat\w*|always\b(?!-on)|without (?:any )?interruption|(?:every|all) components?\b|(?:does|do|will) not (?:drop|lose|go down|fail|crash|stall)\b|no (?:order|orders|downtime|risk|outage|outages|sale|sales)\b(?! (?:is |are )?(?:needed|required)))|100 ?%/i,
   ko: /제거|해소|완전히|절대|즉시|보장|없앱|원천 ?차단/,
   zh: /彻底|消除|杜绝|绝不|瞬间|不再|万无一失|百分之百|100 ?%|零(?:停机|宕机|风险|丢失|丢单|延迟|故障|中断)/,
@@ -335,7 +325,7 @@ const ABSOLUTE: Record<ProposalCtx['lang'], RegExp> = {
 const PRICE_ALWAYS = /\b(?:attached|appendix|enclosed|(?:listed|shown|see|set out|detailed) below)\b|아래(?:의|에)? ?(?:표|내용|참고)|첨부|附件|附录|见下|如下表|付録|別紙|下記(?:の)?(?:表|資料)|添付(?:された|した|の)?(?:資料|文書|ファイル|表|見積もり|提案書)/i;
 // In a workflow an agent's tools are "attached" (첨부된 도구): only an attached document or file is a cross-reference.
 const PRICE_ALWAYS_WORKFLOW = /\b(?:(?:see|as) (?:the )?attached|attached (?:document|file|table|sheet|spreadsheet|pdf|quote|quotation|price list|pricing|proposal|estimate)s?|appendix|enclosed|(?:listed|shown|see|set out|detailed) below)\b|아래(?:의|에)? ?(?:표|내용|참고)|첨부(?:된|한)? ?(?:문서|파일|자료|표|견적)|附件|附录|见下|如下表|付録|別紙|下記(?:の)?(?:表|資料)|添付(?:された|した|の)?(?:資料|文書|ファイル|表|見積もり|提案書)/i;
-// the catalog's Price line copied into a line: the PDF prints it next to its product already
+// Prices pasted from a catalog or quote are outside the design narrative.
 const PRICE_LINE = /\bPrice:|가격\s*:|价格\s*[:：]|(?:料金|価格|単価)\s*[:：]/;
 const PRICE_WORDS = /\b(?:pric(?:e|es|ed|ing)|budget\w*|monthly (?:spend|cost|bill)|estimated (?:monthly )?(?:spend|cost|budget|bill))\b|가격|요금표|예산|价格|报价|预算|料金|価格|予算|見積もり|月額(?:費用|料金)/i;
 // A requirement, regulation or compliance claim: allowed only when the customer's own words name one (in any language).
@@ -347,10 +337,10 @@ const CUSTOMER_REQUIRED = /requir|mandat|要件|義務|必須/i;
 const MODEL_NAME = /\b(?:Qwen|Llama|GPT|Mistral|Gemma|DeepSeek|Baichuan|GLM)[\w.-]*\d[\w.-]*/gi;
 // Dots inside versions are part of the id; punctuation after the final component is not.
 const WORKFLOW_MODEL_NAME = /\b(?:Qwen|Llama|GPT|Mistral|Gemma|DeepSeek|Baichuan|GLM)\w*(?:[.-]\w+)*/gi;
-const MONEY_NUMBER = String.raw`\d+(?:[.,]\d+)*`;
-const MONEY_UNIT = String.raw`(?:USD|EUR|GBP|CNY|RMB|KRW|JPY|SGD|HKD|AUD|CAD|INR|dollars?|cents?|euros?|pounds?|yuan|won|yen)`;
+const MONEY_NUMBER = String.raw`\p{Nd}+(?:[.,]\p{Nd}+)*`;
+const MONEY_UNIT = String.raw`(?:USD|EUR|GBP|CNY|RMB|KRW|JPY|SGD|HKD|AUD|CAD|INR|BRL|IDR|RUB|NGN|BDT|VND|dollars?|cents?|euros?|pounds?|yuan|won|yen)`;
 // After a spelled-out number only a word that is always money counts: "won" and "pounds" are also ordinary words.
-const MONEY_WORD_UNIT = String.raw`(?:USD|EUR|GBP|CNY|RMB|KRW|JPY|SGD|HKD|AUD|CAD|INR|dollars?|cents?|euros?|yuan|yen)`;
+const MONEY_WORD_UNIT = String.raw`(?:USD|EUR|GBP|CNY|RMB|KRW|JPY|SGD|HKD|AUD|CAD|INR|BRL|IDR|RUB|NGN|BDT|VND|dollars?|cents?|euros?|yuan|yen)`;
 const WORKFLOW_MONEY = new RegExp([
   String.raw`(?:\d+(?:[.,]\d+)*|[〇零一二三四五六七八九十百千万億兆壱弐参拾]+)\s*[万億兆]?\s*(?:円|米?ドル)`,
   String.raw`\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|`
@@ -368,6 +358,7 @@ const WORKFLOW_MONEY = new RegExp([
   String.raw`\p{Sc}\s*[+-]?\s*${MONEY_NUMBER}`,
   String.raw`\b${MONEY_UNIT}\s*${MONEY_NUMBER}`,
   String.raw`${MONEY_NUMBER}\s*(?:${MONEY_UNIT}\b|元|块|圓|円|원|달러|유로|\p{Sc})`,
+  String.raw`${MONEY_NUMBER}\s*(?:dólar(?:es)?|dollari?|roubles?|rubles?|naira|rupiah|reais|đồng|руб(?:ль|ля|лей)?\.?|रुपय[ेा]|रुपये|टाका|টাকা|রুপি|రూపాయలు)(?!\p{L})`,
   String.raw`\b(?:costs?|prices?|budget|spend|fee|charge)\s*(?:(?:is|of|are)\s*)?[:=]?\s*${MONEY_NUMBER}`,
 ].join('|'), 'iu');
 
@@ -435,7 +426,6 @@ function jargonIn(t: string, ctx: ProposalCtx, step = false): string | null {
 function fieldsOf(s: ProposalSection): string[] {
   switch (s.k) {
     case 'exec':
-    case 'cost':
     case 'why':
     case 'step':
     case 'next':
@@ -465,16 +455,16 @@ export function lintSection(s: ProposalSection, ctx: ProposalCtx): LintProblem |
   const all = fieldsOf(s).join('\n');
   if (ctx.workflow && WRITER.test(all))
     return { level: 'hard', rule: 'model', reason: 'never identify the writer or say who generated the text' };
-  if ((ctx.authored || s.k === 'section' || ctx.workflow || ctx.pricing !== 'none') && workflowMoney(s))
-    return { level: 'hard', rule: 'price', reason: 'write no monetary figures in this narrative; the app generates the estimate table' };
+  if ((ctx.authored || s.k === 'section' || ctx.workflow) && workflowMoney(s))
+    return { level: 'hard', rule: 'price', reason: 'write no monetary figures in this narrative' };
   // Promises live in exec, a need's answer, outcomes and whys. A need states the problem ("관리 부담 해소 필요"), and
   // trade-offs and next steps may say honestly what the design does not do ("confirmation is not instant").
   const claims = s.k === 'need' ? s.answer : s.k === 'tradeoff' || s.k === 'next' ? '' : all;
-  if (ABSOLUTE[ctx.lang].test(claims) || (ctx.lang !== 'en' && ABSOLUTE.en.test(claims)))
+  if (ABSOLUTE[ctx.lang]?.test(claims) || (ctx.lang !== 'en' && ABSOLUTE.en.test(claims)))
     return { level: 'hard', rule: 'absolute', reason: 'it makes an absolute promise (never, instantly, eliminates, guarantees, no order is lost); say what the design reduces or makes less likely' };
   if (PRICE_LINE.test(all)) return { level: 'hard', rule: 'price', reason: "it copies a catalog Price line, which the PDF already prints next to the product; give the business reason only" };
   if ((ctx.workflow ? PRICE_ALWAYS_WORKFLOW : PRICE_ALWAYS).test(all)) return { level: 'hard', rule: 'price', reason: 'it refers to another part of the document; every line must stand on its own' };
-  if (!ctx.hasPrice && ctx.pricing === 'none' && PRICE_WORDS.test(all))
+  if (!ctx.hasPrice && PRICE_WORDS.test(all))
     return { level: 'hard', rule: 'price', reason: 'it mentions prices or a budget; this design has no catalog price, so describe the cost shape (fixed or pay-as-you-go) without numbers' };
   const typo = misspeltName(all, ctx);
   if (typo) return { level: 'hard', rule: 'name', reason: `it writes "${typo}" for the customer's name; write ${ctx.customer} exactly` };
@@ -548,7 +538,7 @@ function createGate(): { add(s: ProposalSection): ProposalSection | null; sectio
     sections,
     add(s) {
       let key: string;
-      if (s.k === 'exec' || s.k === 'cost') key = s.k;
+      if (s.k === 'exec') key = s.k;
       else if (s.k === 'why') key = `why:${s.product}`;
       else if (s.k === 'step') key = `step:${s.id}`;
       else if (s.k === 'need') key = `need:${normalizeKey(s.need)}`;
@@ -575,12 +565,10 @@ function missingOf(sections: readonly ProposalSection[], ctx: ProposalCtx, prefe
   // recreated the boilerplate report even after a good editorial pass; legacy drafts keep their original checks.
   if (n('section') || (preferAuthored && !n('need') && !n('why') && !n('step'))) {
     if (n('section') < 2) out.push('sections');
-    if (ctx.pricing === 'current' && !n('cost')) out.push('cost');
     if (!n('next')) out.push('next');
     return out;
   }
   if (n('need') < PROPOSAL_LIMITS.needsWanted) out.push('needs');
-  if (ctx.pricing === 'current' && !n('cost')) out.push('cost');
   const steps = new Set(sections.flatMap((s) => s.k === 'step' ? [s.id] : []));
   for (const id of ctx.steps) if (!steps.has(id)) out.push(`step:${id}`);
   if (ctx.workflowOnly) return out;
@@ -598,7 +586,6 @@ function describeMissing(missing: readonly string[], sections: readonly Proposal
   const out: string[] = [];
   if (missing.includes('exec')) out.push('the exec line');
   if (missing.includes('sections')) out.push('authored section lines: add enough distinct chapters to reach at least two; use a short orienting paragraph and optional labeled points to explain the recommendation and its validation without a wall of text');
-  if (missing.includes('cost')) out.push('one cost line explaining the main driver, coverage and decision that could change the estimate, without monetary figures');
   if (missing.includes('needs')) out.push(`need lines: ${needs ? `${needs} written, add more to reach 2 to 5 in all, each a different need` : '2 to 5'}`);
   if (missing.includes('outcomes')) out.push('outcome lines: 3 or 4');
   if (whys.length) out.push(`why lines for these products, in this order: ${whys.join(', ')}`);
@@ -629,7 +616,7 @@ export function assembleDraft(sections: ProposalSection[], ctx: ProposalCtx): Pr
   const authored = ctx.authored || sections.some(s => s.k === 'section');
   for (const s of sections) {
     const clean = sanitize(s, ctx);
-    if (clean && !((authored || ctx.workflow || ctx.pricing !== 'none') && workflowMoney(clean))
+    if (clean && !((authored || ctx.workflow) && workflowMoney(clean))
       && !(clean.k === 'section' && lintSection(clean, ctx)?.level === 'hard')) gate.add(clean);
   }
   const d: ProposalDraft = { audience: ctx.audience, lang: ctx.lang, exec: '', needs: [], outcomes: [], why: {}, tradeoffs: [], next: [], complete: false };
@@ -638,7 +625,6 @@ export function assembleDraft(sections: ProposalSection[], ctx: ProposalCtx): Pr
     if (s.k === 'exec') d.exec = s.text;
     else if (s.k === 'section') (d.sections ??= []).push({ title: s.title, text: s.text,
       ...(s.points?.length ? { points: s.points.map(point => ({ ...point })) } : {}) });
-    else if (s.k === 'cost') d.cost = s.text;
     else if (s.k === 'need') d.needs.push({ id: s.id, need: s.need, source: s.source, ...(s.quote ? { quote: s.quote } : {}), answer: s.answer, products: s.products });
     else if (s.k === 'outcome') d.outcomes.push({ title: s.title, text: s.text });
     else if (s.k === 'why') d.why[s.product] = s.text;
@@ -652,7 +638,6 @@ export function assembleDraft(sections: ProposalSection[], ctx: ProposalCtx): Pr
     const stepsComplete = ctx.steps.every((id) => Object.hasOwn(d.steps!, id));
     d.complete = (ctx.workflowOnly ? !!d.exec && d.needs.length >= PROPOSAL_LIMITS.needsWanted : d.complete) && stepsComplete;
   }
-  if (ctx.pricing === 'current' && !d.cost) d.complete = false;
   if (d.sections?.length) d.complete = missingOf(gate.sections, ctx).length === 0;
   return d;
 }
@@ -741,8 +726,9 @@ export async function draftProposal(req: ProposalRequest, catalog: Catalog, o: D
   const t0 = now();
   // Every newly generated report uses the authored contract, including requests from older clients omitting audience.
   const ctx = { ...proposalCtx(req, catalog), authored: true };
-  const messages = proposalMessages(req, catalog, ctx.products);
-  const editorial = proposalEditorialMessages(req, catalog, ctx.products);
+  const evidence = prepareProposalEvidence(req, catalog, ctx.products);
+  const messages = proposalMessages(req, catalog, ctx.products, evidence);
+  const editorial = proposalEditorialMessages(req, catalog, ctx.products, evidence);
   const model = o.model ?? QWEN_HIGH_REASONING.model;
   const fallback = o.fallbackModel === undefined ? model : o.fallbackModel;
   const dog = {
@@ -874,7 +860,7 @@ export async function draftProposal(req: ProposalRequest, catalog: Catalog, o: D
   const finish = (err: ErrorCode | null): DraftProposalResult => {
     for (const s of held) {
       const slot = s.k === 'step' ? `step:${s.id}` : s.k === 'why' ? `why:${s.product}` :
-        s.k === 'exec' || s.k === 'next' || s.k === 'cost' ? s.k : `${s.k}s`;
+        s.k === 'exec' || s.k === 'next' ? s.k : `${s.k}s`;
       // a stated need is the customer's own point: kept when no accepted need carries its quote, even past the minimum
       const lostQuote = s.k === 'need' && !!s.quote && !gate.sections.some((x) => x.k === 'need' && x.quote === s.quote);
       if (!lostQuote && !missingOf(gate.sections, ctx, true).includes(slot)) continue;

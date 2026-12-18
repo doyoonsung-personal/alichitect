@@ -4,8 +4,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SessionMemory } from '@ali/core/types.ts';
-import type { PricingSession } from '@ali/core/solution-pricing.ts';
-import { pricingDesignKey } from '@ali/core/solution-pricing.ts';
 import type { SessionRecord } from '../../store/types.ts';
 import { LIMITS } from '@ali/bd-brief/types.ts';
 import { snapshotFingerprint } from '@ali/bd-brief/evidence.ts';
@@ -95,20 +93,13 @@ test('statements: bounded to LIMITS.statements keeping the most recent, each cut
   assert.ok(!snap.statements.some((s) => s.id.startsWith('rq-')));
 });
 
-test('pricing: missing without session.pricing; current copies exact figures; stale nulls them', () => {
+test('legacy estimates are ignored when capturing a design', () => {
   const memory = emptyMemory({ requirements: ['keep it cheap'] });
   const missing = buildSnapshot(makeSession({ memory }), lookups, opts);
   assert.deepEqual(missing.pricing, { status: 'missing', currency: null, monthlyUsd: null, oneTimeUsd: null, source: null });
 
-  const estimate = { currency: 'USD' as const, items: [], monthlyUsd: 4820, oneTimeUsd: 1500, assumptions: [], unknowns: [] };
-  // the SAME freshness rule export/model.ts uses: designKey vs pricingDesignKey(memory)
-  const current: PricingSession = { messages: [], estimate, designKey: pricingDesignKey(memory) };
-  const cur = buildSnapshot(makeSession({ memory, pricing: current }), lookups, opts);
-  assert.deepEqual(cur.pricing, { status: 'current', currency: 'USD', monthlyUsd: 4820, oneTimeUsd: 1500, source: 'session-pricing' });
-
-  const stale: PricingSession = { messages: [], estimate, designKey: 'price1:deadbeef:1' };
-  const st = buildSnapshot(makeSession({ memory, pricing: stale }), lookups, opts);
-  assert.deepEqual(st.pricing, { status: 'stale', currency: null, monthlyUsd: null, oneTimeUsd: null, source: null });
+  const legacy = Object.assign(makeSession({ memory }), { pricing: { estimate: { monthlyUsd: 4820 } } });
+  assert.deepEqual(buildSnapshot(legacy, lookups, opts).pricing, missing.pricing);
 });
 
 test('capturedAt is excluded from the fingerprint (transient timestamp)', () => {

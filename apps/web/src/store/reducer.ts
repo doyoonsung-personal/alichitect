@@ -1,7 +1,6 @@
 import { layoutWorkflow, tidyWorkflow } from '@ali/core/workflow-layout.ts';
 import { compactSessionTitle } from '@ali/core/session-title.ts';
-import type { PricingSession } from '@ali/core/solution-pricing.ts';
-import type { WorkflowSettings, WorkflowEstimateSettings } from '@ali/core/types.ts';
+import type { WorkflowSettings } from '@ali/core/types.ts';
 // The session store's reducer: pure, deterministic, no timers and no DOM. The controller dispatches actions with the
 // clock in them, so replays and tests are exact. One reducer owns the turn: the working raw graph (core applyOp on each
 // streamed op), the display graph (displayGraph over repairGraph), the layout (layoutGraph with the previous layout, for
@@ -62,23 +61,20 @@ export type Action =
   | { type: 'app/init'; lang: Lang; sessions: SessionSummary[]; canvas?: CanvasSize }
   | { type: 'lang/set'; lang: Lang }
   | { type: 'conn/set'; mode: ConnMode; health: Health | null; now: number }
+  | { type: 'identity/guard'; value: AppState['identityGuard'] }
   | { type: 'account/set'; account: Account | null }
   | { type: 'workflow/settings'; next: WorkflowSettings; now: number }
-  | { type: 'workflow/estimate'; next: WorkflowEstimateSettings; now: number }
   | { type: 'workflow/tidy' }
-  | { type: 'pricing/open'; open: boolean }
-  | { type: 'pricing/start'; ask?: string; now: number }
-  | { type: 'pricing/stop' }
-  | { type: 'pricing/failure'; error: string }
-  | { type: 'pricing/commit'; pricing: PricingSession; now: number }
   | { type: 'session/mode'; mode: TurnMode }
   | { type: 'session/new'; id: string; now: number }
   | { type: 'session/open'; record: SessionRecord; now: number }
-  | { type: 'sessions/list'; sessions: SessionSummary[] }
+  | { type: 'sessions/issue'; issue: AppState['storageIssue'] }
+  | { type: 'sessions/list'; sessions: SessionSummary[]; persistenceEnabled?: boolean }
   | { type: 'session/title'; id: string; previousTitle: string; title: string; titleVersion?: number; titleRetryAt?: number }
   | { type: 'turn/start'; mode?: TurnMode; intent?: 'deployment'; ask: string; now: number; replayOf?: string | null; replaceLast?: boolean }
   | { type: 'rev/discardFailed' }
   | { type: 'turn/event'; event: WireEvent; now: number }
+  | { type: 'turn/settled' }
   | { type: 'turn/flush'; now: number }
   | { type: 'turn/stop'; now: number }
   | { type: 'turn/fail'; code: string; message: string; retryable: boolean; now: number }
@@ -176,8 +172,11 @@ export function askLangTag(ask: string): string {
       return 'ko';
     case 'Chinese':
       return 'zh';
-    case 'Japanese':
-      return 'ja';
+    case 'Japanese': return 'ja';
+    case 'Hindi': return 'hi';
+    case 'Bengali': return 'bn';
+    case 'Russian': return 'ru';
+    case 'Telugu': return 'te';
     default:
       return 'en';
   }
@@ -258,34 +257,22 @@ export function reduce(state: AppState, action: Action, deps: StoreDeps): AppSta
       const mode = state.replay && action.mode !== 'replay' ? 'replay' : action.mode;
       return { ...state, conn: { mode, health: action.health, checkedAt: action.now } };
     }
+    case 'identity/guard':
+      return { ...state, identityGuard: action.value };
     case 'account/set':
       return { ...state, account: action.account };
+    case 'sessions/issue':
+      return { ...state, storageIssue: action.issue };
     case 'sessions/list':
-      return { ...state, sessions: action.sessions, sessionsVersion: state.sessionsVersion + 1 };
+      return { ...state, sessions: action.sessions, persistenceEnabled: action.persistenceEnabled ?? state.persistenceEnabled, sessionsVersion: state.sessionsVersion + 1 };
     case 'session/title':
       if (state.session.id !== action.id || state.session.title !== action.previousTitle || state.replay) return state;
       return { ...state, session: { ...state.session, title: action.title,
         titleVersion: action.titleVersion, titleRetryAt: action.titleRetryAt } };
-    case 'pricing/open':
-      return { ...state, session: { ...state.session, pricingOpen: action.open } };
-    case 'pricing/start':
-      return { ...state, pricingStatus: 'working', pricingError: undefined,
-        session: { ...state.session, pricingPending: action.ask, updatedAt: action.now } };
-    case 'pricing/stop':
-      return { ...state, pricingStatus: undefined, pricingError: undefined };
-    case 'pricing/failure':
-      return { ...state, pricingStatus: 'failed', pricingError: action.error };
-    case 'pricing/commit':
-      return { ...state, pricingStatus: undefined, pricingError: undefined,
-        session: { ...state.session, pricing: action.pricing, pricingPending: undefined, updatedAt: action.now } };
     case 'workflow/settings':
-    case 'workflow/estimate': {
       if (state.work || state.replay) return state;
-      const field = action.type === 'workflow/settings' ? 'workflowSettings' : 'estimate';
-      const next = { ...state, session: { ...state.session, updatedAt: action.now,
-        memory: { ...state.session.memory, [field]: structuredClone(action.next) } } };
-      return action.type === 'workflow/estimate' ? live(next, t(state.lang, 'workflow.live.estimate')) : next;
-    }
+      return { ...state, session: { ...state.session, updatedAt: action.now,
+        memory: { ...state.session.memory, workflowSettings: structuredClone(action.next) } } };
     case 'workflow/tidy': {
       if (state.work || state.replay) return state;
       const layout = tidyWorkflow(state.workflowDisplay.graph);
@@ -301,6 +288,7 @@ export function reduce(state: AppState, action: Action, deps: StoreDeps): AppSta
         ...createInitialState({ lang: state.lang, sessions: state.sessions, canvas: state.canvas, id: action.id, now: action.now }),
         conn: state.conn.mode === 'replay' && state.replay ? { ...state.conn, mode: state.conn.health ? 'live' : 'offline' } : state.conn,
         account: state.account,
+        identityGuard: state.identityGuard,
         sessionsVersion: state.sessionsVersion,
         ui: { ...state.ui, highlight: null, panTo: null, reveal: null, hoverCard: null, toast: null, live: null, handoff: false, composerDraft: null, panelOpen: false, focusDiagram: false },
       };
@@ -309,8 +297,6 @@ export function reduce(state: AppState, action: Action, deps: StoreDeps): AppSta
       const base: AppState = {
         ...state,
         view: 'working',
-        pricingStatus: undefined,
-        pricingError: undefined,
         session: { ...rec, mode: rec.mode ?? 'cloud' },
         workflowDisplay: workflowDisplay({ ...state, session: rec }, rec.memory.workflow ?? emptyWorkflow(), 'restore'),
         work: null,
@@ -327,6 +313,8 @@ export function reduce(state: AppState, action: Action, deps: StoreDeps): AppSta
       return discardFailed(state);
     case 'turn/event':
       return onEvent(state, action.event, action.now, deps);
+    case 'turn/settled':
+      return state.session.summarizing ? { ...state, session: { ...state.session, summarizing: false } } : state;
     case 'turn/flush':
       return flush(state, deps, action.now);
     case 'turn/stop':
@@ -687,7 +675,11 @@ function flush(state: AppState, deps: StoreDeps, now: number): AppState {
 // ---------- commit ----------
 
 function onCommit(state: AppState, work: TurnWork, ev: Extract<WireEvent, { type: 'commit' }>, now: number, deps: StoreDeps): AppState {
-  const memory = ev.memory;
+  let memory = ev.memory;
+  if ('estimate' in memory) {
+    const { estimate: _legacyEstimate, ...committed } = memory;
+    memory = committed;
+  }
   const committed = memory.graph;
   const workflow = work.mode === 'workflow';
   const beforeWorkflow = work.base.workflow ?? emptyWorkflow();

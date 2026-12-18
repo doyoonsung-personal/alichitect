@@ -1,6 +1,7 @@
 // The browser side of POST /api/turn: an incremental NDJSON reader that copes with a line split across chunks and a
 // multi-byte UTF-8 character split across chunks, and the fetch wrapper that turns every way a turn can end into one
 // result. It aborts on a new turn or on unmount through the caller's AbortSignal.
+import { encodeSessionRequest } from '@ali/core/session-transport.ts';
 import type { TurnRequest } from '@ali/core/types.ts';
 import { isHealth, parseWireEvent } from './events.ts';
 import type { Health, WireEvent } from './events.ts';
@@ -49,6 +50,7 @@ export interface PostTurnOptions {
   url?: string;
   fetchImpl?: typeof fetch;
   signal: AbortSignal;
+  accountId?: string;
   onEvent(ev: WireEvent): void;
 }
 
@@ -67,9 +69,18 @@ export async function postTurn(req: TurnRequest, o: PostTurnOptions): Promise<Tu
     else if (ev.type === 'fatal' && !end) end = { kind: 'fatal' };
     o.onEvent(ev);
   };
+  let body: string;
+  try {
+    body = encodeSessionRequest(req);
+  } catch {
+    dispatch({ type: 'fatal', code: 'http-413', message: '', retryable: false });
+    return { kind: 'fatal' };
+  }
   let res: Response;
   try {
-    res = await f(o.url ?? '/api/turn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req), signal: o.signal });
+    res = await f(o.url ?? '/api/turn', { method: 'POST', headers: {
+      'Content-Type': 'application/json', ...(o.accountId ? { 'X-Alichitect-Account': o.accountId } : {}),
+    }, body, signal: o.signal });
   } catch (e) {
     return isAbort(e) || o.signal.aborted ? { kind: 'aborted' } : { kind: 'network', reason: String((e as Error)?.message ?? e) };
   }

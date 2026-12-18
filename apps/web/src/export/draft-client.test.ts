@@ -160,7 +160,7 @@ test('a fatal mid-stream rejects with its code and message, after the sections b
 test('a JSON fatal body before streaming (quota, busy, signed out) keeps the server message', async () => {
   for (const [status, code] of [[429, 'quota-exceeded'], [409, 'user-busy'], [401, 'signed-out']] as const) {
     const body = { type: 'fatal', code, message: `server says ${code}`, retryable: false };
-    const e = await rejection(requestDraft(REQ, { signal: new AbortController().signal, fetchImpl: fetchOf(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })) }));
+    const e = await rejection(requestDraft(REQ, { signal: new AbortController().signal, fetchImpl: fetchOf(() => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })) }));
     assert.deepEqual([e.kind, e.code, e.message, e.retryable], ['fatal', code, `server says ${code}`, false]);
   }
 });
@@ -227,7 +227,7 @@ test('malformed lines and unknown kinds are skipped; the wire never needs more t
 
 test('a draft is read defensively: bad parts are dropped, never passed on to the PDF', () => {
   const d = asDraft({ lang: 'fr', exec: 'E', needs: [{ id: 'a', need: 'N', source: 'stated', answer: 'A', products: ['alb', 3] }, { id: 'b' }], outcomes: [{ title: 'T' }, { title: 'T', text: 'X' }], why: { alb: 'W', ecs: 7 }, tradeoffs: [{ text: 'R', mitigation: '' }], next: ['go', 4, ' '], complete: 'yes' });
-  assert.deepEqual(d, { lang: 'en', exec: 'E', needs: [{ id: 'a', need: 'N', source: 'stated', answer: 'A', products: ['alb'] }], outcomes: [{ title: 'T', text: 'X' }], why: { alb: 'W' }, tradeoffs: [{ text: 'R' }], next: ['go'], complete: false });
+  assert.deepEqual(d, { lang: 'fr', exec: 'E', needs: [{ id: 'a', need: 'N', source: 'stated', answer: 'A', products: ['alb'] }], outcomes: [{ title: 'T', text: 'X' }], why: { alb: 'W' }, tradeoffs: [{ text: 'R' }], next: ['go'], complete: false });
   assert.equal(asDraft(null), null);
   assert.equal(asDraft({ needs: [] }), null);
 });
@@ -248,4 +248,16 @@ test('workflow sections and step maps survive the wire; malformed fields are dis
   });
   assert.deepEqual(result.steps, { draft: section.text });
   assert.deepEqual(seen, [section]);
+});
+
+test('only an explicit HTTP busy response permits another POST', async () => {
+  for (const [status, code, expected] of [[409, 'user-busy', 3], [409, 'session-busy', 3], [409, 'conflict', 1], [503, 'user-busy', 1]] as const) {
+    let posts = 0;
+    const error = await rejection(requestDraft(REQ, { signal: new AbortController().signal, fetchImpl: async () => {
+      posts++;
+      return Response.json({ type: 'fatal', code, retryable: true }, { status });
+    } }));
+    assert.equal(error.code, code);
+    assert.equal(posts, expected);
+  }
 });

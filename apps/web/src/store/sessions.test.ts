@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STORAGE_KEY, createSessionStore, parseStored, reviveSession } from './sessions.ts';
+import { STORAGE_KEY, createSessionStore, sessionStorageKey, parseStored, reviveSession } from './sessions.ts';
 import type { KeyValueStorage } from './sessions.ts';
 import { loadFixtureFile, newStore, play } from '../test/fixtures.ts';
 import type { SessionRecord } from './types.ts';
@@ -23,11 +23,11 @@ function record(id: string, updatedAt: number, fixture = 'ha'): SessionRecord {
   return { ...store.getState().session, id, updatedAt };
 }
 
-test('save and load round-trip a session, newest first', () => {
+test('save and load round-trip a session, newest first', async () => {
   const st = memoryStorage();
   const s = createSessionStore(st);
-  assert.equal(s.save(record('a', 100)), true);
-  assert.equal(s.save(record('b', 200)), true);
+  assert.equal((await s.save(record('a', 100))).ok, true);
+  assert.equal((await s.save(record('b', 200))).ok, true);
   assert.deepEqual(s.list().map((x) => x.id), ['b', 'a']);
   const back = s.get('a')!;
   assert.equal(back.revisions.length, 1);
@@ -35,9 +35,9 @@ test('save and load round-trip a session, newest first', () => {
   assert.deepEqual(back.memory.graph, record('a', 100).memory.graph);
 });
 
-test('storage that is missing, throws, or holds garbage never throws', () => {
+test('storage that is missing, throws, or holds garbage never throws', async () => {
   assert.deepEqual(createSessionStore(null).list(), []);
-  assert.equal(createSessionStore(null).save(record('a', 1)), false);
+  assert.equal((await createSessionStore(null).save(record('a', 1))).ok, false);
   const throwing: KeyValueStorage = {
     getItem() {
       throw new Error('blocked');
@@ -48,20 +48,20 @@ test('storage that is missing, throws, or holds garbage never throws', () => {
   };
   const s = createSessionStore(throwing);
   assert.deepEqual(s.list(), []);
-  assert.equal(s.save(record('a', 1)), false);
+  assert.equal((await s.save(record('a', 1))).ok, false);
   for (const junk of ['', 'not json', '[]', '{"sessions":5}', '{"sessions":[1,null,{"id":"x"}]}', '{"v":1,"sessions":[{"id":"a","title":"t","memory":{},"revisions":[]}]}']) {
     assert.deepEqual(parseStored(junk), [], junk);
   }
 });
 
-test('one corrupt record does not take the others with it', () => {
+test('one corrupt record does not take the others with it', async () => {
   const good = record('good', 5);
   const text = JSON.stringify({ v: 1, sessions: [{ id: 'bad', title: 1 }, good] });
   const out = parseStored(text);
   assert.deepEqual(out.map((s) => s.id), ['good']);
 });
 
-test('a revision that was streaming when the tab closed comes back stopped, with no changes', () => {
+test('a revision that was streaming when the tab closed comes back stopped, with no changes', async () => {
   const rec = record('a', 1);
   const raw = JSON.parse(JSON.stringify(rec)) as SessionRecord;
   raw.revisions[0].status = 'streaming';
@@ -70,42 +70,41 @@ test('a revision that was streaming when the tab closed comes back stopped, with
   assert.deepEqual(back.revisions[0].changes, []);
 });
 
-test('on quota errors the oldest sessions go first and the current one is kept', () => {
+test('quota errors are reported while all previously stored sessions survive', async () => {
   const a = record('a', 100);
   const one = JSON.stringify({ v: 1, sessions: [a] }).length;
   const st = memoryStorage(Math.round(one * 2.5));
   const s = createSessionStore(st);
-  assert.equal(s.save(a), true);
-  assert.equal(s.save(record('b', 200)), true);
-  assert.equal(s.save(record('c', 300)), true);
+  assert.equal((await s.save(a)).ok, true);
+  assert.equal((await s.save(record('b', 200))).ok, true);
+  assert.deepEqual(await s.save(record('c', 300)), { ok: false, issue: 'unavailable' });
   const ids = s.list().map((x) => x.id);
-  assert.equal(ids[0], 'c', 'the session being saved survives');
-  assert.ok(ids.length < 3, 'older sessions were dropped to fit');
+  assert.deepEqual(ids, ['b', 'a']);
   // a record that alone exceeds the quota is reported, not thrown
   const tiny = createSessionStore(memoryStorage(50));
-  assert.equal(tiny.save(a), false);
+  assert.equal((await tiny.save(a)).ok, false);
 });
 
-test('replay sessions and empty sessions are not saved', () => {
+test('replay sessions and empty sessions are not saved', async () => {
   const st = memoryStorage();
   const s = createSessionStore(st);
-  assert.equal(s.save({ ...record('r', 1), replayOf: 'ha' }), false);
-  assert.equal(s.save({ ...record('e', 1), revisions: [] }), false);
+  assert.equal((await s.save({ ...record('r', 1), replayOf: 'ha' })).ok, false);
+  assert.equal((await s.save({ ...record('e', 1), revisions: [] })).ok, false);
   assert.equal(st.data.has(STORAGE_KEY), false);
 });
 
-test('the list keeps at most 20 sessions', () => {
+test('the list retains sessions past the former limit of 20', async () => {
   const s = createSessionStore(memoryStorage());
   const base = record('x', 0);
-  for (let i = 0; i < 25; i++) s.save({ ...base, id: `s${i}`, updatedAt: i });
-  assert.equal(s.list().length, 20);
+  for (let i = 0; i < 25; i++) await s.save({ ...base, id: `s${i}`, updatedAt: i });
+  assert.equal(s.list().length, 25);
   assert.equal(s.list()[0].id, 's24');
 });
 
 
 import { layoutWorkflow } from '@ali/core/workflow-layout.ts';
 import { applyWorkflowOp, emptyWorkflow } from '@ali/core/workflow.ts';
-test('legacy workflow layouts are discarded once; committed memory lays out fresh and new saves stay sticky', () => {
+test('legacy workflow layouts are discarded once; committed memory lays out fresh and new saves stay sticky', async () => {
   let wf = emptyWorkflow();
   for (const op of [
     { t: 'step', id: 'a', kind: 'trigger', label: 'A' },
@@ -129,4 +128,39 @@ test('legacy workflow layouts are discarded once; committed memory lays out fres
   assert.equal(next.cards.branch.y, 108, 'new branches do not inherit the old 360-unit spread');
   const modern = { ...revived, workflowLayout: fresh };
   assert.deepEqual(reviveSession(JSON.parse(JSON.stringify(modern)))!.workflowLayout, fresh);
+});
+
+test('account storage is separate from local history and from another account', async () => {
+  const storage = memoryStorage();
+  const local = createSessionStore(storage);
+  const first = createSessionStore(storage, sessionStorageKey('account:first'));
+  const other = createSessionStore(storage, sessionStorageKey('account:other'));
+  await local.save(record('unowned', 100));
+  await first.save(record('first', 200));
+  assert.equal(first.get('unowned'), null);
+  assert.equal(other.get('first'), null);
+  assert.deepEqual(local.list().map(x => x.id), ['unowned']);
+});
+
+test('a stale tab cannot replace a version saved by a different tab', async () => {
+  const storage = memoryStorage();
+  const first = createSessionStore(storage);
+  const second = createSessionStore(storage);
+  await first.save(record('shared', 100));
+  const fresh = first.open('shared')!, stale = second.open('shared')!;
+  const newer = { ...fresh.record, revisions: [...fresh.record.revisions, { ...fresh.record.revisions[0], n: 2 }] };
+  assert.equal((await first.save(newer, fresh.version)).ok, true);
+  assert.deepEqual(await second.save(stale.record, stale.version), { ok: false, issue: 'conflict' });
+  assert.equal(first.get('shared')?.revisions.length, 2);
+});
+
+test('restore ignores retired pricing data without losing the design', () => {
+  const saved = record('priced', 100);
+  const revived = reviveSession({ ...saved, pricingOpen: true, pricingPending: 'Private pricing request',
+    pricing: { broken: true }, memory: { ...saved.memory, estimate: 'corrupt legacy data' } })!;
+  assert.equal('pricingOpen' in revived, false);
+  assert.equal('pricingPending' in revived, false);
+  assert.equal('pricing' in revived, false);
+  assert.equal(revived.memory.estimate, undefined);
+  assert.deepEqual(revived.memory.graph, saved.memory.graph);
 });

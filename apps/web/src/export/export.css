@@ -69,8 +69,9 @@
 .xp__input:hover { border-color: var(--ink); }
 .xp__input:focus-visible { outline: var(--focus-outline); outline-offset: -1px; border-color: var(--action); }
 
-.xp__actions { display: flex; gap: var(--s-3); }
-.xp__actions .btn--primary { flex: 1; }
+.xp__actions { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+.xp__actions .btn--primary { width: 100%; }
+.xp__actions button { white-space: normal; height: auto; min-height: 36px; }
 
 .xp__note { margin: 0; min-height: var(--lh-13); font-size: var(--t-13); line-height: var(--lh-13); color: var(--ink-2); overflow-wrap: anywhere; }
 .xp__note[data-phase='failed'] { color: var(--danger); }

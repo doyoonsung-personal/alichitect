@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newSessionRecord } from '../../store/reducer.ts';
-import { pricingDesignKey } from '@ali/core/solution-pricing.ts';
 import { calculateBusinessCase, defaultInputs, validateDocument } from '../../../../../packages/business-case/src/engine.ts';
 import type { BusinessCaseDocument } from '../../../../../packages/business-case/src/types.ts';
 import { captureSource, refreshSource, sourceChanged } from './source.ts';
@@ -14,51 +13,37 @@ const fixture = () => {
   const session = newSessionRecord('business-case-test', 100);
   session.title = 'Inventory planning';
   session.memory.turns = [{ role: 'user', text: 'Help our retail team reduce manual inventory work.' }];
-  session.pricing = { designKey: pricingDesignKey(session.memory), messages: [], estimate: {
-    currency: 'USD', monthlyUsd: 400, oneTimeUsd: null, items: [], assumptions: ['Regional rates require review.'], unknowns: ['Migration effort is unpriced.'],
-  } };
   return session;
 };
 const documentFixture = async (): Promise<BusinessCaseDocument> => ({ schemaVersion: 1, source: await captureSource(fixture(), 1234), inputs: defaultInputs() });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-test('source captures current USD evidence, withholds stale prices, and never mutates the host session', async () => {
-  const session = fixture();
+test('capture ignores legacy pricing and does not mutate the original session', async () => {
+  const session = Object.assign(fixture(), { pricing: { estimate: { monthlyUsd: 400 } } });
   const before = structuredClone(session);
-  const current = await captureSource(session, 1234);
-  assert.equal(current.estimateStatus, 'current');
-  assert.equal(current.monthlyUsd, 400);
-  assert.equal(current.oneTimeUsd, null);
-  assert.deepEqual(current.caveats, ['Migration effort is unpriced.', 'Regional rates require review.']);
-  assert.match(current.designFingerprint, /^[a-f0-9]{64}$/);
+  const result = await captureSource(session, 1234);
+  assert.equal(result.estimateStatus, 'missing');
+  assert.equal(result.monthlyUsd, null);
+  assert.equal(result.oneTimeUsd, null);
+  assert.deepEqual(result.caveats, []);
   assert.deepEqual(session, before);
-  session.memory.requirements.push('Use a second region');
-  const stale = await captureSource(session, 1235);
-  assert.equal(stale.estimateStatus, 'stale');
-  assert.equal(stale.monthlyUsd, null);
-  assert.equal(stale.oneTimeUsd, null);
-  assert.equal(sourceChanged(current, stale), true);
-  delete session.pricing;
-  const missing = await captureSource(session, 1236);
-  assert.equal(missing.estimateStatus, 'missing');
-  assert.equal(missing.monthlyUsd, null);
 });
 
-test('source detects repricing without a changed design; explicit refresh preserves customer inputs and overrides', async () => {
+test('a design refresh preserves customer inputs and overrides', async () => {
   const session = fixture();
-  const document: BusinessCaseDocument = { schemaVersion: 1, source: await captureSource(session, 1234), inputs: defaultInputs() };
+  const document = await documentFixture();
   document.inputs.monthlyCostOverrideUsd = 350;
   document.inputs.costOverrideReason = 'Customer supplied a contracted rate.';
   document.inputs.manualHoursMonthly = 200;
-  session.pricing!.estimate.monthlyUsd = 500;
+  assert.equal(sourceChanged(document.source, await captureSource(session)), false);
+  session.memory.requirements.push('Use a second region');
   const latest = await captureSource(session, 1235);
-  assert.equal(latest.designFingerprint, document.source.designFingerprint);
   assert.equal(sourceChanged(document.source, latest), true);
   const refreshed = refreshSource(document, latest);
   assert.deepEqual(refreshed.inputs, document.inputs);
   assert.notEqual(refreshed.inputs, document.inputs);
-  assert.equal(document.source.monthlyUsd, 400);
-  assert.equal(refreshed.source.monthlyUsd, 500);
+  assert.equal(document.source.monthlyUsd, null);
+  assert.equal(refreshed.source.monthlyUsd, null);
   assert.throws(() => refreshSource(document, { ...latest, sessionId: 'another-session' }), /session-mismatch/);
   assert.equal(validateDocument(refreshed).ok, true);
 });
@@ -66,10 +51,10 @@ test('source detects repricing without a changed design; explicit refresh preser
 test('snapshot clipping preserves Unicode and fits boundary limits', async () => {
   const session = fixture();
   session.title = '😀'.repeat(500);
-  session.pricing!.estimate.assumptions = ['😀'.repeat(500)];
+  session.memory.turns[0].text = '😀'.repeat(5000);
   const source = await captureSource(session, 1234);
   assert.equal(source.title.length, 180);
-  assert.equal(source.caveats[1].length, 500);
+  assert.equal(source.context.length, 4000);
   assert.equal(validateDocument({ schemaVersion: 1, source, inputs: defaultInputs() }).ok, true);
 });
 
@@ -127,6 +112,7 @@ test('account-wide cleanup reads bounded metadata, drops documents, and uses a d
 
 test('own print document escapes untrusted evidence, labels stale snapshots, and retains explicit assumptions', async () => {
   const document = await documentFixture();
+  document.source.caveats = ['Migration effort is unpriced.'];
   document.source.title = '<script>steal()</script>';
   document.source.context = '<img src=x onerror=evil()>';
   document.inputs.evidence = 'Customer says <b>measure it</b>.';

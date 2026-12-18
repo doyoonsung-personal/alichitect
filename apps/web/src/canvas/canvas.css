@@ -407,7 +407,6 @@
 .cv-pop__why { color: var(--ink); }
 .cv-pop__what { color: var(--ink-2); }
 .cv-pop__note { font-size: var(--t-13); line-height: var(--lh-13); color: var(--warn); }
-.cv-pop__price { font-size: var(--t-13); line-height: var(--lh-13); color: var(--ink-2); }
 .cv-pop__foot { display: flex; justify-content: space-between; align-items: center; gap: var(--s-4); font-size: var(--t-12); line-height: var(--lh-12); color: var(--ink-3); }
 .cv-pop__rev { color: var(--ink-3); text-align: left; }
 button.cv-pop__rev { text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }

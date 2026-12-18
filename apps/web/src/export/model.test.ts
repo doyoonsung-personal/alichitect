@@ -7,10 +7,6 @@ import { catalog, loadFixtureFile, play } from '../test/fixtures.ts';
 import type { Lang } from '../i18n/t.ts';
 import { buildProposal, defaultTitle, isoDate, modelStrings } from './model.ts';
 import type { ProposalModel } from './model.ts';
-import { estimateWorkflow } from '@ali/core/workflow-estimate.ts';
-import { createModelTable } from '@ali/core/models.ts';
-import type { ModelFile } from '@ali/core/models.ts';
-import modelFile from '@ali/catalog/models.json' with { type: 'json' };
 import { makeXT } from './strings.ts';
 
 const NOW = new Date(2026, 9, 31, 12, 0, 0);
@@ -21,11 +17,11 @@ function stateOf(id: string, lang: Lang = 'en'): AppState {
   return store.getState();
 }
 
-function modelOf(s: AppState, o: { title?: string; customer?: string } = {}): ProposalModel {
-  return buildProposal({ session: s.session, graph: s.display.graph, layout: s.display.layout, catalog, lang: s.lang, title: o.title, customer: o.customer, now: NOW });
+function modelOf(s: AppState, o: { title?: string; customer?: string; audience?: 'alibaba' } = {}): ProposalModel {
+  return buildProposal({ session: s.session, graph: s.display.graph, layout: s.display.layout, catalog, lang: s.lang, audience: o.audience, title: o.title, customer: o.customer, now: NOW });
 }
 
-test('a four-revision session becomes one entry per product, with its role, purpose, price and link', () => {
+test('a four-revision session becomes one entry per product, with its role, purpose and link', () => {
   const s = stateOf('residency');
   const m = modelOf(s);
   const products = new Set(Object.values(s.display.graph.nodes).map((n) => n.product));
@@ -37,8 +33,7 @@ test('a four-revision session becomes one entry per product, with its role, purp
     assert.equal(c.what, e.purpose, 'What it does is the catalog purpose');
     assert.ok(c.roles.length >= 1);
     assert.ok(c.roles.some((r) => r.why.length > 0) || c.roles.every((r) => r.why === ''), 'a role is the model reason or empty');
-    if (e.price) assert.equal(c.price, `${e.price.summary}, as of ${e.price.asOf}`, 'a price always carries its date');
-    else assert.equal(c.price, null, 'no price is invented');
+    assert.ok(!('price' in c));
   }
   // the role is the node's own why, verbatim
   const alb = Object.values(s.display.graph.nodes).find((n) => n.product === 'alb')!;
@@ -76,7 +71,7 @@ test('connections list every edge with its ends, label and kind', () => {
 test('revision history keeps each ask verbatim and its change set', () => {
   const s = stateOf('residency');
   const fx = loadFixtureFile('residency');
-  const m = modelOf(s);
+  const m = modelOf(s, { audience: 'alibaba' });
   assert.equal(m.revisions.length, fx.turns.length);
   m.revisions.forEach((r, i) => {
     assert.equal(r.ask, fx.turns[i].ask.trim());
@@ -89,12 +84,12 @@ test('revision history keeps each ask verbatim and its change set', () => {
   assert.ok(m.revisions[0].changes.some((c) => c.mark === 'plus'));
 });
 
-test('the summary carries the first revision narration and the pinned requirements', () => {
+test('the summary carries the latest committed narration and the pinned requirements', () => {
   const s = stateOf('residency');
   const m = modelOf(s);
-  assert.equal(m.summary.narration, s.session.revisions[0].note.trim());
+  assert.equal(m.summary.narration, s.session.revisions.at(-1)!.note.trim());
   assert.ok(m.summary.requirements.length >= 1);
-  assert.ok(m.summary.requirements.every((r) => r.stateText === 'Held' && r.pinned.startsWith('Pinned in revision')));
+  assert.ok(m.summary.requirements.every((r) => r.stateText === 'Met' && r.pinned.startsWith('Pinned in revision')));
   assert.ok(m.summary.constraints.some((c) => c.includes('ap-southeast-1')), 'a pinned region reads as a constraint');
   assert.match(m.summary.facts, /products, .* connections, 4 revisions/);
 });
@@ -102,7 +97,7 @@ test('the summary carries the first revision narration and the pinned requiremen
 test('cover data: bounded session title, editable; customer optional; date and catalog date', () => {
   const s = stateOf('residency');
   const m = modelOf(s);
-  assert.equal(m.title, "We're a Singapore fintech and customer data must stay in…");
+  assert.equal(m.title, makeXT('en')('doc.type'));
   assert.equal(m.customer, '');
   assert.equal(m.date, '2026-10-31');
   assert.equal(m.catalogDate, catalog.version);
@@ -112,14 +107,14 @@ test('cover data: bounded session title, editable; customer optional; date and c
   assert.equal(isoDate(new Date(2026, 0, 5)), '2026-01-05');
 });
 
-test('a product-need answer lists its recommendations, primary first, with prices', () => {
+test('a product-need answer lists its recommendations, primary first, without prices', () => {
   const s = stateOf('ai-agent');
   const m = modelOf(s);
   assert.equal(m.mode, 'solution');
   assert.equal(m.recs.length, 3);
   assert.equal(m.recs[0].fit, 'primary');
   assert.ok(m.recs.every((r) => r.why.length > 0 && r.name));
-  assert.ok(m.recs.some((r) => r.price?.includes('as of')));
+  assert.ok(m.recs.every((r) => !('price' in r)));
   assert.equal(m.components.length, 3, 'the solution map cards are components too');
   assert.ok(m.recs.every((r) => !r.docs || r.docs.startsWith('https://')));
 });
@@ -136,7 +131,7 @@ test('Korean and Chinese sessions get their own words, and the model carries eve
 
 test('a session whose only revision failed still makes a model (no diagram, not applied)', () => {
   const s = stateOf('stub-fatal');
-  const m = modelOf(s);
+  const m = modelOf(s, { audience: 'alibaba' });
   assert.equal(m.mode, 'empty');
   assert.equal(m.components.length, 0);
   assert.equal(m.revisions.length, 1);
@@ -144,15 +139,9 @@ test('a session whose only revision failed still makes a model (no diagram, not 
   assert.equal(m.revisions[0].drawn, null);
 });
 
-test('default titles: the first sentence of a long ask, the whole of a short one, a cut with an ellipsis otherwise', () => {
+test('the default cover never uses a private request or session title', () => {
   const xt = makeXT('en');
-  const sess = (title: string) => ({ title, revisions: [] }) as never;
-  assert.equal(defaultTitle(sess('Design a web app.'), xt), 'Design a web app.');
-  assert.equal(defaultTitle(sess('Design a highly available web app for us. Make it cheap. Use RDS.'), xt), 'Design a highly available web app for us');
-  assert.equal(defaultTitle(sess('我们在做一个外卖应用的后端：大约 12 个微服务。团队没有 Kubernetes 经验。'), makeXT('zh')), '我们在做一个外卖应用的后端：大约 12 个微服务');
-  const long = defaultTitle(sess('word '.repeat(60)), xt);
-  assert.ok(long.endsWith('…') && Array.from(long).length <= 91, long);
-  assert.equal(defaultTitle(sess(''), xt), 'Untitled architecture');
+  assert.equal(defaultTitle(stateOf('residency').session, xt), xt('doc.type'));
 });
 
 test('a draft becomes a narrative: paragraphs, source lines, product names from the design, drafted reasons on entries', () => {
@@ -175,7 +164,7 @@ test('a draft becomes a narrative: paragraphs, source lines, product names from 
   const m = buildProposal({ session: s.session, graph: s.display.graph, layout: s.display.layout, catalog, lang: 'en', now: NOW, draft });
   const n = m.narrative!;
   assert.deepEqual(n.exec, ['First paragraph still first.', 'Second paragraph.']);
-  assert.deepEqual(n.needs.map((x) => x.sourceText), ['“customer data must stay in Singapore”', 'Implied by what you described', 'Typical for businesses like yours', 'Stated in the conversation']);
+  assert.deepEqual(n.needs.map((x) => x.sourceText), ['Stated in the conversation', 'Implied by what you described', 'Typical for businesses like yours', 'Stated in the conversation']);
   assert.equal(n.mostlyTypical, false, 'a stated need: the page is headed "What you told us"');
   assert.deepEqual(n.needs[0].products, [catalog.byId.get('rds')!.name, catalog.byId.get('oss')!.name], 'design products only, once each, by official name');
   assert.deepEqual(n.next, ['Workshop']);
@@ -191,7 +180,7 @@ test('a draft becomes a narrative: paragraphs, source lines, product names from 
 test('the Korean and Chinese source lines use their own quotation marks and words', () => {
   for (const lang of ['ko', 'zh'] as const) {
     const s = stateOf('residency', lang);
-    const m = buildProposal({ session: s.session, graph: s.display.graph, layout: s.display.layout, catalog, lang, now: NOW, draft: { lang, exec: 'x', needs: [{ id: 'a', need: 'n', source: 'stated', quote: '데이터', answer: 'a', products: [] }, { id: 'b', need: 'n', source: 'inferred', answer: 'a', products: [] }], outcomes: [], why: {}, tradeoffs: [], next: [], complete: true } });
+    const m = buildProposal({ session: s.session, graph: s.display.graph, layout: s.display.layout, catalog, lang, now: NOW, draft: { audience: 'alibaba', lang, exec: 'x', needs: [{ id: 'a', need: 'n', source: 'stated', quote: '데이터', answer: 'a', products: [] }, { id: 'b', need: 'n', source: 'inferred', answer: 'a', products: [] }], outcomes: [], why: {}, tradeoffs: [], next: [], complete: true } });
     const xt = makeXT(lang);
     // a Korean quote in a Chinese document is marked as the customer's original wording
     assert.deepEqual(m.narrative!.needs.map((x) => x.sourceText), [lang === 'ko' ? '“데이터”' : '“데이터”（原话）', xt('needs.inferred')]);
@@ -201,7 +190,7 @@ test('the Korean and Chinese source lines use their own quotation marks and word
 test('Japanese cover dates and source quotes preserve kana and use document language for Han-only text', () => {
   const s = stateOf('residency', 'ja');
   const quotes = ['データを保存します', '東京', 'ﾃﾞｰﾀ', '한국어', 'English quote'];
-  const draft = { lang: 'ja' as const, exec: '構成を確認します。', needs: quotes.map((quote, k) => ({
+  const draft = { audience: 'alibaba' as const, lang: 'ja' as const, exec: '構成を確認します。', needs: quotes.map((quote, k) => ({
     id: String(k), need: '要件', source: 'stated' as const, quote, answer: '確認します。', products: [],
   })), outcomes: [], why: {}, tradeoffs: [], next: [], complete: true };
   const m = buildProposal({ session: s.session, graph: s.display.graph, layout: s.display.layout, catalog, lang: 'ja', now: NOW, draft });
@@ -212,20 +201,19 @@ test('Japanese cover dates and source quotes preserve kana and use document lang
   assert.equal(foreign.narrative!.needs[0].sourceText, makeXT('zh')('needs.quoteOriginal', { quote: quotes[0] }));
 });
 
-test('with fewer than half of the needs stated the needs page is headed as typical; with no catalog price the next steps say who estimates the cost', () => {
+test('a proposal marks typical needs and preserves customer quotations only for an internal audience', () => {
   const s = stateOf('residency', 'en');
   const draft = { lang: 'en' as const, exec: 'x', needs: [{ id: 'a', need: 'Traffic can change quickly', source: 'general' as const, answer: 'a', products: [] }, { id: 'b', need: 'n', source: 'inferred' as const, answer: 'a', products: [] }], outcomes: [], why: {}, tradeoffs: [], next: ['Book a proof of concept.'], complete: true };
   const m = buildProposal({ session: s.session, graph: s.display.graph, layout: s.display.layout, catalog, lang: 'en', now: NOW, draft });
   assert.equal(m.narrative!.mostlyTypical, true);
   // one stated need (the one-line request itself) among three: still headed as typical
-  const thin = buildProposal({ session: s.session, graph: s.display.graph, layout: s.display.layout, catalog, lang: 'en', now: NOW, draft: { ...draft, needs: [{ id: 'r', need: 'A web app', source: 'stated', quote: 'customer data must stay', answer: 'a', products: [] }, ...draft.needs] } });
+  const thin = buildProposal({ session: s.session, graph: s.display.graph, layout: s.display.layout, catalog, lang: 'en', now: NOW, draft: { ...draft, audience: 'alibaba', needs: [{ id: 'r', need: 'A web app', source: 'stated', quote: 'customer data must stay', answer: 'a', products: [] }, ...draft.needs] } });
   assert.equal(thin.narrative!.mostlyTypical, true);
-  const priced = m.components.some((c) => c.price) || m.recs.some((r) => r.price);
-  assert.equal(m.narrative!.pricingNote, priced ? null : 'A solution estimate has not been prepared. Open the price breakdown to review usage, migration scope and rates.');
+  assert.ok(!('pricingNote' in m.narrative!));
   // an English quote in an English document carries no mark
-  const en = buildProposal({ session: s.session, graph: s.display.graph, layout: s.display.layout, catalog, lang: 'en', now: NOW, draft: { ...draft, needs: [{ id: 'a', need: 'n', source: 'stated', quote: 'stay in Singapore', answer: 'a', products: [] }] } });
+  const en = buildProposal({ session: s.session, graph: s.display.graph, layout: s.display.layout, catalog, lang: 'en', now: NOW, draft: { ...draft, audience: 'alibaba', needs: [{ id: 'a', need: 'n', source: 'stated', quote: 'stay in Singapore', answer: 'a', products: [] }] } });
   assert.deepEqual(en.narrative!.needs.map((x) => x.sourceText), ['“stay in Singapore”']);
-  const ko = buildProposal({ session: s.session, graph: s.display.graph, layout: s.display.layout, catalog, lang: 'en', now: NOW, draft: { ...draft, needs: [{ id: 'a', need: 'n', source: 'stated', quote: '데이터', answer: 'a', products: [] }] } });
+  const ko = buildProposal({ session: s.session, graph: s.display.graph, layout: s.display.layout, catalog, lang: 'en', now: NOW, draft: { ...draft, audience: 'alibaba', needs: [{ id: 'a', need: 'n', source: 'stated', quote: '데이터', answer: 'a', products: [] }] } });
   assert.deepEqual(ko.narrative!.needs.map((x) => x.sourceText), ['“데이터” (original wording)']);
 });
 
@@ -245,24 +233,17 @@ function workflowState(): AppState {
       c: { id: 'c', from: 'review', to: 'end' },
     }, groups: {},
   };
-  s.session.memory.estimate = { runsPerMonth: 1200, steps: { draft: { inTokens: 800, outTokens: 100 } } };
+  Object.assign(s.session.memory, { estimate: { runsPerMonth: 1200, steps: { draft: { inTokens: 800, outTokens: 100 } } } });
   s.session.memory.assumptions = [{ id: 'a', text: 'Staff review every answer', alt: 'Review selected answers' }];
   s.session.memory.questions = [{ id: 'q', text: 'Which team reviews?', options: ['Support', 'Operations'] }];
   return s;
 }
 
-test('workflow export costs come from the estimator, with scenarios, coverage, exclusions and settings', () => {
+test('legacy workflow estimates are omitted from the export', () => {
   const s = workflowState();
   const before = structuredClone(s);
   const m = modelOf(s);
-  const expected = estimateWorkflow(s.session.memory.workflow!, createModelTable(modelFile as ModelFile), catalog, s.session.memory.estimate);
-  assert.deepEqual(m.workflow!.cost, expected);
-  assert.equal(m.workflow!.cost.runsPerMonth, 1200);
-  assert.ok(m.workflow!.cost.typical.perRunUsd > 0);
-  assert.equal(m.workflow!.cost.typical.monthlyUsd, m.workflow!.cost.typical.perRunUsd * 1200);
-  assert.ok(m.workflow!.cost.upper.monthlyUsd >= m.workflow!.cost.typical.monthlyUsd);
-  assert.ok(m.workflow!.cost.coverage.length > 0);
-  assert.ok(m.workflow!.cost.unpriced.some((x) => x.id === 'review:human'));
+  assert.ok(!('cost' in m.workflow!));
   assert.notEqual(m.mode, 'empty');
   assert.equal(m.narrative, undefined);
   assert.deepEqual(s, before, 'building the export never changes the session');
@@ -287,7 +268,7 @@ test('workflow mapping, business explanations and open questions are available f
   assert.match(boundary, /fields leave/);
   assert.match(boundary, /identity reads/);
   assert.match(boundary, /retained/);
-  assert.equal(m.narrative!.pricingNote, null);
+  assert.ok(!('pricingNote' in m.narrative!));
   assert.ok(modelStrings(m).includes(m.workflow!.steps[0].text));
 });
 
@@ -311,4 +292,13 @@ test('workflow data-boundary questions are localized without drafting', () => {
     assert.ok(m.workflow!.openQuestions.some((q) => q.text === xt('workflow.fields')));
     assert.equal(m.workflow!.questionsTitle, xt('workflow.questions'));
   }
+});
+
+test('the PDF summary inflects each count separately', () => {
+  const s = stateOf('residency');
+  s.session.revisions = s.session.revisions.slice(0, 1);
+  const single = modelOf(s);
+  assert.match(single.summary.facts, /, 1 revision$/);
+  const ru = modelOf(stateOf('residency', 'ru'));
+  assert.match(ru.summary.facts, /4 ревизии$/);
 });

@@ -4,6 +4,7 @@
 // password show/hide button, confirmations, local times, the note counter, the language sync and the account page's
 // theme choice (without script every page follows the device's light or dark setting).
 import { escapeHtml as e } from '../http.ts';
+import type { Inbox } from '../feedback.ts';
 import type { AdminAction, AdminUserView, AuditRow, Role, UserRow } from '../db.ts';
 import { ADMIN_ACTIONS, NAME_MAX, NOTE_MAX, STALE_REQUEST_MS } from '../db.ts';
 import { PASSWORD_MAX, PASSWORD_MIN } from '../password.ts';
@@ -281,6 +282,7 @@ export function accountPage(c: PageCtx, o: { me: UserRow; note?: Note | null; pa
     </dl>
   </section>
   ${me.status === 'approved' && !o.shared ? `<p><a href="/account/keys">${L('mcp.keys')}</a></p>` : ''}
+  ${me.status === 'approved' ? `<p><a href="/feedback">${L('feedback.title')}</a></p>` : ''}
   ${me.status === 'approved' ? `<p><a href="/account?whats-new=1">${L('release.preview')}</a></p>` : ''}
   <section class="section" aria-labelledby="h-theme" data-theme-control hidden>
     <h2 class="section__title" id="h-theme">${L('theme.title')}</h2>
@@ -316,7 +318,36 @@ export interface AdminNotice {
   n?: number;
 }
 
-export function adminPage(c: PageCtx, o: { me: UserRow; users: AdminUserView[]; audit: AuditRow[]; turnsPerDay: number; notice: AdminNotice | null }): string {
+function inboxSection(c: PageCtx, inbox: Inbox | null): string {
+  if (!inbox) return `<section class="section" id="feedback">${notice('error', t(c.lang, 'feedback.unavailable'))}</section>`;
+  const L = (key: StringKey) => e(t(c.lang, key));
+  const query = (page: number) => page > 0 ? '?feedbackPage=' + page : '';
+  const entries = inbox.reports.map(r => {
+    const fresh = r.reviewed_at === null;
+    return `<article class="report">
+      <div class="report__meta">
+        <h3 class="person__name">${L(r.kind === 'bug' ? 'feedback.bug' : 'feedback.idea')}</h3>
+        <span class="tag ${fresh ? 'tag--ink' : 'tag--line'}">${L(fresh ? 'feedback.new' : 'feedback.reviewed')}</span>
+        <span class="hint">${time(c, r.created_at)}</span>
+      </div>
+      <p class="report__sender">${e(r.name)} <span class="person__email">${e(r.email)}</span></p>
+      <p class="report__message" dir="auto">${e(r.message)}</p>
+      <form method="post" action="/admin/feedback/${e(r.id)}/${fresh ? 'review' : 'reopen'}${query(inbox.page)}">
+        <button type="submit" class="btn btn--sm btn--secondary">${L(fresh ? 'feedback.mark' : 'feedback.reopen')}</button>
+      </form>
+    </article>`;
+  }).join('');
+  return `<section class="section" id="feedback" aria-labelledby="h-feedback">
+    <h2 class="section__title" id="h-feedback">${L('feedback.inbox')} <span class="tag tag--line">${L('feedback.new')} · ${inbox.unread}</span></h2>
+    ${entries || `<p class="intro">${L('feedback.empty')}</p>`}
+    <div class="actions actions--tight">
+      ${inbox.page ? `<a class="btn btn--secondary" href="/admin${query(inbox.page - 1)}#feedback">${L('feedback.newer')}</a>` : ''}
+      ${inbox.hasOlder ? `<a class="btn btn--secondary" href="/admin${query(inbox.page + 1)}#feedback">${L('feedback.older')}</a>` : ''}
+    </div>
+  </section>`;
+}
+
+export function adminPage(c: PageCtx, o: { inbox: Inbox | null; me: UserRow; users: AdminUserView[]; audit: AuditRow[]; turnsPerDay: number; notice: AdminNotice | null }): string {
   const L = (k: StringKey, v?: Record<string, string | number>): string => e(t(c.lang, k, v));
   const me = o.me;
   const pending = o.users.filter((u) => u.status === 'pending');
@@ -385,6 +416,7 @@ export function adminPage(c: PageCtx, o: { me: UserRow; users: AdminUserView[]; 
   <div class="status">${msg}</div>
   <nav class="jump" aria-label="${L('admin.title')}">
     <a href="#requests"${pending.length ? ' class="is-urgent"' : ''}>${L('admin.requests')} ${count(pending.length, true)}</a>
+    <a href="#feedback"${o.inbox?.unread ? ' class="is-urgent"' : ''}>${L('feedback.inbox')} ${o.inbox ? count(o.inbox.unread, true) : ''}</a>
     <a href="#approved">${L('admin.approved')} ${count(approved.length)}</a>
     <a href="#closed">${L('admin.closed')} ${count(closed.length)}</a>
     <a href="#activity">${L('admin.activity')}</a>
@@ -394,6 +426,7 @@ export function adminPage(c: PageCtx, o: { me: UserRow; users: AdminUserView[]; 
     ${purge}
     ${table(th('admin.colPerson') + th('admin.colNote') + th('admin.colRequested') + thActs, pendingRows, 'admin.emptyRequests')}
   </section>
+  ${inboxSection(c, o.inbox)}
   <section class="section" id="approved" aria-labelledby="h-approved">
     <h2 class="section__title" id="h-approved">${L('admin.approved')} ${count(approved.length)}</h2>
     ${table(th('admin.colPerson') + th('admin.colRole') + th('admin.colToday', 'num') + th('admin.colLastSeen') + th('admin.colDecided') + thActs, approvedRows, 'admin.emptyApproved')}

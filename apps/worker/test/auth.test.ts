@@ -72,7 +72,7 @@ describe('sign-up and the email code', () => {
     for (let i = 0; i < CODE_TRIES; i++) {
       const r = await b.post('/verify', { code: wrong });
       assert.equal(r.status, 400);
-      assert.match(await r.text(), /That code is wrong or has expired\./);
+      assert.match(await r.text(), /That code is incorrect or has expired\./);
     }
     assert.equal((await b.post('/verify', { code: right })).status, 400, 'used up');
     assert.equal(await db.userByEmail(env.DB, 'n@example.com'), null);
@@ -308,7 +308,7 @@ describe('sign-in', () => {
     const unknown = await new Browser(env, '198.51.100.31').post('/login', { email: 'nobody@example.com', password: 'wrong password!' });
     assert.equal(known.status, 401);
     assert.equal(await visible(known), await visible(unknown));
-    assert.match(await (await new Browser(env).post('/login', { email: 'known@example.com', password: 'x' })).text(), /The email address or password is not right\./);
+    assert.match(await (await new Browser(env).post('/login', { email: 'known@example.com', password: 'x' })).text(), /The email address or password is incorrect\./);
   });
 
   test('a re-hash happens on sign-in when the stored version is older', async () => {
@@ -421,7 +421,7 @@ describe('password reset', () => {
     assert.match(m.subject, /^\[Architecture Builder\] Password reset code \d{6}$/);
     const r = await b.post('/reset', { code: lastCode(env, 'r@example.com'), password: 'a brand new password' });
     assert.equal(where(r), '303 /login?n=reset');
-    assert.match(await b.text('/login?n=reset'), /Your password is changed, and every session was signed out\./);
+    assert.match(await b.text('/login?n=reset'), /Your password has been changed, and all sessions were signed out\./);
 
     assert.equal((await laptop.fetch('/api/me')).status, 401, 'the laptop is signed out');
     assert.equal((await phone.fetch('/api/me')).status, 401, 'and the phone');
@@ -471,7 +471,7 @@ describe('change password (signed in)', () => {
     await there.post('/login', { email: 'c@example.com', password: PASSWORD });
     const bad = await here.post('/account/password', { current: 'not my password', password: 'another good password' });
     assert.equal(bad.status, 400);
-    assert.match(await bad.text(), /The current password is not right\./);
+    assert.match(await bad.text(), /The current password is incorrect\./);
     const ok = await here.post('/account/password', { current: PASSWORD, password: 'another good password' });
     assert.equal(where(ok), '303 /account?n=changed');
     assert.equal((await here.fetch('/api/me')).status, 200, 'this session stays');

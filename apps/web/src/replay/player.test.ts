@@ -186,7 +186,8 @@ for (const id of ['stub-workflow', 'stub-mixed-workflow']) {
       const commit = r.fx.turns.at(-1)!.ev.at(-1)![1];
       assert.equal(commit.type, 'commit');
       if (commit.type !== 'commit') return;
-      assert.deepEqual(s.session.memory, commit.memory);
+      const { estimate: _retiredEstimate, ...memory } = commit.memory;
+      assert.deepEqual(s.session.memory, memory);
       assert.equal(s.session.mode, 'workflow');
       assert.equal(s.session.revisions.at(-1)?.mode, 'workflow');
       assert.equal(s.session.revisions.at(-1)?.status, 'done');

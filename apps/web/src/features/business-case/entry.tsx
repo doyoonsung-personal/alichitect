@@ -1,3 +1,4 @@
+import { classicLang } from '@ali/core/languages.ts';
 import { Component, useEffect, useRef, useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import { useAppState, useT } from '../../store/react.tsx';
@@ -17,11 +18,12 @@ class WorkspaceBoundary extends Component<{ children: ReactNode; retry(): void; 
 
 /** The host only imports this gate. Loading or failing the optional module never blocks design or pricing. */
 export function BusinessCaseEntry() {
-  const { lang } = useT();
+  const { lang: selected } = useT();
+  const lang = classicLang(selected);
   const enabled = useAppState(state => state.account?.features?.businessCase === true);
   const eligible = useAppState(state => !state.replay && (state.session.memory.turns.some(turn => turn.role === 'user') ||
     Object.keys(state.session.memory.graph.nodes).length > 0 || Object.keys(state.session.memory.workflow?.nodes ?? {}).length > 0));
-  const blocked = useAppState(state => isStreaming(state) || state.pricingStatus === 'working');
+  const blocked = useAppState(state => isStreaming(state));
   const sessionId = useAppState(state => state.session.id);
   const [Workspace, setWorkspace] = useState<ComponentType<WorkspaceProps> | null>(null);
   const [open, setOpen] = useState(false);

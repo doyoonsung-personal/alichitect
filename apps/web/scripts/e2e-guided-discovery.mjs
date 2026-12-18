@@ -54,6 +54,7 @@ test('prospect onboarding in the browser', async (t) => {
     await page.setRequestInterception(true);
     page.on('request', async (req) => {
       const { pathname } = new URL(req.url());
+      if (pathname === '/api/me') return req.respond({ status: 200, contentType: 'application/json', body: '{"local":true}' });
       if (pathname === '/api/health') return req.respond({ status: 200, contentType: 'application/json',
         body: JSON.stringify({ ...health, keyConfigured: api.online }) });
       if (pathname === '/api/turn' && req.method() === 'POST') {

@@ -14,11 +14,9 @@ export interface PageCtx {
   catalogVersion: string;
 }
 
-const LOGO: Record<Lang, { file: string; w: number }> = {
+const LOGO = {
   en: { file: '/brand/alibaba-cloud-logo-en.svg', w: 237 },
-  ko: { file: '/brand/alibaba-cloud-logo-en.svg', w: 237 },
   zh: { file: '/brand/alibaba-cloud-logo-zh.svg', w: 135 },
-  ja: { file: '/brand/alibaba-cloud-logo-en.svg', w: 237 },
 };
 
 export function shell(c: PageCtx, o: { title: string; bodyClass: string; body: string; previewRelease?: boolean }): string {
@@ -32,8 +30,8 @@ export function shell(c: PageCtx, o: { title: string; bodyClass: string; body: s
 <title>${e(title)} · ${e(t(c.lang, 'app.name'))}</title>
 <link rel="icon" href="/brand/alibaba-cloud-logo-en.svg" type="image/svg+xml">
 <script src="/_auth/theme.js"></script>
-<link rel="stylesheet" href="/_auth/pages.css?v=changelog">
-<script src="/_auth/pages.js?v=changelog" defer></script>
+<link rel="stylesheet" href="/_auth/pages.css?v=feedback">
+<script src="/_auth/pages.js?v=feedback" defer></script>
 ${o.previewRelease ? '<link rel="stylesheet" href="/updates/login-notice.css"><script defer src="/updates/login-notice.js"></script>' : ''}
 </head>
 <body class="${e(o.bodyClass)}">
@@ -43,7 +41,7 @@ ${o.body}
 }
 
 export function lockup(c: PageCtx, size: 'landing' | 'header', o: { href?: string; tag?: 'h1' | 'div' } = {}): string {
-  const logo = LOGO[c.lang];
+  const logo = LOGO[c.lang === 'zh' ? 'zh' : 'en'];
   const h = size === 'landing' ? 32 : 18;
   const inner = `<img class="lockup__logo" src="${logo.file}" alt="Alibaba Cloud" width="${Math.round((logo.w * h) / 32)}" height="${h}"><span class="lockup__rule" aria-hidden="true"></span><span class="lockup__name">${e(t(c.lang, 'app.name'))}</span>${size === 'landing' ? '<span class="cursor" aria-hidden="true"></span>' : ''}`;
   if (o.href) return `<a class="lockup lockup--${size}" href="${e(o.href)}">${inner}</a>`;
@@ -58,7 +56,7 @@ export function langSwitch(c: PageCtx): string {
     u.searchParams.set('lang', l);
     return `<a class="seg__btn" lang="${l}" href="${e(u.pathname + u.search)}"${l === c.lang ? ' aria-current="true"' : ''}>${e(LANG_NAMES[l])}</a>`;
   }).join('');
-  return `<nav class="seg" aria-label="${e(t(c.lang, 'lang.label'))}">${links}</nav>`;
+  return `<details class="language-choice"><summary aria-label="${e(t(c.lang, 'lang.label'))}">${e(LANG_NAMES[c.lang])}</summary><nav aria-label="${e(t(c.lang, 'lang.label'))}">${links}</nav></details>`;
 }
 
 export function footer(c: PageCtx): string {
@@ -84,7 +82,7 @@ const fmts = new Map<Lang, Intl.DateTimeFormat>();
 function formatUtc(lang: Lang, ms: number): string {
   let f = fmts.get(lang);
   if (!f) {
-    f = new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : lang === 'ko' ? 'ko-KR' : lang === 'ja' ? 'ja-JP' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
+    f = new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : lang === 'ko' ? 'ko-KR' : lang === 'ja' ? 'ja-JP' : lang === 'en' ? 'en-GB' : lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
     fmts.set(lang, f);
   }
   return `${f.format(new Date(ms))} UTC`;

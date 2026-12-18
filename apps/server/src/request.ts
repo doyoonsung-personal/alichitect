@@ -1,3 +1,5 @@
+import { isLang } from '../../../packages/core/src/languages.ts';
+import { SESSION_REQUEST_BYTES } from '../../../packages/core/src/session-transport.ts';
 // Shape and limit checks for POST /api/turn bodies (TurnRequest) and POST /api/proposal bodies (ProposalRequest). The body is untrusted JSON: every field is checked
 // for type, length and count before it reaches the prompt builder, the reducer or the validator. Record keys must be
 // valid element ids equal to the element's own id, which also rules out keys such as __proto__ and constructor.
@@ -6,9 +8,7 @@ import type { Constraint, Graph, GraphEdge, GraphGroup, GraphNode, ProposalReque
 import type {
   TurnMode, WorkflowGraph, WorkflowNode, WorkflowEdge, WorkflowGroup, WorkflowSettings,
 } from '../../../packages/core/src/types.ts';
-import type { VideoEstimateSettings } from '../../../packages/core/src/workflow-estimate.ts';
 import { DEFAULT_WORKFLOW_LIMITS } from '../../../packages/core/src/workflow.ts';
-import { normalizeWorkflowEstimateSettings } from '../../../packages/core/src/workflow-estimate-settings.ts';
 import { createModelTable, WORKFLOW_TASKS } from '../../../packages/core/src/models.ts';
 import type { ModelFile } from '../../../packages/core/src/models.ts';
 import { normalizeId, ID_PATTERN } from '../../../packages/core/src/reducer.ts';
@@ -19,7 +19,6 @@ import { createCatalog } from '../../../packages/core/src/catalog.ts';
 import type { CatalogFile } from '../../../packages/core/src/catalog.ts';
 import { resolveProduct } from '../../../packages/core/src/validate.ts';
 import { ASK_LIMITS } from '../../../packages/core/src/asks.ts';
-import { PRICING_ASK_LIMIT, validatePricingSession, type PricingRequest } from '../../../packages/core/src/solution-pricing.ts';
 
 export const LIMITS = {
   workflowNodes: DEFAULT_WORKFLOW_LIMITS.maxNodes,
@@ -51,7 +50,7 @@ export const LIMITS = {
 } as const;
 
 // Six bytes per code point covers JSON escapes; the envelope includes a maximum session id.
-export const TURN_MEMORY_BUDGET = 512 * 1024 - LIMITS.askChars * 6 - 1024;
+export const TURN_MEMORY_BUDGET = SESSION_REQUEST_BYTES - LIMITS.askChars * 6 - 1024;
 export const memoryBytes = (memory: SessionMemory): number => new TextEncoder().encode(JSON.stringify(memory)).byteLength;
 const workflowModels = createModelTable(modelsFile as ModelFile);
 const workflowCatalog = createCatalog(products as unknown as CatalogFile, offerings as unknown as CatalogFile);
@@ -65,7 +64,6 @@ const EDGE_KINDS = new Set(['data', 'async', 'control', 'resolve']);
 
 export type RequestCheck = { ok: true; value: TurnRequest } | { ok: false; code: 'bad-request'; message: string };
 export type ProposalCheck = { ok: true; value: ProposalRequest } | { ok: false; code: 'bad-request'; message: string };
-type PricingCheck = { ok: true; value: PricingRequest } | { ok: false; code: 'bad-request'; message: string };
 
 class Bad extends Error {}
 
@@ -281,7 +279,6 @@ function memory(v: unknown, p: string): SessionMemory {
       .map((x, i) => workflowTombstone(x, `${p}.workflowTombstones[${i}]`));
   }
   if (own(o, 'workflowSettings') !== undefined) m.workflowSettings = workflowSettings(own(o, 'workflowSettings'), `${p}.workflowSettings`);
-  if (own(o, 'estimate') !== undefined) m.estimate = estimate(own(o, 'estimate'), `${p}.estimate`, m.workflow);
   return m;
 }
 
@@ -295,6 +292,8 @@ export function checkTurnRequest(body: unknown): RequestCheck {
     const sessionId = own(o, 'sessionId');
     if (typeof sessionId !== 'string' || !SESSION_RE.test(sessionId)) fail('sessionId', `expected 1-${LIMITS.sessionId} characters of A-Z, a-z, 0-9, _ or -`);
     const ask = str(own(o, 'ask'), 'ask', LIMITS.askChars, { nonEmpty: true })!;
+    const lang = own(o, 'lang');
+    if (lang !== undefined && !isLang(lang)) fail('lang', 'unsupported language');
     const turnMode = mode(own(o, 'mode'), 'mode');
     const parsed = memory(own(o, 'memory'), 'memory');
     const generateTitle = own(o, 'generateTitle');
@@ -307,7 +306,7 @@ export function checkTurnRequest(body: unknown): RequestCheck {
       const retained = { ...parsed, turns: [], tombstones: [], workflowTombstones: [] };
       if (memoryBytes(retained) > TURN_MEMORY_BUDGET) fail('memory', 'retained documents exceed the next-request budget');
     }
-    return { ok: true, value: { sessionId, ask, mode: turnMode, memory: parsed,
+    return { ok: true, value: { sessionId, ask, mode: turnMode, memory: parsed, ...(isLang(lang) ? { lang } : {}),
       ...(generateTitle === true ? { generateTitle: true } : {}), ...(intent === 'deployment' ? { intent } : {}) } };
   } catch (e) {
     if (e instanceof Bad) return { ok: false, code: 'bad-request', message: e.message };
@@ -325,40 +324,19 @@ export function checkProposalRequest(body: unknown): ProposalCheck {
     const sessionId = own(o, 'sessionId');
     if (typeof sessionId !== 'string' || !SESSION_RE.test(sessionId)) fail('sessionId', `expected 1-${LIMITS.sessionId} characters of A-Z, a-z, 0-9, _ or -`);
     const lang = own(o, 'lang');
-    if (lang !== 'en' && lang !== 'ko' && lang !== 'zh' && lang !== 'ja') fail('lang', "expected 'en', 'ko', 'zh' or 'ja'");
+    if (!isLang(lang)) fail('lang', 'unsupported language');
     const title = str(own(o, 'title') ?? '', 'title', LIMITS.proposalTitle)!;
     const customer = str(own(o, 'customer') ?? '', 'customer', LIMITS.proposalCustomer)!;
     const editorialNotes = str(own(o, 'editorialNotes'), 'editorialNotes', 12000, { optional: true });
     const audience = own(o, 'audience');
     if (audience !== undefined && audience !== 'client' && audience !== 'alibaba') fail('audience', "expected 'client' or 'alibaba'");
-    const pricing = own(o, 'pricing');
     const memoryValue = memory(own(o, 'memory'), 'memory');
     return { ok: true, value: { sessionId, lang, title, customer, memory: memoryValue,
       ...(editorialNotes ? { editorialNotes } : {}),
-      ...(audience !== undefined ? { audience } : {}),
-      ...(pricing !== undefined ? { pricing: validatePricingSession(pricing, memoryValue, lang) } : {}) } };
+      ...(audience !== undefined ? { audience } : {}) } };
   } catch (e) {
     if (e instanceof Bad) return { ok: false, code: 'bad-request', message: e.message };
     return { ok: false, code: 'bad-request', message: 'invalid request body' };
-  }
-}
-
-/** Pricing is its own chat. Admit the same design memory as a proposal, plus its reviewed estimate and new message. */
-export function checkPricingRequest(body: unknown): PricingCheck {
-  try {
-    const o = obj(body, 'body');
-    const sessionId = own(o, 'sessionId');
-    if (typeof sessionId !== 'string' || !SESSION_RE.test(sessionId)) fail('sessionId', 'invalid session id');
-    const lang = choice(own(o, 'lang'), 'lang', ['en', 'ko', 'zh', 'ja']);
-    const ask = str(own(o, 'ask'), 'ask', PRICING_ASK_LIMIT, { nonEmpty: true })!.trim();
-    const memoryValue = memory(own(o, 'memory'), 'memory');
-    const previous = own(o, 'pricing');
-    const pricing = previous === undefined ? undefined : validatePricingSession(previous, memoryValue, lang);
-    const intent = own(o, 'intent');
-    if (intent !== undefined && (intent !== 'review' || !pricing)) fail('intent', 'a review requires a pricing session');
-    return { ok: true, value: { sessionId, lang, memory: memoryValue, ask, ...(pricing ? { pricing } : {}), ...(intent === 'review' ? { intent } : {}) } };
-  } catch (e) {
-    return { ok: false, code: 'bad-request', message: e instanceof Bad ? e.message : 'invalid pricing request' };
   }
 }
 
@@ -470,12 +448,4 @@ function workflowSettings(v: unknown, p: string): WorkflowSettings {
     if (own(o, k) !== undefined) out[k] = arr(o[k], `${p}.${k}`, EFFECTS.length)!.map((x, i) => choice(x, `${p}.${k}[${i}]`, EFFECTS));
   }
   return out;
-}
-
-function estimate(v: unknown, p: string, workflow?: WorkflowGraph): VideoEstimateSettings {
-  try {
-    return normalizeWorkflowEstimateSettings(v, workflow);
-  } catch (e) {
-    return fail(p, e instanceof Error ? e.message : 'invalid estimate settings');
-  }
 }

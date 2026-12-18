@@ -19,7 +19,6 @@ import type { ClaudeBackupOptions } from '../../../packages/core/src/claude.ts';
 import { draftProposal } from '../../../packages/core/src/proposal.ts';
 import type { DraftProposalResult } from '../../../packages/core/src/proposal.ts';
 import { checkProposalRequest } from '../../server/src/request.ts';
-import { decodeDesignBody, PRICING_ATTACHMENT_BYTES } from '../../server/src/pricing-envelope.ts';
 import { fatalMessage, proposalEndEvent, proposalFatalEvent, proposalStatusEvent } from '../../server/src/messages.ts';
 import * as db from './db.ts';
 import type { UserRow } from './db.ts';
@@ -58,17 +57,18 @@ export async function handleProposal(request: Request, env: Env, ctx: ExecutionC
     logReject(415, 'unsupported-media-type');
     return reject(415, 'unsupported-media-type', 'Content-Type must be application/json');
   }
-  const raw = await readBodyLimited(request, MAX_BODY_BYTES + PRICING_ATTACHMENT_BYTES);
+  const raw = await readBodyLimited(request, MAX_BODY_BYTES);
   if (!raw) {
     logReject(413, 'body-too-large');
     return reject(413, 'body-too-large', 'Request is too large');
   }
-  const envelope = decodeDesignBody(raw, MAX_BODY_BYTES, true);
-  if (!envelope.ok) {
-    logReject(envelope.status, envelope.code);
-    return reject(envelope.status, envelope.code, envelope.message);
+  let body: unknown;
+  try { body = JSON.parse(new TextDecoder().decode(raw)); }
+  catch {
+    logReject(400, 'bad-json');
+    return reject(400, 'bad-json', 'body is not valid JSON');
   }
-  const checked = checkProposalRequest(envelope.body);
+  const checked = checkProposalRequest(body);
   if (!checked.ok) {
     logReject(400, checked.code);
     return reject(400, checked.code, checked.message);

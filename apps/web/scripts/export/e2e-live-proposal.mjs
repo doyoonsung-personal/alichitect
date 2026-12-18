@@ -109,7 +109,7 @@ async function openExport(title, customer) {
   };
   await fill(inputs[0], title);
   await fill(inputs[1], customer);
-  await page.click('.xp__actions .btn--primary');
+  await page.click('.xp__generate');
   await page.waitForSelector('.dov__panel');
 }
 

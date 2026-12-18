@@ -4,15 +4,15 @@
 import { EN, KO, ZH, JA } from './strings.ts';
 import { parseCookies } from '../http.ts';
 
-export type Lang = 'en' | 'ko' | 'zh' | 'ja';
-export const LANGS: readonly Lang[] = ['en', 'ko', 'zh', 'ja'];
+import { isLang, LANGS, LANGUAGE_LABELS, localeFromTag, type Lang } from '../../../../packages/core/src/languages.ts';
+import localized from './locales.json' with { type: 'json' };
+export { LANGS, isLang, type Lang };
 export const LANG_COOKIE = 'ab_lang';
-export const LANG_NAMES: Record<Lang, string> = { en: 'EN', ko: '한국어', zh: '中文', ja: '日本語' };
+export const LANG_NAMES = LANGUAGE_LABELS;
 
 export type StringKey = keyof typeof EN;
-const TABLES: Record<Lang, Record<StringKey, string>> = { en: EN, ko: KO, zh: ZH, ja: JA };
+const TABLES: Record<Lang, Record<StringKey, string>> = { ...localized, en: EN, ko: KO, zh: ZH, ja: JA };
 
-export const isLang = (v: unknown): v is Lang => v === 'en' || v === 'ko' || v === 'zh' || v === 'ja';
 
 export function t(lang: Lang, key: StringKey, vars?: Record<string, string | number>): string {
   const tpl = TABLES[lang][key] ?? EN[key] ?? key;
@@ -33,10 +33,8 @@ export function langFromAcceptLanguage(header: string | null): Lang | null {
     .filter((x) => x.tag && x.q > 0)
     .sort((a, b) => b.q - a.q || a.i - b.i);
   for (const { tag } of items) {
-    if (tag === 'ja' || tag.startsWith('ja-')) return 'ja';
-    if (tag.startsWith('ko')) return 'ko';
-    if (tag.startsWith('zh')) return 'zh';
-    if (tag.startsWith('en')) return 'en';
+    const lang = localeFromTag(tag);
+    if (lang) return lang;
   }
   return null;
 }

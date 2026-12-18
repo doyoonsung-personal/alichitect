@@ -193,14 +193,14 @@ test('revision state: live, held, fixed, broken, at risk, failed, stopped', () =
   assert.equal(revisionState(rev({ status: 'stopped' })), 'stopped');
 });
 
-test('footer: time and Requirements held; names the state when it is not Held', () => {
-  assert.deepEqual(footerItems(rev(), true, t).map((i) => i.text), ['Drawn in 9.5 s', 'Requirements held']);
+test('footer: time and Requirements met; names the state when it is not Held', () => {
+  assert.deepEqual(footerItems(rev(), true, t).map((i) => i.text), ['Drawn in 9.5 s', 'Requirements met']);
   assert.equal(footerItems(rev(), true, t)[1].check, true);
   assert.deepEqual(footerItems(rev(), false, t).map((i) => i.text), ['Drawn in 9.5 s'], 'nothing pinned, nothing held');
   const broken = footerItems(rev({ commitWarnings: [W('constraint-avoid', 'x')] }), true, t);
   assert.deepEqual(broken.map((i) => [i.text, i.tone]), [['Drawn in 9.5 s', 'plain'], ['Not met', 'danger']]);
   const fixed = footerItems(rev({ fix: { autoFixes: [], constraint: [], state: 'fixed', note: '', changes: [] } }), true, t);
-  assert.deepEqual(fixed.map((i) => [i.text, i.tone]), [['Drawn in 9.5 s', 'plain'], ['Kept by a fix', 'warn']]);
+  assert.deepEqual(fixed.map((i) => [i.text, i.tone]), [['Drawn in 9.5 s', 'plain'], ['Met after a fix', 'warn']]);
   assert.deepEqual(footerItems(rev({ truncated: true }), false, t).map((i) => i.key), ['done', 'cut']);
   assert.deepEqual(footerItems(rev({ status: 'stopped' }), true, t).map((i) => i.text), ['Stopped. Your diagram is unchanged.']);
   assert.deepEqual(footerItems(rev({ status: 'failed' }), true, t), []);
@@ -306,8 +306,8 @@ test('at most 8 lines show until expanded; a planned line points at nothing yet'
 const req = (p: Partial<RequirementView> = {}): RequirementView => ({ text: 'Customer data must stay in Singapore', state: 'held', pinnedIn: 1, stateRev: null, regions: ['ap-southeast-1'], avoid: [], isNew: false, ...p });
 
 test('requirement state words and icons', () => {
-  assert.deepEqual(stateView('held', t), { icon: 'check', tone: 'ok', label: 'Held' });
-  assert.deepEqual(stateView('repaired', t), { icon: 'check', tone: 'ok', label: 'Held' });
+  assert.deepEqual(stateView('held', t), { icon: 'check', tone: 'ok', label: 'Met' });
+  assert.deepEqual(stateView('repaired', t), { icon: 'check', tone: 'ok', label: 'Met' });
   assert.deepEqual(stateView('checking', t), { icon: 'dottedRing', tone: 'warn', label: 'Checking' });
   assert.deepEqual(stateView('broken', t), { icon: 'cross', tone: 'danger', label: 'Not met' });
   assert.equal(stateView('atRisk', t).icon, 'info');
@@ -322,7 +322,7 @@ test('requirement meta: where data stays with the region name, what is ruled out
 
 test('requirement meta: a fix or a failure leads, with the revision number and its tone', () => {
   const fixed = requirementMeta(req({ state: 'repaired', stateRev: 3 }), catalog, t);
-  assert.deepEqual([fixed[0].text, fixed[0].tone], ['Kept by a fix in revision 3', 'warn']);
+  assert.deepEqual([fixed[0].text, fixed[0].tone], ['Met after a fix in revision 3', 'warn']);
   const broken = requirementMeta(req({ state: 'broken', stateRev: 4 }), catalog, t);
   assert.deepEqual([broken[0].text, broken[0].tone], ['Not met in revision 4', 'danger']);
 });

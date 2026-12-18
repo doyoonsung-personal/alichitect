@@ -53,7 +53,7 @@ test('why is the model text; the catalog purpose is the fallback and says so', (
   assert.equal(r2.why, catalog.byId.get(second.product)!.purpose);
 });
 
-test('solution map: flat table, primary recommendations first, catalog price kept', () => {
+test('solution map: flat table, primary recommendations first', () => {
   const s = played('ai-agent', { count: 1 });
   const m = buildPanelModel(s.display.graph, s.display.layout, catalog, t, s.session.provenance);
   assert.equal(m.groups.length, 1);
@@ -62,9 +62,6 @@ test('solution map: flat table, primary recommendations first, catalog price kep
   const firstComplement = fits.indexOf('complement');
   if (firstComplement >= 0) assert.ok(!fits.slice(firstComplement).includes('primary'));
   assert.ok(m.rows.every((r) => r.kind === 'rec'));
-  const qoder = m.rows.find((r) => r.product === 'qoder-teams');
-  assert.ok(qoder?.price, 'Qoder Teams has a dated price in the catalog');
-  assert.match(qoder!.price!.asOf, /^\d{4}-\d{2}-\d{2}$/);
 });
 
 test('provenance feeds the Rev. cell and the filled tag', () => {

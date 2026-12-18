@@ -63,7 +63,7 @@ test('splice ab inserts Review between a and b across flush, commit, replay and 
   assert.deepEqual(store.getState().workflowDisplay.layout?.workflow.cells, expected);
 });
 
-test('multiple splices preserve operation order across batches and rollback restores committed cells', () => {
+test('multiple splices preserve operation order across batches and rollback restores committed cells', async () => {
   const operations: WorkflowOp[] = [
     { t: 'step', id: 'a', kind: 'trigger', label: 'Start' },
     { t: 'step', id: 'b', kind: 'end', label: 'End' },
@@ -89,9 +89,9 @@ test('multiple splices preserve operation order across batches and rollback rest
     store.dispatch({ type: 'turn/event', now: 300, event: { type: 'commit',
       memory: { ...store.getState().session.memory, workflow: graph }, changes: '', warnings: [] } });
     assert.deepEqual(store.getState().workflowDisplay.layout?.workflow.cells, expected!.workflow.cells);
-    let text = '';
+    let text: string | null = null;
     const sessions = createSessionStore({ getItem: () => text, setItem: (_, value) => { text = value; } });
-    assert.ok(sessions.save(store.getState().session));
+    assert.ok((await sessions.save(store.getState().session)).ok);
     store.dispatch({ type: 'session/new', id: 'other', now: 400 });
     store.dispatch({ type: 'session/open', record: sessions.get('s1')!, now: 500 });
     assert.deepEqual(store.getState().workflowDisplay.layout?.workflow.cells, expected!.workflow.cells);
@@ -105,7 +105,7 @@ test('multiple splices preserve operation order across batches and rollback rest
   }
 });
 
-test('workflow commit retains both documents, settings, estimates and independent provenance', () => {
+test('workflow commit retains both documents, settings and independent provenance', () => {
   const store = replay();
   const s = store.getState();
   assert.equal(s.session.mode, 'workflow');
@@ -119,7 +119,7 @@ test('workflow commit retains both documents, settings, estimates and independen
   assert.equal(activeDocument(s).view, 'workflow');
   assert.equal(activeNodeCount(s), Object.keys(s.session.memory.workflow!.nodes).length);
   assert.equal(canExport(s), true);
-  assert.equal(s.session.memory.estimate?.runsPerMonth, 1000);
+  assert.equal(s.session.memory.estimate, undefined);
   assert.equal(s.session.memory.workflowSettings?.region, 'ap-southeast-1');
   assert.ok(s.session.revisions[1].changes.every((l) => l.view === 'workflow' && l.key.startsWith('workflow:')));
   start(store, 'cloud');
@@ -127,15 +127,17 @@ test('workflow commit retains both documents, settings, estimates and independen
   assert.deepEqual(store.getState().session.workflowProvenance, s.session.workflowProvenance);
 });
 
-test('mode and all workflow memory fields survive storage and restore; legacy records default to cloud', () => {
+test('mode and all workflow memory fields survive storage and restore; legacy records default to cloud', async () => {
   const store = replay();
   const record = { ...store.getState().session, replayOf: null };
   record.memory.workflowTombstones = [{ id: 'old', kind: 'end', label: 'Old result' }];
-  let text = '';
+  let text: string | null = null;
   const sessions = createSessionStore({ getItem: () => text, setItem: (_, value) => { text = value; } });
-  assert.equal(sessions.save(record), true);
+  assert.equal((await sessions.save(record)).ok, true);
   const restored = sessions.get(record.id)!;
-  assert.deepEqual(restored, JSON.parse(JSON.stringify(record)));
+  const expected = structuredClone(record);
+  delete expected.memory.estimate;
+  assert.deepEqual(restored, JSON.parse(JSON.stringify(expected)));
   store.dispatch({ type: 'session/new', id: 'new', now: 400 });
   store.dispatch({ type: 'session/open', record: restored, now: 500 });
   assert.deepEqual(activeDocument(store.getState()).graph, record.memory.workflow);
@@ -231,21 +233,22 @@ test('historical hover and provenance distinguish the same id in each view', () 
   assert.equal(activeNodeCount(store.getState()), 1);
 });
 
-test('large dual-document quota fixture evicts oldest sessions and keeps both documents intact', () => {
+test('large dual-document quota fixture preserves existing records and signals failure', async () => {
   const large = JSON.parse(readFileSync(new URL('./fixtures/large-dual-session.json', import.meta.url), 'utf8')) as SessionRecord;
   const size = JSON.stringify({ v: 1, sessions: [large] }).length;
   assert.ok(size > 80000);
-  let text = '';
+  let text: string | null = null;
   let evictions = 0;
   const sessions = createSessionStore({ getItem: () => text, setItem: (_, value) => {
     if (value.length > size * 2.5) { evictions++; throw new DOMException('quota', 'QuotaExceededError'); }
     text = value;
   } });
-  for (let i = 1; i <= 3; i++) assert.equal(sessions.save({ ...large, id: `s${i}`, updatedAt: i }), true);
+  for (let i = 1; i <= 3; i++) assert.equal((await sessions.save({ ...large, id: `s${i}`, updatedAt: i })).ok, i <= 2);
   assert.ok(evictions > 0);
-  assert.deepEqual(sessions.list().map((s) => s.id), ['s3', 's2']);
-  assert.deepEqual(sessions.get('s3')!.memory, large.memory);
-  assert.equal(sessions.get('s3')!.mode, 'workflow');
+  assert.deepEqual(sessions.list().map((s) => s.id), ['s2', 's1']);
+  const { estimate: _estimate, ...memory } = large.memory;
+  assert.deepEqual(sessions.get('s2')!.memory, memory);
+  assert.equal(sessions.get('s2')!.mode, 'workflow');
 });
 
 test('workflow-only committed content enables export while an empty document does not', () => {
@@ -258,9 +261,8 @@ test('workflow-only committed content enables export while an empty document doe
 test('workflow settings preserve memory, advance time and refuse active edits', () => {
   const store = newStore(), old = store.getState().session.memory.graph;
   store.dispatch({ type: 'workflow/settings', next: { region: 'ap-southeast-1', approvalOn: ['send'] }, now: 101 });
-  store.dispatch({ type: 'workflow/estimate', next: { runsPerMonth: 42 }, now: 102 });
   assert.equal(store.getState().session.memory.graph, old);
-  assert.equal(store.getState().session.updatedAt, 102);
+  assert.equal(store.getState().session.updatedAt, 101);
   assert.equal(store.getState().session.memory.workflowSettings?.approvalOn?.[0], 'send');
   const version = store.getState().workflowDisplay.version;
   store.dispatch({ type: 'workflow/tidy' });
@@ -268,27 +270,26 @@ test('workflow settings preserve memory, advance time and refuse active edits', 
   assert.ok(store.getState().workflowDisplay.layout);
   start(store);
   const before = store.getState();
-  store.dispatch({ type: 'workflow/estimate', next: { runsPerMonth: 99 }, now: 103 });
+  store.dispatch({ type: 'workflow/settings', next: { region: 'different' }, now: 103 });
   store.dispatch({ type: 'workflow/tidy' });
   assert.equal(store.getState(), before);
 });
 
-test('settings persist across save/reload and replay refuses all settings mutations', () => {
+test('settings persist across save/reload and replay refuses all settings mutations', async () => {
   const store = replay();
   store.dispatch({ type: 'replay/set', replay: {
     fixtureId: 'stub-mixed-workflow', speed: 'instant', turn: 1, playing: false, recordedAt: '',
   } });
   const before = store.getState();
   store.dispatch({ type: 'workflow/settings', next: { region: 'different' }, now: 500 });
-  store.dispatch({ type: 'workflow/estimate', next: { runsPerMonth: 7 }, now: 500 });
   assert.equal(store.getState(), before);
   store.dispatch({ type: 'replay/set', replay: null });
   store.dispatch({ type: 'workflow/settings', next: { approvalOff: ['pay'] }, now: 501 });
   const record = { ...store.getState().session, replayOf: null };
-  let saved = '';
+  let saved: string | null = null;
   const persistence = createSessionStore({ getItem: () => saved, setItem: (_, v) => { saved = v; } });
-  assert.ok(persistence.save(record));
+  assert.ok((await persistence.save(record)).ok);
   const revived = persistence.get(record.id)!;
   assert.deepEqual(revived.memory.workflowSettings, { approvalOff: ['pay'] });
-  assert.equal(revived.memory.estimate?.runsPerMonth, 1000);
+  assert.equal(revived.memory.estimate, undefined);
 });

@@ -16,6 +16,7 @@ export interface MenuItem {
   lang?: string;
   /** A link to another page of the site: rendered as an anchor, so it opens like any link. */
   href?: string;
+  newTab?: boolean;
   onSelect(): void;
 }
 
@@ -98,7 +99,8 @@ export function Menu(p: MenuProps): ReactElement {
 
   const row = (it: MenuItem): ReactElement =>
     it.href ? (
-      <a key={it.key} role="menuitem" className="menu__item" href={it.href} lang={it.lang}>
+      <a key={it.key} role="menuitem" className="menu__item" href={it.href} lang={it.lang}
+         target={it.newTab ? '_blank' : undefined} rel={it.newTab ? 'noopener noreferrer' : undefined}>
         <span className="menu__label">{it.label}</span>
         {it.meta ? <span className="menu__meta">{it.meta}</span> : null}
       </a>

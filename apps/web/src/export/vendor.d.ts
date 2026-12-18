@@ -63,7 +63,10 @@ declare module 'pdfkit' {
     fill(color?: string): this;
     stroke(color?: string): this;
     fillAndStroke(fill?: string, stroke?: string): this;
+    markContent(tag: string, options: { actual: string }): this;
+    endMarkedContent(): this;
     save(): this;
+    clip(): this;
     restore(): this;
     translate(x: number, y: number): this;
     scale(x: number, y?: number): this;

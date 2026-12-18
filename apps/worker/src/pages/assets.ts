@@ -1,3 +1,4 @@
+import { LANGS } from '../../../../packages/core/src/languages.ts';
 // The stylesheet and scripts of the server-rendered pages, served from the Worker at /_auth/*. They are
 // files (not inline) so the Content Security Policy needs no 'unsafe-inline'. The CSS starts with the app's own design
 // tokens (tokens.ts, copied from apps/web, light and dark) and uses the app's vocabulary: square controls in the action
@@ -80,7 +81,11 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
 .lockup--header .lockup__rule { height: 16px; margin: 0 var(--s-4); }
 .lockup--header .lockup__name { font-size: var(--t-14); line-height: var(--lh-14); font-weight: var(--w-medium); }
 
-/* ---------- language switch (segmented, as on the landing) ---------- */
+/* ---------- locale picker and theme controls ---------- */
+.language-choice { position: relative; color: var(--ink); font-size: var(--t-13); }
+.language-choice summary { cursor: pointer; line-height: 1.5; white-space: nowrap; border: 1px solid var(--line-control); padding: 5px 10px; }
+.language-choice nav { position: absolute; top: calc(100% + 4px); right: 0; display: grid; z-index: 10; background: var(--surface-pop); border: 1px solid var(--line-control); width: 178px; max-height: min(66dvh, 380px); overflow: auto; box-shadow: 0 4px 18px #0002; }
+.language-choice nav a.seg__btn { border-left: none; padding-block: 9px; line-height: 1.5; }
 .seg { display: inline-flex; border: 1px solid var(--line-control); height: 32px; }
 .seg__btn { display: inline-flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-4); font-size: var(--t-13); line-height: var(--lh-13); color: var(--ink-2); text-decoration: none; transition: background-color var(--d-hover) linear; }
 .seg__btn[aria-current="true"], .seg__btn[aria-pressed="true"] { color: var(--ink); background: var(--action-soft); box-shadow: inset 0 -2px 0 var(--action); } /* the soft fill alone is 1.1:1; the rule tells the chosen one apart */
@@ -174,17 +179,28 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
 .tag--line { border: 1px solid var(--line-control); color: var(--ink-2); } /* the border is the chip's shape: 3:1 */
 
 /* ---------- the admin page: the app's 48 px header and ruled tables ---------- */
-.appbar { position: sticky; top: 0; z-index: 3; height: var(--header-h); display: flex; align-items: center; gap: var(--s-4); padding: 0 var(--s-5); background: var(--sheet); border-bottom: 1px solid var(--line-1); }
+.appbar { position: sticky; top: 0; z-index: 3; min-height: var(--header-h); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); padding: 0 var(--s-5); background: var(--sheet); border-bottom: 1px solid var(--line-1); }
 .appbar__section { font-size: var(--t-14); line-height: var(--lh-14); color: var(--ink-2); padding-left: var(--s-4); border-left: 1px solid var(--line-1); }
-.appbar__right { margin-left: auto; display: flex; align-items: center; gap: var(--s-3); }
-.appbar__me { display: flex; align-items: center; gap: var(--s-3); height: 32px; font-size: var(--t-13); color: var(--ink-2); padding: 0 var(--s-3); text-decoration: none; }
+.appbar__right { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; min-width: 0; gap: var(--s-3); }
+.appbar__me { display: flex; align-items: center; min-width: 0; overflow-wrap: anywhere; gap: var(--s-3); height: 32px; font-size: var(--t-13); color: var(--ink-2); padding: 0 var(--s-3); text-decoration: none; }
 .appbar__me:hover { background: var(--surface-2); color: var(--ink); }
 .appbar__me[aria-current="page"] { color: var(--ink); background: var(--action-soft); box-shadow: inset 0 -2px 0 var(--action); }
 .appbar__me .avatar { width: 24px; height: 24px; }
 .admin { max-width: 1280px; margin: 0 auto; padding: var(--s-8) var(--s-7) var(--s-11); }
 .admin__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-5); flex-wrap: wrap; }
 .title { font-size: var(--t-24); line-height: var(--lh-24); font-weight: var(--w-medium); color: var(--ink); }
-.jump { display: flex; gap: var(--s-1); margin: var(--s-6) 0 0; border-bottom: 1px solid var(--line-1); }
+.feedback-form { gap: var(--s-6); margin-top: var(--s-7); }
+.feedback-form fieldset { min-width: 0; padding: 0; border: 0; }
+.feedback-types, .report__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
+.feedback-types { margin-top: var(--s-3); }
+.feedback-types label { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); cursor: pointer; border: 1px solid var(--line-control); }
+.feedback-types label:has(:checked) { border-color: var(--action); color: var(--action); }
+.feedback-types input { accent-color: var(--action); }
+.feedback-form textarea { resize: vertical; }
+.report { padding-block: var(--s-5); border-top: 1px solid var(--line-1); overflow-wrap: anywhere; }
+.report__sender { margin-top: var(--s-2); color: var(--ink-2); }
+.report__message { max-width: 88ch; white-space: pre-wrap; margin-block: var(--s-4); }
+.jump { display: flex; flex-wrap: wrap; gap: var(--s-1); margin: var(--s-6) 0 0; border-bottom: 1px solid var(--line-1); }
 .jump a { display: inline-flex; align-items: center; gap: var(--s-3); height: 40px; padding: 0 var(--s-4); color: var(--ink-2); text-decoration: none; font-weight: var(--w-medium); border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .jump a:hover { color: var(--ink); background: var(--surface-2); }
 .jump a.is-urgent { color: var(--ink); border-bottom-color: var(--ink); }
@@ -227,13 +243,19 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
 .facts dt { font-size: var(--t-13); line-height: 20px; color: var(--ink-3); }
 .facts dd { margin: 0; font-size: var(--t-14); line-height: 20px; color: var(--ink); overflow-wrap: anywhere; }
 
+/* Translated navigation may span multiple lines. Avoid covering jump targets. */
+@media (max-width: 1240px) {
+  .appbar { position: relative; padding-block: var(--s-2); }
+  .appbar__section, .appbar__me span:not(.avatar) { display: none; }
+  .appbar__right { margin-left: 0; }
+  .appbar .language-choice nav { left: 0; right: auto; }
+}
 @media (max-width: 720px) {
   .lockup--landing .lockup__logo { height: 24px; }
   .lockup--landing .lockup__name { font-size: var(--t-18); }
   .lockup--landing .lockup__rule { margin: 0 12px; height: 22px; }
-  .appbar__section, .appbar__me span { display: none; }
-  .appbar { height: auto; min-height: var(--header-h); flex-wrap: wrap; padding-block: var(--s-2); }
-  .appbar__right { flex-wrap: wrap; }
+  .appbar__right { flex-basis: 100%; }
+  .lockup--header { height: auto; min-height: 32px; }
   .admin, .account { padding: var(--s-6) var(--s-5) var(--s-10); }
   .facts { grid-template-columns: 1fr; row-gap: var(--s-1); }
   .facts dd { margin-bottom: var(--s-3); }
@@ -255,12 +277,16 @@ export const PAGES_JS = `// The pages' script (theme.js only puts the stored the
 // and the account page's theme choice.
 (() => {
   const root = document.documentElement;
+  document.querySelectorAll('details.language-choice').forEach((menu) => {
+    document.addEventListener('click', (event) => { if (!menu.contains(event.target)) menu.open = false; });
+    menu.addEventListener('keydown', (event) => { if (event.key === 'Escape') { menu.open = false; menu.querySelector('summary').focus(); } });
+  });
   const KEY = 'ab.lang';
   try {
     const stored = localStorage.getItem(KEY);
     const syncLanguage = !document.body.classList.contains('page--changelog');
     if (syncLanguage && root.dataset.langChosen === '1') localStorage.setItem(KEY, root.lang);
-    else if (syncLanguage && (stored === 'en' || stored === 'ko' || stored === 'zh' || stored === 'ja') && stored !== root.lang) {
+    else if (syncLanguage && ${JSON.stringify(LANGS)}.includes(stored) && stored !== root.lang) {
       const u = new URL(location.href);
       u.searchParams.set('lang', stored);
       location.replace(u.toString());
@@ -317,7 +343,7 @@ export const PAGES_JS = `// The pages' script (theme.js only puts the stored the
     if (!out) continue;
     const tpl = out.dataset.template || '{n}';
     const max = Number(ta.getAttribute('maxlength')) || 0;
-    const show = () => { out.textContent = tpl.replace('{n}', String(max - [...ta.value].length)); };
+    const show = () => { out.textContent = tpl.replace('{n}', String(max - ta.value.length)); };
     ta.addEventListener('input', show);
   }
   // Light, Dark or System, under the key the app reads; nothing stored is System. The switch cross-fades the page once,

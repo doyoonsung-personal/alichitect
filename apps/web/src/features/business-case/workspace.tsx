@@ -1,3 +1,4 @@
+import { classicLang } from '@ali/core/languages.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import { useAppState, useT } from '../../store/react.tsx';
@@ -39,7 +40,8 @@ function errorText(error: unknown, t: BCText): string {
 }
 
 export default function BusinessCaseWorkspace({ open, onClose }: WorkspaceProps): ReactElement {
-  const { lang: hostLang } = useT();
+  const { lang: selectedLocale } = useT();
+  const hostLang = classicLang(selectedLocale);
   const session = useAppState(state => state.session);
   const [lang, setLang] = useState<BusinessCaseLang>(hostLang);
   const t = useMemo(() => makeText(lang), [lang]);

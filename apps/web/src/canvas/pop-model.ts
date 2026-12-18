@@ -1,5 +1,5 @@
 // The content of the "why it's here" popover (spec 7.27), assembled from the card, the model's reason and the catalog.
-// Pure, so the rules (verbatim reason, catalog purpose, dated price, the link) are testable.
+// Pure, so the rules (verbatim reason, catalog purpose and link) are testable.
 import type { Catalog } from '@ali/core/types.ts';
 import type { Lang, TFn } from '../i18n/t.ts';
 import type { BadgeView, CardView } from './scene.ts';
@@ -17,7 +17,6 @@ export interface PopContent {
   /** The catalog's purpose. */
   what: string | null;
   note: string | null;
-  price: string | null;
   addedIn: string | null;
   attachedTo: string | null;
   docs: string | null;
@@ -41,7 +40,6 @@ export function popContent(target: CardView | BadgeView, hostLabel: string | nul
   const isCard = 'titleLines' in target;
   const where = isCard ? target.where : '';
   const fromProv = prov[target.id] ?? (isCard ? undefined : prov[target.host]);
-  const price = e?.price ? t('pop.price', { summary: e.price.summary, date: e.price.asOf }) : null;
   return {
     id: target.id,
     product: target.product,
@@ -50,7 +48,6 @@ export function popContent(target: CardView | BadgeView, hostLabel: string | nul
     why: target.why && target.why.trim() ? target.why.trim() : null,
     what: e?.purpose ?? null,
     note: cautionOf(e, lang),
-    price,
     addedIn: fromProv ? t('pop.addedIn', { n: fromProv.addedIn }) : null,
     attachedTo: !isCard && hostLabel ? t('pop.attachedTo', { host: hostLabel }) : null,
     docs: safeDocs(e?.docs),

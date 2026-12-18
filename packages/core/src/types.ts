@@ -1,3 +1,4 @@
+import type { Lang } from './languages.ts';
 // Shared contracts for the catalog, the diagram graph and the streamed op grammar (v2).
 // Erasable TypeScript only, so the same file runs under Node's type stripping, Vite and tsc.
 
@@ -212,6 +213,8 @@ export interface Constraint {
 
 /** POST /api/turn body. The browser holds the session and sends it with each turn; the server keeps no session state. */
 export interface TurnRequest {
+  /** Preferred language for the generated design and stream messages. */
+  lang?: Lang;
   /** Request a short title alongside the first turn. Ignored once the memory has conversation history. */
   generateTitle?: boolean;
   intent?: 'deployment'; // explicit request to draw the cloud graph from the workflow
@@ -242,7 +245,7 @@ export type ServerEvent =
 
 // ---------- Proposal drafting (POST /api/proposal) ----------
 
-/** Determines the report's recommendation and perspective, never the underlying design or estimate. */
+/** Determines the report's recommendation and perspective, never the underlying design. */
 export type ProposalAudience = 'client' | 'alibaba';
 
 /**
@@ -252,18 +255,16 @@ export type ProposalAudience = 'client' | 'alibaba';
 export interface ProposalRequest {
   /** Omitted by older callers: a client handoff. Alibaba is an internal account/solutions-architect brief. */
   audience?: ProposalAudience;
-  /** Unverified context from the calling IDE. It is not a customer quote or pricing evidence. */
+  /** Unverified context from the calling IDE. It is not a customer quote. */
   editorialNotes?: string;
   sessionId: string;
   /** The language the PDF is written in (the app's UI language), whatever language the conversation used. */
-  lang: 'en' | 'ko' | 'zh' | 'ja';
+  lang: Lang;
   /** Cover title as typed; may be empty. */
   title: string;
   /** Customer name as typed; may be empty. The writer uses it to address the reader and never adds facts about it. */
   customer: string;
   memory: SessionMemory;
-  /** Optional solution pricing conversation from the same session, separate from the diagram. */
-  pricing?: import('./solution-pricing.ts').PricingSession;
 }
 
 /**
@@ -294,8 +295,6 @@ export type ProposalSection =
   | { k: 'why'; product: string; text: string }
   /** Business explanation of an inline workflow step. */
   | { k: 'step'; id: string; text: string }
-  /** What drives the solution estimate and which decision could change it. Its figures come from the printed breakdown. */
-  | { k: 'cost'; text: string }
   /** An honest trade-off, risk or open point, and how it is handled. */
   | { k: 'tradeoff'; text: string; mitigation?: string }
   /** A concrete next step. */
@@ -315,7 +314,7 @@ export interface ProposalNeed {
 export interface ProposalDraft {
   /** Absent on legacy drafts; treated as client. New drafts preserve the requested audience. */
   audience?: ProposalAudience;
-  lang: 'en' | 'ko' | 'zh' | 'ja';
+  lang: Lang;
   exec: string;
   sections?: ProposalChapter[];
   needs: ProposalNeed[];
@@ -324,6 +323,7 @@ export interface ProposalDraft {
   why: Record<string, string>;
   /** Workflow node id -> explanation; absent on legacy and cloud-only drafts. */
   steps?: Record<string, string>;
+  /** Legacy stored narrative field. Ignored in current reports. */
   cost?: string;
   tradeoffs: Array<{ text: string; mitigation?: string }>;
   next: string[];

@@ -28,13 +28,14 @@ test('workflow review browser regressions', async (t) => {
     const page = await browser.newPage();
     await page.setRequestInterception(true);
     page.on('request', (req) => {
+      if (new URL(req.url()).pathname === '/api/me') return void req.respond({ status: 200, contentType: 'application/json', body: '{"local":true}' });
       if (req.url().includes('/api/')) return void req.respond({ status: 200, contentType: 'application/json', body: '{}' });
       if (!req.url().startsWith(url) && !req.url().startsWith('data:')) return void req.abort();
       void req.continue();
     });
     await page.evaluateOnNewDocument(() => localStorage.setItem('ab.lang', 'en'));
     await page.goto(url);
-    await page.waitForFunction('!!window.__ab');
+    await page.waitForFunction('window.__ab?.store.getState().persistenceEnabled === true');
     const seed = async (recommendations = false) => {
       await page.evaluate(`(() => {
         const {store} = window.__ab, s = store.getState();
@@ -72,32 +73,28 @@ test('workflow review browser regressions', async (t) => {
       await seed(true);
       assert.deepEqual(await page.$$eval('.workflow-diagrams option', (options) => options.map((o) => o.value)), ['workflow', 'cloud']);
     });
-    await t.test('Enabled thinking with no override survives Tab and switching views', async () => {
+    await t.test('deployment region survives switching views and estimate controls are gone', async () => {
       await seed();
-      await page.click('#products .pp__handle');
-      await page.$eval('.wf-cost details', (el) => { el.open = true; });
-      const selector = '.wf-driver select';
-      assert.equal(await page.evaluate('window.__ab.store.getState().session.memory.estimate?.steps?.draft?.thinking'), undefined);
-      await page.focus(selector);
-      await page.select(selector, 'true');
-      await page.keyboard.press('Tab');
-      assert.equal(await page.evaluate('window.__ab.store.getState().session.memory.estimate?.steps?.draft?.thinking'), true);
+      const selector = '.workflow-settings > label select';
+      await page.select(selector, 'ap-northeast-1');
       await page.select('.workflow-diagrams select', 'cloud');
       await page.select('.workflow-diagrams select', 'workflow');
-      assert.equal(await page.$eval(selector, (el) => el.value), 'true');
+      assert.equal(await page.$eval(selector, (el) => (el as HTMLSelectElement).value), 'ap-northeast-1');
+      assert.equal(await page.$('.wf-cost'), null);
+      assert.equal(await page.$('.pricing-toggle'), null);
     });
-    await t.test('100 then 200 runs/month each mutate the persistent live region', async () => {
+    await t.test('repeated tidy actions each mutate the persistent live region', async () => {
       await seed();
-      await page.evaluate(`window.__ab.store.dispatch({type:'workflow/estimate',next:{runsPerMonth:100},now:10})`);
-      await page.waitForFunction(`document.querySelector('.app > [role="status"]').textContent.includes('Cost estimate updated.')`);
+      const tidy = '.wf-tools__row > button:last-child';
+      await page.click(tidy);
+      await page.waitForFunction(() => document.querySelector('.app > [role="status"]')?.textContent.includes('Workflow tidied.'));
       await page.evaluate(`(() => {
         window.announcementMutations = 0;
         new MutationObserver(() => window.announcementMutations++).observe(document.querySelector('.app > [role="status"]'),
           {childList:true,subtree:true,characterData:true});
-        window.__ab.store.dispatch({type:'workflow/estimate',next:{runsPerMonth:200},now:11});
       })()`);
-      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      assert.ok(await page.evaluate('window.announcementMutations > 0'));
+      await page.click(tidy);
+      await page.waitForFunction('window.announcementMutations > 0');
       assert.equal(await page.evaluate('window.__ab.store.getState().ui.live.seq'), 2);
     });
   } finally { await browser.close(); await server.close(); }

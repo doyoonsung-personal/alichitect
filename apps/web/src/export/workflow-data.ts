@@ -1,4 +1,4 @@
-// The p7a model is the source of generated prose, mapping and estimate amounts.
+// The workflow model supplies generated prose and runtime mappings.
 import type { ProposalModel, WorkflowProposalModel } from './model.ts';
 import type { AppState } from '../store/types.ts';
 import type { Catalog } from '@ali/core/types.ts';

@@ -14,7 +14,6 @@
 // It streams packages/core draftProposal's sections, 'retry' / 'finish' statuses and a final 'done' or 'fatal'; as on
 // /api/turn the wire never names who wrote a line, and the draft is aborted on disconnect or its deadline.
 import http from 'node:http';
-import { decodeDesignBody, PRICING_ATTACHMENT_BYTES } from './pricing-envelope.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Catalog, ProposalEvent, ProposalRequest, ServerEvent } from '../../../packages/core/src/types.ts';
 import modelsFile from '../../../packages/core/catalog/models.json' with { type: 'json' };
@@ -26,15 +25,13 @@ import type { CacheTracker, ConstraintChecker, RunTurnOptions } from '../../../p
 import { createClaudeBackup } from '../../../packages/core/src/claude.ts';
 import { draftProposal } from '../../../packages/core/src/proposal.ts';
 import { draftSessionTitle, sessionTitleBrief, SESSION_TITLE_VERSION } from '../../../packages/core/src/session-title.ts';
-import { PricingTurnError, runPricingTurn } from '../../../packages/core/src/solution-pricing-engine.ts';
-import { cachedPricingReview } from '../../../packages/core/src/solution-pricing.ts';
 import type { DraftProposalResult } from '../../../packages/core/src/proposal.ts';
 import type { ClaudeBackupOptions } from '../../../packages/core/src/claude.ts';
 import type { ServerConfig } from './config.ts';
 import { createTurnLog, makeRedactor, sessionTag } from './log.ts';
 import type { TurnLog } from './log.ts';
 import { fatalMessage, langOf, proposalEndEvent, proposalFatalEvent, proposalStatusEvent } from './messages.ts';
-import { LIMITS, checkPricingRequest, checkProposalRequest, checkTurnRequest } from './request.ts';
+import { LIMITS, checkProposalRequest, checkTurnRequest } from './request.ts';
 import { executeTurn } from './turn.ts';
 import type { TurnOutcome, WireEvent } from './turn.ts';
 
@@ -59,7 +56,6 @@ export interface ServerDeps {
   onLine?: (line: string) => void;
   /** The proposal drafting engine (tests inject a fake); default draftProposal. */
   draft?: typeof draftProposal;
-  price?: typeof runPricingTurn;
   /** Hard stop for one proposal draft (default 360 s, as on the Worker). */
   proposalDeadlineMs?: number;
 }
@@ -165,11 +161,15 @@ export function createTurnServer(deps: ServerDeps): TurnServer {
     if (!config.allowedHosts.includes(host)) return reject(403, 'bad-host', 'Host header not allowed');
     if (origin !== undefined && !config.allowedOrigins.includes(origin)) return reject(403, 'bad-origin', 'Origin not allowed');
     const cors: Record<string, string> = origin ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {};
-    if (route !== '/api/turn' && route !== '/api/proposal' && route !== '/api/pricing' && route !== '/api/health' && route !== '/api/session-title') return reject(404, 'not-found', 'no such route', {}, cors);
+    if (route !== '/api/turn' && route !== '/api/proposal' && route !== '/api/me' && route !== '/api/health' && route !== '/api/session-title') return reject(404, 'not-found', 'no such route', {}, cors);
     if (req.method === 'OPTIONS') {
       res.writeHead(204, { ...BASE_HEADERS, ...cors, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' });
       res.end();
       return;
+    }
+    if (route === '/api/me') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return reject(405, 'method-not-allowed', 'use GET', { Allow: 'GET, OPTIONS' }, cors);
+      return send(res, 200, { local: true }, { ...cors, 'Cache-Control': 'no-store' });
     }
     if (route === '/api/health') {
       if (req.method !== 'GET' && req.method !== 'HEAD') return reject(405, 'method-not-allowed', 'use GET', { Allow: 'GET, OPTIONS' }, cors);
@@ -198,16 +198,15 @@ export function createTurnServer(deps: ServerDeps): TurnServer {
     if (req.method !== 'POST') return reject(405, 'method-not-allowed', 'use POST', { Allow: 'POST, OPTIONS' }, cors);
     if (!JSON_RE.test(String(req.headers['content-type'] ?? ''))) return reject(415, 'unsupported-media-type', 'Content-Type must be application/json', {}, cors);
     let raw: Buffer;
-    const allowsPricing = route === '/api/pricing' || route === '/api/proposal';
     try {
-      raw = await readBody(req, route === '/api/session-title' ? 32_768 : config.maxBodyBytes + (allowsPricing ? PRICING_ATTACHMENT_BYTES : 0));
+      raw = await readBody(req, route === '/api/session-title' ? 32_768 : config.maxBodyBytes);
     } catch (e) {
       const h = e instanceof HttpError ? e : new HttpError(400, 'bad-request', 'request body could not be read');
       return reject(h.status, h.code, h.message, {}, cors);
     }
-    const envelope = decodeDesignBody(raw, config.maxBodyBytes, allowsPricing);
-    if (!envelope.ok) return reject(envelope.status, envelope.code, envelope.message, {}, cors);
-    const body = envelope.body;
+    let body: unknown;
+    try { body = JSON.parse(new TextDecoder().decode(raw)); }
+    catch { return reject(400, 'bad-json', 'body is not valid JSON', {}, cors); }
     if (route === '/api/session-title') {
       const brief = sessionTitleBrief(body);
       if (!brief) return reject(400, 'invalid-title-brief', 'A brief of 1–6000 characters is required.', {}, cors);
@@ -224,54 +223,18 @@ export function createTurnServer(deps: ServerDeps): TurnServer {
       const result = await pending;
       return send(res, 200, { title: result.title, titleVersion: SESSION_TITLE_VERSION }, cors);
     }
-    if (route === '/api/pricing') {
-      const checked = checkPricingRequest(body);
-      if (!checked.ok) return reject(400, checked.code, checked.message, {}, cors);
-      const pricing = checked.value;
-      const cached = cachedPricingReview(pricing);
-      if (cached) return send(res, 200, { pricing: cached }, cors);
-      if (!deps.apiKey) return reject(503, 'no-key', fatalMessage('no-key', pricing.lang), {}, cors);
-      if (sessions.has(pricing.sessionId)) return reject(409, 'session-busy', fatalMessage('session-busy', pricing.lang), {}, cors);
-      if (turns >= config.maxInFlight) return reject(429, 'server-busy', fatalMessage('server-busy', pricing.lang), { 'Retry-After': '2' }, cors);
-      sessions.add(pricing.sessionId);
-      turns++;
-      const disconnected = new AbortController();
-      const onClose = (): void => disconnected.abort();
-      res.on('close', onClose);
-      const deadline = AbortSignal.timeout(config.turnDeadlineMs);
-      let costUsd = 0;
-      let completed = false;
-      try {
-        const result = await (deps.price ?? runPricingTurn)(pricing, catalog, {
-          apiKey: deps.apiKey, baseUrl: config.baseUrl, fetchImpl: deps.fetchImpl,
-          signal: AbortSignal.any([deadline, disconnected.signal]),
-        });
-        costUsd = result.costUsd;
-        send(res, 200, { pricing: result.pricing }, cors);
-        completed = true;
-      } catch (error) {
-        if (error instanceof PricingTurnError) costUsd = error.costUsd;
-        const code = deadline.aborted ? 'pricing-timeout' : 'pricing-unavailable';
-        send(res, deadline.aborted ? 504 : 502, fatalBody(code, fatalMessage(code, pricing.lang), true), cors);
-      } finally {
-        res.off('close', onClose);
-        turns--;
-        sessions.delete(pricing.sessionId);
-        log.write({ route, completed, costUsd, serverMs: Date.now() - t0 });
-      }
-      return;
-    }
     if (route === '/api/proposal') {
       const checkedP = checkProposalRequest(body);
       if (!checkedP.ok) return reject(400, checkedP.code, checkedP.message, {}, cors);
       if (!deps.apiKey) return reject(503, 'no-key', fatalMessage('no-key', checkedP.value.lang), {}, cors);
+      if (sessions.has(checkedP.value.sessionId)) return reject(409, 'session-busy', fatalMessage('session-busy', checkedP.value.lang), {}, cors);
       if (turns >= config.maxInFlight) return reject(429, 'server-busy', fatalMessage('server-busy', checkedP.value.lang), { 'Retry-After': '2' }, cors);
       return proposal(checkedP.value, deps.apiKey, res, cors, t0);
     }
     const checked = checkTurnRequest(body);
     if (!checked.ok) return reject(400, checked.code, checked.message, {}, cors);
     const turnReq = checked.value;
-    const lang = langOf(turnReq.ask);
+    const lang = langOf(turnReq.ask, turnReq.lang);
     if (!deps.apiKey) return reject(503, 'no-key', fatalMessage('no-key', lang), {}, cors);
     if (sessions.has(turnReq.sessionId)) return reject(409, 'session-busy', fatalMessage('session-busy', lang), {}, cors);
     if (turns >= config.maxInFlight) return reject(429, 'server-busy', fatalMessage('server-busy', lang), { 'Retry-After': '2' }, cors);
@@ -344,6 +307,7 @@ export function createTurnServer(deps: ServerDeps): TurnServer {
   async function proposal(propReq: ProposalRequest, apiKey: string, res: ServerResponse, cors: Record<string, string>, t0: number): Promise<void> {
     const lang = propReq.lang;
     const deadlineMs = deps.proposalDeadlineMs ?? PROPOSAL_DEADLINE_MS;
+    sessions.add(propReq.sessionId);
     turns++;
     const ac = new AbortController();
     let clientGone = false;
@@ -394,6 +358,7 @@ export function createTurnServer(deps: ServerDeps): TurnServer {
     } finally {
       clearTimeout(timer);
       turns--;
+      sessions.delete(propReq.sessionId);
       if (!res.writableEnded && !res.destroyed) res.end();
     }
     // metadata only: never the session or any drafted text, whatever LOG_CONTENT says

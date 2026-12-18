@@ -7,7 +7,8 @@
   display: flex;
   flex-direction: row;
   align-items: center;
-  height: var(--header-h);
+  min-height: var(--header-h);
+  flex-wrap: wrap;
   background: var(--sheet);
   border-bottom: 1px solid var(--line-1);
   padding: 0 16px;
@@ -73,6 +74,10 @@
 
 .header__right {
   display: flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  margin-left: auto;
+  justify-content: flex-end;
   flex-direction: row;
   gap: 8px;
   align-items: center;
@@ -343,7 +348,7 @@ a.menu__item {
 .app--working {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: var(--header-h) 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
   height: 100vh;
   min-height: 600px;
 }
@@ -479,9 +484,12 @@ a.menu__item {
 }
 
 /* Reflow for 200% browser zoom: the header keeps icons and drops the session title */
-@media (max-width: 760px) {
+@media (max-width: 920px) {
   .header__title { display: none; }
-  .header__right { margin-left: auto; }
+}
+
+/* Longer translations can exhaust the available space before the narrow layout. */
+@media (max-width: 1280px) {
   .header .btn--ghost > span {
     position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
@@ -518,3 +526,29 @@ a.menu__item {
   [data-view="workflow"] .header__right { flex-basis: 100%; margin-top: 6px; }
   [data-view="workflow"] .header__right .btn { padding: 4px 6px; }
 }
+
+.menu--lang .menu__list { min-width: 12rem; max-height: min(25rem, 70dvh); overflow-y: auto; overscroll-behavior: contain; }
+.menu--lang .menu__item { min-height: 2.25rem; line-height: 1.5; }
+
+.session-storage-warning {
+  margin: 0; padding: var(--s-3) var(--s-5);
+  background: var(--surface-2); color: var(--ink);
+  border-bottom: 1px solid var(--line-control);
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3);
+}
+.app--working[data-storage-warning] { grid-template-rows: auto auto minmax(0, 1fr); }
+
+.session-archive {
+  inline-size: min(440px, calc(100% - 32px)); box-sizing: border-box;
+  padding: var(--s-5); border: 1px solid var(--line-control);
+  border-radius: var(--r-control); background: var(--sheet); color: var(--ink);
+}
+.session-archive form, .session-archive label { display: grid; gap: var(--s-3); }
+.session-archive h2, .session-archive p { margin: 0; }
+.session-archive input, .session-archive select { min-inline-size: 0; max-inline-size: 100%; }
+.session-archive__actions { display: flex; gap: var(--s-3); justify-content: flex-end; flex-wrap: wrap; }
+.session-archive::backdrop { background: rgb(0 0 0 / .44); }
+
+.session-access { max-inline-size: 28rem; margin-inline: auto; padding: var(--s-5); }
+.session-app:not([hidden]) { display: contents; }
+.session-app[hidden], .session-app[hidden] dialog { display: none; }

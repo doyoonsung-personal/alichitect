@@ -113,7 +113,7 @@ export async function generateProposalPdf(i: GenerateInput): Promise<GenerateRes
       autoFirstPage: false,
       bufferPages: true,
       font: null,
-      lang: i.lang === 'zh' ? 'zh-CN' : i.lang === 'ko' ? 'ko-KR' : i.lang === 'ja' ? 'ja' : 'en',
+      lang: i.lang === 'zh' ? 'zh-CN' : i.lang === 'ko' ? 'ko-KR' : i.lang,
       displayTitle: true,
       info: { Title: model.title, Author: 'Architecture Builder', Creator: 'Architecture Builder', Subject: xt(i.lang, model.audience === 'alibaba' ? 'doc.alibaba' : 'doc.client'), Keywords: 'Alibaba Cloud, architecture, proposal' },
     });

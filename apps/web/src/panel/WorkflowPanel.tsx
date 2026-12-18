@@ -1,11 +1,10 @@
-import { createElement, useRef } from 'react';
+import { createElement, useMemo, useRef } from 'react';
 import type { WorkflowPanelProps } from '../workflow/contracts.ts';
 import { buildWorkflowPanelModel } from '../workflow/panel-model.ts';
 import { models } from '../workflow/models.ts';
 import { workflowGlyph } from '../workflow/glyphs.ts';
 import type { IconGeometry, IconNode } from '../icons/types.ts';
 import { Icon } from '../shell/Icon.tsx';
-import { WorkflowCost } from './WorkflowCost.tsx';
 import './panel.css';
 import './workflow.css';
 
@@ -20,7 +19,8 @@ function Glyph({ geometry }: { geometry: IconGeometry }) {
 
 export function WorkflowPanel(p: WorkflowPanelProps) {
   const { t, actions } = p, handle = useRef<HTMLButtonElement>(null);
-  const model = buildWorkflowPanelModel({ workflow: p.workflow, layout: p.layout, catalog: p.catalog, models, estimate: p.estimate, t });
+  const model = useMemo(() => buildWorkflowPanelModel({ workflow: p.workflow, layout: p.layout, catalog: p.catalog, models, t }),
+    [p.workflow, p.layout, p.catalog, t]);
   const show = (id: string) => {
     actions.setPanelOpen(false); actions.panTo([id]);
     actions.highlight({ view: 'workflow', source: 'panel', cards: [id], ghosts: [] }); handle.current?.focus();
@@ -71,7 +71,6 @@ export function WorkflowPanel(p: WorkflowPanelProps) {
           <td className="pp-cell-where">{row.runtime}</td><td className="pp-note">{row.services}</td>
         </tr>)}</tbody>
       </table>
-      <WorkflowCost {...p} />
     </div>
   </section>;
 }

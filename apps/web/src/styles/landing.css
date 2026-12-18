@@ -125,45 +125,6 @@
   color: var(--danger);
 }
 
-/* Language switch segmented control */
-.seg {
-  display: inline-flex;
-  flex-direction: row;
-  border: 1px solid var(--line-control);
-  border-radius: var(--r-control);
-  height: 32px;
-  flex: none;
-}
-
-.seg__btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  white-space: nowrap; /* a CJK label can break between any two characters: it must never stack */
-  height: 100%;
-  padding: 0 var(--s-4);
-  font-size: var(--t-13);
-  line-height: var(--lh-13);
-  color: var(--ink-2);
-  background: transparent;
-  border: none;
-  border-radius: var(--r-control);
-  cursor: pointer;
-  transition: background-color var(--d-hover) linear, color var(--d-hover) linear;
-}
-
-.seg__btn[aria-pressed="true"] {
-  color: var(--ink);
-  background: var(--action-soft);
-  /* the chosen segment is told apart by a 2 px action rule as well as the soft fill, which alone is 1.1:1 (WCAG 1.4.11) */
-  box-shadow: inset 0 -2px 0 var(--action);
-}
-
-.seg__btn:not([aria-pressed="true"]):hover {
-  background: var(--surface-2);
-}
-
 /* Examples */
 .discovery-entry {
   align-self: stretch;
@@ -287,6 +248,15 @@
   .brand--landing .brand__name { flex: none; }
   .brand--landing .brand__rule { display: none; }
   .landing__lead { font-size: var(--t-16); line-height: var(--lh-16); }
+  .discovery-entry .btn, .brief__row .btn {
+    max-width: 100%;
+    white-space: normal;
+    height: auto;
+    min-height: 36px;
+    padding-block: var(--s-2);
+  }
+  .brief__row { flex-wrap: wrap; }
+  .brief__row .btn { margin-left: auto; }
   .example { height: auto; flex-direction: column; align-items: flex-start; gap: 0; padding: 10px 0; }
   .example__tag { width: auto; padding-left: 0; }
   .example__brief { width: 100%; }

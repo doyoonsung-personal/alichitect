@@ -1,3 +1,4 @@
+import { StorageWarning } from '../app/StorageWarning.tsx';
 import { useWorkflowProps } from '../workflow/props.ts';
 import { WorkflowPanel } from '../panel/WorkflowPanel.tsx';
 // The working view: header, console on the left, the stage on the right (canvas, with the products bar and panel under
@@ -8,7 +9,6 @@ import { Header } from './Header.tsx';
 import { Console } from '../console/index.tsx';
 import { Canvas } from '../canvas/index.tsx';
 import { Panel } from '../panel/index.tsx';
-import { PricingStage } from '../pricing/PricingStage.tsx';
 import { useCanvasProps, useConsoleProps, usePanelProps } from '../app/props.ts';
 import { useAppState, useController, useT } from '../store/react.tsx';
 import { playHandoff } from './handoff.ts';
@@ -26,14 +26,10 @@ export function WorkingView(): ReactElement {
   const handoff = useAppState(selHandoff);
   const open = useAppState(selOpen);
   const live = useAppState(selLive);
+  const warning = useAppState((s) => !!s.storageIssue);
   const consoleProps = useConsoleProps();
-  const canvasProps = useCanvasProps();
-  const panelProps = usePanelProps();
-  const workflowProps = useWorkflowProps();
   const mode = useAppState((s) => s.session.mode ?? 'cloud');
   const sessionId = useAppState((s) => s.session.id);
-  const pricingOpen = useAppState((s) => !!s.session.pricingOpen);
-  const hasPricing = useAppState((s) => !!(s.session.pricingOpen || s.session.pricingPending || s.session.pricing));
 
   // the landing box travels to the composer once the console has mounted
   useEffect(() => {
@@ -50,31 +46,47 @@ export function WorkingView(): ReactElement {
   }, [handoff]);
 
   return (
-    <div className="app app--working" data-view={mode} data-focus={focus || undefined} data-panel-open={open || undefined}>
-      <a className="skip" href={pricingOpen ? '#pricing-reply' : '#composer'} onClick={(e) => { e.preventDefault(); document.querySelector<HTMLElement>(pricingOpen ? '#pricing-reply' : '.console [data-flip="composer"] textarea')?.focus(); }}>
+    <div className="app app--working" data-view={mode} data-focus={focus || undefined} data-panel-open={open || undefined} data-storage-warning={warning || undefined}>
+      <a className="skip" href="#composer" onClick={(e) => { e.preventDefault(); document.querySelector<HTMLElement>('.console [data-flip="composer"] textarea')?.focus(); }}>
         {t('skip.toComposer')}
       </a>
-      <a className="skip" href={pricingOpen ? '#estimate' : '#diagram'} onClick={(e) => { e.preventDefault(); document.getElementById(pricingOpen ? 'estimate' : 'diagram')?.focus(); }}>
-        {t(pricingOpen ? 'pricing.skip' : 'skip.toDiagram')}
+      <a className="skip" href="#diagram" onClick={(e) => { e.preventDefault(); document.getElementById('diagram')?.focus(); }}>
+        {t('skip.toDiagram')}
       </a>
       <Header />
-      <div className="work" hidden={pricingOpen}>
+      <StorageWarning />
+      <div className="work">
         <div className="work__console" hidden={focus}>
           <Console {...consoleProps} />
         </div>
         <div key={sessionId} className="stage" data-enter={handoff || undefined}>
-          <main id="diagram" className="stage__canvas" tabIndex={-1} aria-label={t(mode === 'workflow' ? 'workflow.canvas.label' : 'canvas.label')}>
-            <Canvas key={mode} {...(mode === 'workflow' ? workflowProps : canvasProps)} />
-          </main>
-          <div className="stage__panel">
-            {mode === 'workflow' ? <WorkflowPanel {...workflowProps} /> : <Panel {...panelProps} />}
-          </div>
+          {mode === 'workflow' ? <WorkflowStage /> : <CloudStage />}
         </div>
       </div>
-      {hasPricing && <PricingStage key={sessionId} open={pricingOpen} />}
       <p className="visually-hidden" role="status" aria-live="polite">
         <span key={live?.seq}>{live?.text}</span>
       </p>
     </div>
   );
+}
+
+function CloudStage(): ReactElement {
+  const canvas = useCanvasProps();
+  const panel = usePanelProps();
+  return <>
+    <main id="diagram" className="stage__canvas" tabIndex={-1} aria-label={canvas.t('canvas.label')}>
+      <Canvas {...canvas} />
+    </main>
+    <div className="stage__panel"><Panel {...panel} /></div>
+  </>;
+}
+
+function WorkflowStage(): ReactElement {
+  const workflow = useWorkflowProps();
+  return <>
+    <main id="diagram" className="stage__canvas" tabIndex={-1} aria-label={workflow.t('workflow.canvas.label')}>
+      <Canvas {...workflow} />
+    </main>
+    <div className="stage__panel"><WorkflowPanel {...workflow} /></div>
+  </>;
 }

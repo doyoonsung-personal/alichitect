@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ProposalAudience, ProposalDraft } from '@ali/core/types.ts';
-import { calculateSolutionEstimate, pricingDesignKey } from '@ali/core/solution-pricing.ts';
 import { createInitialState } from '../../src/store/reducer.ts';
 import { inventoryWorkflowFixture } from '../../src/export/workflow-fixtures.ts';
 import { xt } from '../../src/export/strings.ts';
@@ -76,12 +75,12 @@ function authoredDraft(lang: keyof typeof copy, audience: ProposalAudience): Pro
       answer: 'LEGACY_ANSWER_SHOULD_NOT_PRINT', products: ['schedulerx'] }],
     outcomes: labels.map(title => ({ title, text: words.mitigation })),
     why: { schedulerx: 'LEGACY_COMPONENT_WHY_SHOULD_NOT_PRINT' },
-    steps: { review: 'LEGACY_STEP_SHOULD_NOT_PRINT' }, cost: words.cost,
+    steps: { review: 'LEGACY_STEP_SHOULD_NOT_PRINT' },
     tradeoffs: [{ text: words.risk, mitigation: words.mitigation }], next: [words.next] };
 }
 
 for (const lang of ['en', 'ko', 'zh', 'ja'] as const) for (const audience of ['client', 'alibaba'] as const) {
-  test(`${lang} ${audience}: authored chapters paginate, keep saved costs, and omit raw technical appendices`, async () => {
+  test(`${lang} ${audience}: authored chapters paginate, omit saved costs, and omit raw technical appendices`, async () => {
     const state = createInitialState({ lang, id: `authored-${lang}-${audience}`, now: 0 });
     state.session.title = lang === 'ko' ? '매장 재고 의사결정' : lang === 'zh' ? '门店库存决策' : lang === 'ja' ? '店舗在庫の判断' : 'Store inventory decisions';
     state.session.mode = 'workflow';
@@ -89,14 +88,7 @@ for (const lang of ['en', 'ko', 'zh', 'ja'] as const) for (const audience of ['c
     memory.workflow = inventoryWorkflowFixture();
     memory.assumptions = [{ id: 'raw-assumption', text: 'RAW_CONSOLE_ASSUMPTION_SHOULD_NOT_PRINT' }];
     memory.questions = [{ id: 'raw-question', text: 'RAW_CONSOLE_QUESTION_SHOULD_NOT_PRINT', options: [] }];
-    state.session.pricing = { designKey: pricingDesignKey(memory), messages: [], estimate: calculateSolutionEstimate({
-      items: [
-        { label: 'Planned servers', period: 'monthly', quantity: 1460, quantityNote: 'Two servers at 730 hours',
-          unit: 'hour', unitUsd: .23, basis: 'user', source: 'Customer agreement' },
-        { label: 'Migration assistance', period: 'one-time', quantity: 8, unit: 'hour', unitUsd: 85,
-          basis: 'assumption', source: 'Planning input' },
-      ], assumptions: ['RAW_PRICING_ASSUMPTION_SHOULD_NOT_PRINT'], unknowns: ['RAW_PRICING_UNKNOWN_SHOULD_NOT_PRINT'],
-    }) };
+    Object.assign(state.session, { pricing: { estimate: { unknowns: ['RAW_PRICING_UNKNOWN_SHOULD_NOT_PRINT'] } } });
     const draft = authoredDraft(lang, audience);
     const result = await generateFromState(state, { draft, route: channelRoute });
     const check = await checkPdf(result.bytes, state, { draft });
@@ -110,11 +102,11 @@ for (const lang of ['en', 'ko', 'zh', 'ja'] as const) for (const audience of ['c
     assert.equal(text.split(squash(draft.next[0])).length - 1, 1, 'the next decision is printed once, without a duplicate closing');
     assert.ok(result.fileName.includes(audience === 'alibaba' ? 'alibaba' : 'proposal'));
     for (const value of ['USD 335.80', 'USD 680.00', '1460', '0.23', 'Customer agreement', 'Planning input', copy[lang].cost]) {
-      assert.ok(text.includes(squash(value).replace('1460', '1,460')), `saved financial evidence: ${value}`);
+      assert.ok(!text.includes(squash(value).replace('1460', '1,460')), `saved financial evidence: ${value}`);
     }
     for (const value of ['RAW_CONSOLE', 'RAW_PRICING', 'LEGACY_', xt(lang, 'summary.requirementsNone'),
       xt(lang, 'conn.intro'), xt(lang, 'components.why'), wt(lang, 'steps.heading'), check.model.workflow!.mappingTitle,
-      check.model.workflow!.costTitle, check.model.workflow!.questionsTitle]) {
+      check.model.workflow!.questionsTitle]) {
       assert.ok(!text.includes(squash(value)), `unrequested appendix or empty placeholder: ${value}`);
     }
     const prosePages = check.info.pages.filter(p => p.width < p.height && p.text.includes('(15)'));
@@ -129,18 +121,15 @@ for (const lang of ['en', 'ko', 'zh', 'ja'] as const) for (const audience of ['c
 
 test('an authored cloud proposal omits legacy component inventory and withholds stale pricing', async () => {
   const state = playFixture('ha', 'en').getState();
-  state.session.pricing = { designKey: 'outdated-design', messages: [], estimate: calculateSolutionEstimate({
-    items: [{ label: 'STALE_PRICE_ITEM', quantity: 1, unit: 'server', period: 'monthly', unitUsd: 123.45,
-      basis: 'user', source: 'STALE_PRICE_SOURCE' }], assumptions: [], unknowns: [],
-  }) };
+  Object.assign(state.session, { pricing: { designKey: 'outdated-design', estimate: { unknowns: ['STALE_PRICE_ITEM'] } } });
   const draft = authoredDraft('en', 'client');
   const result = await generateFromState(state, { draft, route: channelRoute });
   const check = await checkPdf(result.bytes, state, { draft });
   assert.deepEqual(check.problems, []);
   assert.equal(result.report.diagramPages.length, 1);
-  assert.match(check.info.text, /design changed after pricing/);
+  assert.doesNotMatch(check.info.text, /design changed after pricing/);
   assert.doesNotMatch(check.info.text, /STALE_PRICE|123\.45|LEGACY_/);
-  assert.ok(!squash(check.info.text).includes(squash(draft.cost!)));
+  assert.ok(!squash(check.info.text).includes(squash(copy.en.cost)));
   assert.ok(check.info.links.length > 0);
 });
 

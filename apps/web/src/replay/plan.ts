@@ -1,3 +1,4 @@
+import type { Lang } from '../i18n/t.ts';
 // Replay timing, pure. A fixture turn is a list of [ms since the ask, wire event]; the plan says when each event is
 // dispatched for a speed. The reducer's clock is the recorded time ("virtual time"), whatever the speed, so a
 // revision always reads "Drawn in 9.5 s" as recorded.
@@ -14,7 +15,7 @@ export interface FixtureTurn {
 export interface Fixture {
   id: string;
   title: string;
-  lang: 'en' | 'ko' | 'zh' | 'ja';
+  lang: Lang;
   recordedAt: string;
   source: string;
   model: string;
@@ -26,7 +27,7 @@ export interface Fixture {
 export interface FixtureInfo {
   id: string;
   title: string;
-  lang: 'en' | 'ko' | 'zh' | 'ja';
+  lang: Lang;
   recordedAt: string;
   synthetic: boolean;
   turns: number;
@@ -80,9 +81,8 @@ export function scaled(ms: number, speed: ReplaySpeed): number {
 
 /** No Japanese recording exists: Japanese deliberately uses the English recording for the chosen example. */
 export function defaultFixtureFor(lang: Fixture['lang'], exampleId?: string): string {
-  const recordedLanguage = { en: 'en', ko: 'ko', zh: 'zh', ja: 'en' } as const;
-  if (recordedLanguage[lang] === 'ko') return 'korean';
-  if (recordedLanguage[lang] === 'zh') return 'chinese';
+  if (lang === 'ko') return 'korean';
+  if (lang === 'zh') return 'chinese';
   const byExample: Record<string, string> = { residency: 'residency', ha: 'ha', need: 'ai-agent', k8s: 'ecommerce-k8s' };
   return (exampleId && byExample[exampleId]) || 'ecommerce';
 }

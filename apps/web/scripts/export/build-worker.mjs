@@ -6,7 +6,7 @@ import { build } from 'vite';
 const path = relative => fileURLToPath(new URL(relative, import.meta.url));
 const fonts = {};
 for (const file of await readdir(path('../../dist/assets/'))) {
-  const name = /^(noto-sans-(?:kr|sc|jp)-.+-normal)-[\w-]+\.woff$/.exec(file);
+  const name = /^((?:noto-sans(?:-(?:kr|sc|jp|devanagari|bengali))?|hind-guntur)-.+-normal)-[\w-]+\.woff$/.exec(file);
   if (name) fonts[name[1]] = '/assets/' + file;
 }
 for (const family of ['kr', 'sc', 'jp']) {

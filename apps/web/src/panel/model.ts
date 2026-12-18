@@ -1,6 +1,6 @@
 // The products panel's table, as data (spec 7.26). Pure: a drawn graph and its layout in, groups of rows out. The
 // component only draws it; node:test checks it. Names come from the catalog (short names), reasons from the model's
-// `why` (verbatim) with the catalog's `purpose` as the fallback, and prices only from the catalog.
+// `why` (verbatim) with the catalog's `purpose` as the fallback.
 import type { Catalog, CatalogEntry, Graph, GraphNode } from '@ali/core/types.ts';
 import type { LayoutFrame, LayoutState } from '@ali/core/layout.ts';
 import type { TFn } from '../i18n/t.ts';
@@ -31,7 +31,6 @@ export interface PanelRow {
   flags: FlagKind[];
   /** The catalog's caveat for the product. */
   note?: string;
-  price?: { summary: string; asOf: string };
   docs?: string;
   fit?: 'primary' | 'complement';
   /** A badge or attachment row, listed under its host and indented. */
@@ -159,7 +158,6 @@ function rowFor(
     where: where ?? (e && e.kind !== 'construct' ? e.category : ''),
     flags: flagsOf(e),
     note: e?.note?.trim() || undefined,
-    price: e?.price,
     docs: safeDocs(e?.docs),
     fit,
     indent: kind === 'badge',

@@ -154,7 +154,7 @@ export async function executeTurn<M extends TurnMode = 'cloud'>(
   signal.addEventListener('abort', cancelTitle, { once: true });
   if (signal.aborted) cancelTitle();
   const title = req.generateTitle && !req.memory.turns.length && !signal.aborted
-    ? draftSessionTitle(req.ask, { apiKey: deps.apiKey, baseUrl: deps.baseUrl, fetchImpl: deps.fetchImpl, signal: titleAbort.signal })
+    ? draftSessionTitle(req.ask, { apiKey: deps.apiKey, baseUrl: deps.baseUrl, fetchImpl: deps.fetchImpl, lang: req.lang, signal: titleAbort.signal })
     : undefined;
   let result: TurnOutcome;
   try {
@@ -171,7 +171,7 @@ async function executeDesignTurn<M extends TurnMode = 'cloud'>(
   title?: ReturnType<typeof draftSessionTitle>,
 ): Promise<TurnOutcome> {
   const emit = listener as unknown as (e: WireEvent<TurnMode>) => void;
-  const lang = langOf(req.ask);
+  const lang = langOf(req.ask, req.lang);
   const window = deps.window ?? DEFAULT_WINDOW;
   const out: TurnOutcome = { outcome: 'aborted', lang, statuses: [], summaryCostUsd: 0, backupLog: [] };
   const onStatus = (s: RunStatus): void => {
@@ -192,6 +192,7 @@ async function executeDesignTurn<M extends TurnMode = 'cloud'>(
     model: deps.model,
     fallbackModel: deps.fallbackModel,
     mode: req.mode ?? 'cloud',
+    lang: req.lang,
     intent: req.intent,
     models: deps.models,
     system: req.mode === 'workflow' ? deps.workflowSystem : deps.system,

@@ -59,6 +59,11 @@ export async function startFakeServer(fixtureId, { speed = 1, skip = new Set(), 
   const fx = JSON.parse(readFileSync(file ?? path.join(WEB, 'src/replay/fixtures', `${fixtureId}.json`), 'utf8'));
   let turn = 0;
   const server = http.createServer((req, res) => {
+    if (req.url === '/api/me') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('{"local":true}');
+      return;
+    }
     if (req.url?.startsWith('/api/health')) {
       res.setHeader('content-type', 'application/json');
       res.end(

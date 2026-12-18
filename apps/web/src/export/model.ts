@@ -1,16 +1,10 @@
 // The proposal as data (pure): everything the PDF prints, assembled from the session record, the drawn graph and the
-// catalog. Nothing here draws or measures. Names, reasons, prices and links come from the same builders the console,
+// catalog. Nothing here draws or measures. Names, reasons and links come from the same builders the console,
 // the canvas popover and the products panel use, so the document says what the screen says. A drafted narrative
 // (POST /api/proposal), when there is one, adds the business "why" on top; without one the model is exactly as before.
-import type { Catalog, CatalogEntry, Graph, NeedSource, ProposalAudience, ProposalDraft, SessionMemory } from '@ali/core/types.ts';
-import { estimateWorkflow } from '@ali/core/workflow-estimate.ts';
-import { pricingDesignKey, type SolutionEstimate } from '@ali/core/solution-pricing.ts';
+import type { Catalog, Graph, NeedSource, ProposalAudience, ProposalDraft, SessionMemory } from '@ali/core/types.ts';
 import { workflowPanelOrder } from '../workflow/panel-model.ts';
 import type { WorkflowLayoutState } from '@ali/core/workflow-layout.ts';
-import type { WorkflowEstimate } from '@ali/core/workflow-estimate.ts';
-import { createModelTable } from '@ali/core/models.ts';
-import type { ModelFile } from '@ali/core/models.ts';
-import modelFile from '@ali/catalog/models.json' with { type: 'json' };
 import type { LayoutState } from '@ali/core/layout.ts';
 import { regionLabel } from '@ali/core/regions.ts';
 import type { Lang } from '../i18n/t.ts';
@@ -88,8 +82,6 @@ export interface ComponentEntry {
   what: string;
   /** Lifecycle and availability caution with the catalog's note, or null. */
   notes: string | null;
-  /** "<summary>, as of <date>". Null when the catalog has no price. */
-  price: string | null;
   /** An https link to the official documentation, or null when the catalog has none yet. */
   docs: string | null;
   fit?: 'primary' | 'complement';
@@ -106,7 +98,6 @@ export interface RecEntry {
   fit: 'primary' | 'complement';
   fitText: string;
   why: string;
-  price: string | null;
   docs: string | null;
   /** The drafted why for this customer. Present only with a draft. */
   draftWhy?: string;
@@ -139,8 +130,6 @@ export interface NarrativeModel {
    * what businesses like theirs usually need, not "What you told us".
    */
   mostlyTypical: boolean;
-  /** Invites the reader to size the solution when there is no estimate or published component rate. */
-  pricingNote: string | null;
 }
 
 export interface ConnectionRow {
@@ -164,8 +153,6 @@ export interface RevisionEntry {
 
 export interface WorkflowProposalModel {
   steps: Array<{ id: string; label: string; text: string }>;
-  cost: WorkflowEstimate;
-  costTitle: string;
   mapping: Array<{ id: string; label: string; runtime: string; service: string; on?: string }>;
   mappingTitle: string;
   openQuestions: Array<{ source: 'assumption' | 'question' | 'boundary'; text: string; options: string[] }>;
@@ -195,7 +182,6 @@ export interface ProposalModel {
   narrative?: NarrativeModel;
   /** Generated workflow data; phase 7b supplies the PDF layout. */
   workflow?: WorkflowProposalModel;
-  pricing?: { stale: true } | { stale: false; estimate: SolutionEstimate; interpretation?: string };
 }
 
 const pad = (n: number): string => String(n).padStart(2, '0');
@@ -203,25 +189,15 @@ export const isoDate = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth
 
 function longDate(d: Date, lang: Lang): string {
   try {
-    return new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : lang === 'ko' ? 'ko-KR' : lang === 'ja' ? 'ja-JP' : 'en-GB', { dateStyle: 'long' }).format(d);
+    return new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : lang === 'ko' ? 'ko-KR' : lang === 'ja' ? 'ja-JP' : lang === 'en' ? 'en-GB' : lang, { dateStyle: 'long' }).format(d);
   } catch {
     return isoDate(d);
   }
 }
 
-/** The default cover title: the session title (the first ask) cut to a readable length. */
-export function defaultTitle(session: SessionRecord, xt: XT): string {
-  const raw = (session.title || session.revisions[0]?.ask || '').replace(/\s+/g, ' ').trim();
-  if (!raw) return xt('doc.untitled');
-  const chars = Array.from(raw);
-  // an ask of several sentences: the first one is the title when it is long enough to name the design
-  const sentence = /^(.{10,100}?[.!?。！？])(?:\s+|(?=\S))/u.exec(raw)?.[1];
-  if (sentence && sentence.length < raw.length - 1) return sentence.replace(/[.。]$/u, '');
-  if (chars.length <= 90) return raw;
-  // cut at a word boundary when there is one near the end, else at the limit
-  const cut = chars.slice(0, 90).join('');
-  const space = cut.lastIndexOf(' ');
-  return (space > 55 ? cut.slice(0, space) : cut).replace(/[\s,;:.\-–—]+$/, '') + '…';
+/** Session titles can contain the entire first request. Use a neutral default on shared documents. */
+export function defaultTitle(_session: SessionRecord, xt: XT): string {
+  return xt('doc.type');
 }
 
 function reqStateText(state: ReqState, rev: number | null, xt: XT): string {
@@ -239,7 +215,6 @@ function reqStateText(state: ReqState, rev: number | null, xt: XT): string {
   }
 }
 
-const priceText = (e: CatalogEntry | undefined, xt: XT): string | null => (e?.price ? xt('components.priceAsOf', { summary: e.price.summary, date: e.price.asOf }) : null);
 
 function docsOf(row: { docs?: string }): string | null {
   return row.docs ?? null;
@@ -286,7 +261,6 @@ export function buildProposal(i: ProposalInput): ProposalModel {
         roles: [role],
         what: e?.purpose ?? '',
         notes: cautionOf(e, lang),
-        price: priceText(e, xt),
         docs: docsOf(row),
         fit: row.fit,
         addedIn: row.addedIn,
@@ -301,7 +275,7 @@ export function buildProposal(i: ProposalInput): ProposalModel {
       order.push(product);
       byProduct.set(product, {
         id: n.id, product, name: e.name, short: e.short, category: e.category,
-        roles: [], what: e.purpose, notes: cautionOf(e, lang), price: priceText(e, xt), docs: safeHttps(e.docs),
+        roles: [], what: e.purpose, notes: cautionOf(e, lang), docs: safeHttps(e.docs),
       });
     }
   }
@@ -318,7 +292,6 @@ export function buildProposal(i: ProposalInput): ProposalModel {
         fit: r.fit,
         fitText: xt(r.fit === 'primary' ? 'components.fit.primary' : 'components.fit.complement'),
         why: r.why.trim(),
-        price: priceText(e, xt),
         docs: docsOf({ docs: panel.rows.find((x) => x.product === r.product)?.docs }),
       };
     });
@@ -330,14 +303,15 @@ export function buildProposal(i: ProposalInput): ProposalModel {
     }
   }
   const gaps = new Map<string, { need: string; note: string }>();
-  for (const rev of session.revisions) for (const l of rev.changes) if (l.kind === 'gap' && l.need) gaps.set(l.need, { need: l.need, note: l.note ?? '' });
+  const internal = (i.audience ?? i.draft?.audience) === 'alibaba';
+  for (const rev of internal ? session.revisions : []) for (const l of rev.changes) if (l.kind === 'gap' && l.need) gaps.set(l.need, { need: l.need, note: l.note ?? '' });
 
   // ---- connections ----
   const kinds = connectionKinds(xt);
   const connections: ConnectionRow[] = panel.edges.map((e) => ({ from: e.from, to: e.to, label: e.label ?? '', kind: e.kind, kindText: kinds[e.kind] }));
 
   // ---- summary ----
-  const first = session.revisions.find((r) => r.status === 'done') ?? session.revisions[0];
+  const committed = session.revisions.filter(r => r.status === 'done');
   const reqs = requirementViews(session, null);
   const requirements: RequirementItem[] = reqs.map((r) => ({
     text: r.text,
@@ -350,11 +324,15 @@ export function buildProposal(i: ProposalInput): ProposalModel {
     if (r.regions.length) constraints.push(xt('summary.staysIn', { regions: r.regions.map(regionLabel).join(', ') }));
     if (r.avoid.length) constraints.push(xt('summary.ruledOut', { products: r.avoid.map((p) => entryFor(catalog, p)?.name ?? p).join(', ') }));
   }
-  const products = panel.rows.length;
-  const doneRevs = session.revisions.filter((r) => r.status === 'done').length;
+  const products = new Set([...components, ...recs].map(c => c.product)).size;
+  const doneRevs = committed.length;
   const summary: SummaryModel = {
-    narration: (first?.note ?? '').trim(),
-    facts: xt('summary.facts', { products, connections: Object.keys(graph.edges).length, revisions: doneRevs }),
+    narration: committed.at(-1)?.note.trim() || [...new Set([...components, ...recs].map(c => c.name))].join(' · '),
+    facts: xt('summary.facts', {
+      products: t('panel.count', { n: products }),
+      connections: t('rec.connections', { n: Object.keys(graph.edges).length }),
+      revisions: t('sessions.revisions', { n: doneRevs }),
+    }),
     requirements,
     assumptions: (mem.assumptions ?? []).map((a) => ({ text: a.text, alt: a.alt })),
     constraints: [...new Set(constraints)],
@@ -362,7 +340,7 @@ export function buildProposal(i: ProposalInput): ProposalModel {
   };
 
   // ---- revisions ----
-  const revisions: RevisionEntry[] = session.revisions.map((r) => {
+  const revisions: RevisionEntry[] = (internal ? session.revisions : []).map((r) => {
     const lines: ChangeLine[] = [...r.changes, ...r.fix.changes];
     const applied = r.status === 'done';
     return {
@@ -385,9 +363,7 @@ export function buildProposal(i: ProposalInput): ProposalModel {
   if (workflow) {
     for (const text of deploymentNotices(mem, catalog, t)) workflow.openQuestions.push({ source: 'question', text, options: [] });
   }
-  const narrative = i.draft ? buildNarrative(i.draft, components, recs, xt, lang) : null;
-  const pricing = session.pricing;
-  if ((pricing || workflow) && narrative) narrative.pricingNote = null;
+  const narrative = i.draft ? buildNarrative(i.draft, components, recs, xt, lang, internal) : null;
   if (i.draft) {
     for (const c of components) {
       const w = i.draft.why[c.product]?.trim();
@@ -410,7 +386,7 @@ export function buildProposal(i: ProposalInput): ProposalModel {
     catalogDate: catalog.version,
     mode: !workflow && components.length === 0 && recs.length === 0 ? 'empty' : solution ? 'solution' : 'architecture',
     revisionsDone: doneRevs,
-    productCount: workflow ? new Set([...components.map((c) => c.product), ...recs.map((r) => r.product)]).size : products,
+    productCount: products,
     summary,
     components,
     recs,
@@ -419,9 +395,6 @@ export function buildProposal(i: ProposalInput): ProposalModel {
     revisions,
     ...(narrative ? { narrative } : {}),
     ...(workflow ? { workflow } : {}),
-    ...(pricing ? { pricing: pricing.designKey !== pricingDesignKey(mem)
-      ? { stale: true as const }
-      : { stale: false as const, estimate: pricing.estimate, interpretation: i.draft?.cost } } : {}),
   };
 }
 
@@ -445,8 +418,6 @@ function buildWorkflow(mem: SessionMemory, catalog: Catalog, xt: XT, draft?: Pro
     steps: nodes.filter((n) => !n.on && n.kind !== 'trigger' && n.kind !== 'end').map((n) => ({
       id: n.id, label: n.label, text: draft?.steps?.[n.id]?.trim() ?? '',
     })),
-    cost: estimateWorkflow(wf, createModelTable(modelFile as ModelFile), catalog, mem.estimate, mem.workflowSettings),
-    costTitle: xt('workflow.cost'),
     mapping: nodes.filter((n) => n.kind !== 'end').map((n) => ({
       id: n.id, label: n.label, runtime: name(n.runs), service: name(n.product), ...(n.on ? { on: n.on } : {}),
     })),
@@ -472,14 +443,14 @@ function scriptOf(text: string, lang: Lang): Lang {
 }
 
 /** The draft as printable parts. A need names only products that are in the design, by their official names. */
-function buildNarrative(d: ProposalDraft, components: ComponentEntry[], recs: RecEntry[], xt: XT, lang: Lang): NarrativeModel {
+function buildNarrative(d: ProposalDraft, components: ComponentEntry[], recs: RecEntry[], xt: XT, lang: Lang, internal: boolean): NarrativeModel {
   const names = new Map<string, string>();
   for (const r of recs) names.set(r.product, r.name);
   for (const c of components) names.set(c.product, c.name);
   const sourceText = (n: ProposalDraft['needs'][number]): string => {
     if (n.source === 'stated') {
       const q = oneLine(n.quote ?? '');
-      if (!q) return xt('needs.stated');
+      if (!q || !internal) return xt('needs.stated');
       // a Korean quote under Chinese text (or the other way round) is marked as the customer's original wording; the
       // need line above it carries its meaning in the document's language
       const script = scriptOf(q, lang);
@@ -488,7 +459,6 @@ function buildNarrative(d: ProposalDraft, components: ComponentEntry[], recs: Re
     }
     return xt(n.source === 'inferred' ? 'needs.inferred' : 'needs.general');
   };
-  const priced = components.some((c) => c.price) || recs.some((r) => r.price);
   const needs = d.needs.filter((n) => n.need.trim() && n.answer.trim());
   return {
     exec: paragraphs(d.exec),
@@ -507,7 +477,6 @@ function buildNarrative(d: ProposalDraft, components: ComponentEntry[], recs: Re
     tradeoffs: d.tradeoffs.filter((t) => t.text.trim()).map((t) => (t.mitigation?.trim() ? { text: oneLine(t.text), mitigation: oneLine(t.mitigation) } : { text: oneLine(t.text) })),
     next: d.next.map(oneLine).filter(Boolean),
     mostlyTypical: needs.filter((n) => n.source === 'stated').length * 2 < needs.length,
-    pricingNote: priced ? null : xt('next.pricing'),
   };
 }
 

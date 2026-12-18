@@ -136,7 +136,7 @@ test('Japanese loads only needed JP slices, maps medium to regular, and keeps bo
 
 test('Japanese mixed with Korean and a Han character absent from JP uses all three families', async () => {
   const tables = { jp: parseSlices(css('jp'), 'jp'), sc: parseSlices(css('sc'), 'sc'), kr: parseSlices(css('kr'), 'kr') };
-  const covers = (family: Family, cp: number) => tables[family].some(s => s.ranges.some(([lo, hi]) => cp >= lo && cp <= hi));
+  const covers = (family: keyof typeof tables, cp: number) => tables[family].some(s => s.ranges.some(([lo, hi]) => cp >= lo && cp <= hi));
   const jp = parseSlices(css('jp'), 'jp');
   const scOnly = Array.from({ length: 0x9fff - 0x4e00 + 1 }, (_, i) => i + 0x4e00)
     .find(cp => !jp.some(s => s.ranges.some(([lo, hi]) => cp >= lo && cp <= hi)) && covers('sc', cp))!;
@@ -159,4 +159,18 @@ test('Japanese mixed with Korean and a Han character absent from JP uses all thr
   more.runs(`日本語 한국어 ${String.fromCodePoint(shared)}`, 400);
   await more.load();
   assert.ok(more.runs(String.fromCodePoint(shared), 400).every(r => r.face.startsWith('sc')));
+});
+
+test('Indic, Cyrillic and Vietnamese titles use their own glyphs and maintain conjuncts', async () => {
+  for (const [lang, sample] of [['hi', 'प्रस्ताव क्षेत्रीय'], ['mr', 'प्रणाली आणि रचना'], ['bn', 'প্রকল্প পরিকল্পনা'],
+    ['te', 'ప్రతిపాదన వ్యవస్థ'], ['ru', 'Проект решения'], ['vi', 'Kiến trúc đám mây']] as const) {
+    const fonts = createFontSet(nodeFontSource(), lang);
+    for (const weight of [400, 500, 700] as const) fonts.runs(sample, weight);
+    await fonts.load();
+    for (const weight of [400, 500, 700] as const) {
+      const runs = fonts.runs(sample, weight);
+      assert.equal(runs.map(r => r.text).join(''), sample, lang);
+      assert.ok(runs.every(r => r.face && r.width > 0), lang);
+    }
+  }
 });

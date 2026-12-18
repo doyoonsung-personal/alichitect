@@ -1,3 +1,4 @@
+import { classicLang } from '@ali/core/languages.ts';
 // A module-owned library: no architecture session, store mutation or paid call on open/create.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { JSX, KeyboardEvent } from 'react';
@@ -14,7 +15,8 @@ import { makeBT } from './strings.ts';
 import './styles.css';
 
 export function DiscoveryDialog(props: BriefDialogProps): JSX.Element {
-  const { lang } = useT(), bt = useMemo(() => makeBT(lang), [lang]);
+  const { lang: selectedLocale } = useT();
+  const lang = classicLang(selectedLocale), bt = useMemo(() => makeBT(lang), [lang]);
   const api = useMemo(() => createBdBriefApi(), []);
   const [records, setRecords] = useState<ListDiscoveryBriefsResponse['briefs']>([]);
   const [active, setActive] = useState<BriefRecord | null>(null);

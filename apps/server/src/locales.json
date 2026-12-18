@@ -1,0 +1,490 @@
+{
+  "FATAL_COPY": {
+    "hi": {
+      "memory-budget": "बातचीत की मेमोरी भर गई है। दस्तावेज़ छोटे करें या पुनः प्रयास करें। आपका डायग्राम अपरिवर्तित है।",
+      "content-filtered": "मॉडल प्रदाता के सामग्री फ़िल्टर ने इस अनुरोध को अस्वीकार कर दिया। इसे दोबारा लिखें और पुनः प्रयास करें। आपका डायग्राम अपरिवर्तित है।",
+      "request-limit": "यह अनुरोध पूरा नहीं हो सका। इसे दोबारा लिखें और पुनः प्रयास करें, या कल फिर से प्रयास करें। आपका डायग्राम अपरिवर्तित है।",
+      "not-completed": "यह अनुरोध पूरा नहीं हो सका। इसे दोबारा लिखें और पुनः प्रयास करें। आपका डायग्राम अपरिवर्तित है।",
+      "auth": "सर्वर कुंजी अस्वीकार कर दी गई। सर्वर चलाने वाले व्यक्ति को इसे जाँचना चाहिए। आपका डायग्राम अपरिवर्तित है।",
+      "no-key": "कोई सर्वर कुंजी सेट नहीं थी। सर्वर चलाने वाले व्यक्ति को कुंजी जोड़कर सर्वर पुनः चालू करना होगा। आपका डायग्राम अपरिवर्तित है।",
+      "rate-limited": "अभी बहुत अधिक अनुरोध हैं। कृपया थोड़ी देर बाद पुनः प्रयास करें। आपका डायग्राम अपरिवर्तित है।",
+      "server-error": "एक अस्थायी समस्या उत्पन्न हुई। कृपया पुनः प्रयास करें। आपका डायग्राम अपरिवर्तित है।",
+      "network": "सर्वर मॉडल प्रदाता तक नहीं पहुँच सका। नेटवर्क कनेक्शन जाँचें और पुनः प्रयास करें। आपका डायग्राम अपरिवर्तित है।",
+      "first-byte-timeout": "मॉडल ने दूसरे प्रयास के बाद भी समय पर जवाब देना शुरू नहीं किया। कृपया पुनः प्रयास करें। आपका डायग्राम अपरिवर्तित है।",
+      "idle-timeout": "प्रतिक्रिया बीच में ही रुक गई। कृपया पुनः प्रयास करें। आपका डायग्राम अपरिवर्तित है।",
+      "total-timeout": "प्रतिक्रिया में बहुत अधिक समय लगा। एक छोटा अनुरोध भेजें या पुनः प्रयास करें। आपका डायग्राम अपरिवर्तित है।",
+      "turn-timeout": "इस टर्न में बहुत अधिक समय लगा और इसे रोक दिया गया। कृपया पुनः प्रयास करें। आपका डायग्राम अपरिवर्तित है।",
+      "empty-reply": "मॉडल ने डायग्राम में कोई परिवर्तन नहीं लौटाया। कृपया पुनः प्रयास करें या अपना अनुरोध दोबारा लिखें। आपका डायग्राम अपरिवर्तित है।",
+      "unexpected-reasoning": "प्रतिक्रिया अपेक्षित प्रारूप में नहीं थी। कृपया पुनः प्रयास करें। आपका डायग्राम अपरिवर्तित है।",
+      "stream-error": "प्रतिक्रिया देते समय एक त्रुटि हुई। कृपया पुनः प्रयास करें। आपका डायग्राम अपरिवर्तित है।",
+      "session-busy": "यह चैट पिछले संदेश पर अभी भी काम कर रही है। कृपया समाप्त होने तक प्रतीक्षा करें।",
+      "server-busy": "सर्वर बहुत सारे अनुरोधों को संभाल रहा है। कृपया कुछ सेकंड बाद पुनः प्रयास करें। आपका डायग्राम अपरिवर्तित है।",
+      "internal": "सर्वर पर कुछ गड़बड़ हो गई। कृपया पुनः प्रयास करें। आपका डायग्राम अपरिवर्तित है।",
+      "unknown": "अनुरोध पूरा नहीं हो सका। कृपया पुनः प्रयास करें। आपका डायग्राम अपरिवर्तित है।"
+    },
+    "es": {
+      "memory-budget": "La memoria de la conversación está llena. Acorte los documentos o vuelva a intentarlo. Su diagrama no ha cambiado.",
+      "content-filtered": "El filtro de contenido del proveedor del modelo rechazó esta solicitud. Reformúlela e inténtelo de nuevo. Su diagrama no ha cambiado.",
+      "request-limit": "No se pudo completar esta solicitud. Reformúlela e inténtelo de nuevo, o vuelva a intentarlo mañana. Su diagrama no ha cambiado.",
+      "not-completed": "No se pudo completar esta solicitud. Reformúlela e inténtelo de nuevo. Su diagrama no ha cambiado.",
+      "auth": "Se rechazó la clave del servidor. La persona que administra el servidor debe revisarla. Su diagrama no ha cambiado.",
+      "no-key": "No se configuró ninguna clave de servidor. La persona que administra el servidor debe añadir una y reiniciarlo. Su diagrama no ha cambiado.",
+      "rate-limited": "Demasiadas solicitudes en este momento. Inténtelo de nuevo en unos instantes. Su diagrama no ha cambiado.",
+      "server-error": "Se produjo un problema temporal. Inténtelo de nuevo. Su diagrama no ha cambiado.",
+      "network": "El servidor no pudo contactar con el proveedor del modelo. Compruebe la conexión de red e inténtelo de nuevo. Su diagrama no ha cambiado.",
+      "first-byte-timeout": "El modelo no comenzó a responder a tiempo, incluso tras un segundo intento. Inténtelo de nuevo. Su diagrama no ha cambiado.",
+      "idle-timeout": "La respuesta se detuvo a mitad de camino. Inténtelo de nuevo. Su diagrama no ha cambiado.",
+      "total-timeout": "La respuesta tardó demasiado. Pruebe con una solicitud más pequeña o inténtelo de nuevo. Su diagrama no ha cambiado.",
+      "turn-timeout": "Este turno tardó demasiado y se detuvo. Inténtelo de nuevo. Su diagrama no ha cambiado.",
+      "empty-reply": "El modelo no devolvió cambios en el diagrama. Inténtelo de nuevo o reformule su solicitud. Su diagrama no ha cambiado.",
+      "unexpected-reasoning": "La respuesta no tenía el formato esperado. Inténtelo de nuevo. Su diagrama no ha cambiado.",
+      "stream-error": "Ocurrió un error al responder. Inténtelo de nuevo. Su diagrama no ha cambiado.",
+      "session-busy": "Este chat aún está procesando el mensaje anterior. Espere a que termine.",
+      "server-busy": "El servidor está recibiendo demasiadas solicitudes. Inténtelo de nuevo en unos segundos. Su diagrama no ha cambiado.",
+      "internal": "Algo salió mal en el servidor. Inténtelo de nuevo. Su diagrama no ha cambiado.",
+      "unknown": "No se pudo completar la solicitud. Inténtelo de nuevo. Su diagrama no ha cambiado."
+    },
+    "fr": {
+      "memory-budget": "La mémoire de la conversation est pleine. Raccourcissez les documents ou réessayez. Votre diagramme est inchangé.",
+      "content-filtered": "Le filtre de contenu du fournisseur de modèle a refusé cette requête. Reformulez-la et réessayez. Votre diagramme est inchangé.",
+      "request-limit": "Cette requête n'a pas pu aboutir. Reformulez-la et réessayez, ou réessayez demain. Votre diagramme est inchangé.",
+      "not-completed": "Cette requête n'a pas pu aboutir. Reformulez-la et réessayez. Votre diagramme est inchangé.",
+      "auth": "La clé du serveur a été rejetée. L'administrateur du serveur doit la vérifier. Votre diagramme est inchangé.",
+      "no-key": "Aucune clé de serveur n'a été définie. L'administrateur du serveur doit en ajouter une et redémarrer. Votre diagramme est inchangé.",
+      "rate-limited": "Trop de requêtes actuellement. Veuillez réessayer dans un instant. Votre diagramme est inchangé.",
+      "server-error": "Un problème temporaire est survenu. Veuillez réessayer. Votre diagramme est inchangé.",
+      "network": "Le serveur n'a pas pu joindre le fournisseur de modèle. Vérifiez la connexion réseau et réessayez. Votre diagramme est inchangé.",
+      "first-byte-timeout": "Le modèle n'a pas commencé à répondre à temps, même après une seconde tentative. Veuillez réessayer. Votre diagramme est inchangé.",
+      "idle-timeout": "La réponse s'est arrêtée en cours. Veuillez réessayer. Votre diagramme est inchangé.",
+      "total-timeout": "La réponse a pris trop de temps. Essayez une demande plus petite ou réessayez. Votre diagramme est inchangé.",
+      "turn-timeout": "Ce tour a pris trop de temps et a été interrompu. Veuillez réessayer. Votre diagramme est inchangé.",
+      "empty-reply": "Le modèle n'a renvoyé aucune modification du diagramme. Veuillez réessayer ou reformuler votre demande. Votre diagramme est inchangé.",
+      "unexpected-reasoning": "La réponse n'était pas au format attendu. Veuillez réessayer. Votre diagramme est inchangé.",
+      "stream-error": "Une erreur est survenue lors de la réponse. Veuillez réessayer. Votre diagramme est inchangé.",
+      "session-busy": "Cette conversation traite encore le message précédent. Veuillez attendre la fin du traitement.",
+      "server-busy": "Le serveur gère trop de requêtes. Veuillez réessayer dans quelques secondes. Votre diagramme est inchangé.",
+      "internal": "Une erreur est survenue côté serveur. Veuillez réessayer. Votre diagramme est inchangé.",
+      "unknown": "La requête n'a pas pu aboutir. Veuillez réessayer. Votre diagramme est inchangé."
+    },
+    "bn": {
+      "memory-budget": "কথোপকথনের মেমোরি পূর্ণ হয়ে গেছে। নথিগুলো সংক্ষিপ্ত করুন বা আবার চেষ্টা করুন। আপনার ডায়াগ্রাম অপরিবর্তিত আছে।",
+      "content-filtered": "মডেল প্রোভাইডারের কন্টেন্ট ফিল্টার এই অনুরোধটি প্রত্যাখ্যান করেছে। এটি অন্যভাবে লিখে আবার চেষ্টা করুন। আপনার ডায়াগ্রাম অপরিবর্তিত আছে।",
+      "request-limit": "এই অনুরোধটি সম্পন্ন করা যায়নি। এটি অন্যভাবে লিখে আবার চেষ্টা করুন, অথবা আগামীকাল আবার চেষ্টা করুন। আপনার ডায়াগ্রাম অপরিবর্তিত আছে।",
+      "not-completed": "এই অনুরোধটি সম্পন্ন করা যায়নি। এটি অন্যভাবে লিখে আবার চেষ্টা করুন। আপনার ডায়াগ্রাম অপরিবর্তিত আছে।",
+      "auth": "সার্ভার কী প্রত্যাখ্যাত হয়েছে। সার্ভার চালানো ব্যক্তিকে এটি পরীক্ষা করতে হবে। আপনার ডায়াগ্রাম অপরিবর্তিত আছে।",
+      "no-key": "কোনো সার্ভার কী সেট করা হয়নি। সার্ভার চালানো ব্যক্তিকে একটি যোগ করতে হবে এবং রিস্টার্ট করতে হবে। আপনার ডায়াগ্রাম অপরিবর্তিত আছে।",
+      "rate-limited": "এখন অনেক বেশি অনুরোধ আসছে। দয়া করে এক মুহূর্ত পর আবার চেষ্টা করুন। আপনার ডায়াগ্রাম অপরিবর্তিত আছে।",
+      "server-error": "একটি সাময়িক সমস্যা দেখা দিয়েছে। দয়া করে আবার চেষ্টা করুন। আপনার ডায়াগ্রাম অপরিবর্তিত আছে।",
+      "network": "সার্ভার মডেল প্রোভাইডারে পৌঁছাতে পারেনি। নেটওয়ার্ক সংযোগ পরীক্ষা করুন এবং আবার চেষ্টা করুন। আপনার ডায়াগ্রাম অপরিবর্তিত আছে।",
+      "first-byte-timeout": "দ্বিতীয়বার চেষ্টা করার পরেও মডেল সময়মতো উত্তর দেওয়া শুরু করেনি। দয়া করে আবার চেষ্টা করুন। আপনার ডায়াগ্রাম অপরিবর্তিত আছে।",
+      "idle-timeout": "প্রতিক্রিয়া মাঝপথে থেমে গেছে। অনুগ্রহ করে আবার চেষ্টা করুন। আপনার ডায়াগ্রাম অপরিবর্তিত আছে।",
+      "total-timeout": "উত্তর আসতে অনেক বেশি সময় লেগেছে। একটি ছোট অনুরোধ করে দেখুন অথবা আবার চেষ্টা করুন। আপনার ডায়াগ্রাম অপরিবর্তিত আছে।",
+      "turn-timeout": "এই টার্নে অনেক বেশি সময় লেগেছে, তাই এটি থামানো হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন। আপনার ডায়াগ্রাম অপরিবর্তিত আছে।",
+      "empty-reply": "মডেল কোনো ডায়াগ্রাম পরিবর্তন ফেরত দেয়নি। অনুগ্রহ করে আবার চেষ্টা করুন বা আপনার অনুরোধটি পুনরায় লিখুন। আপনার ডায়াগ্রাম অপরিবর্তিত আছে।",
+      "unexpected-reasoning": "প্রতিক্রিয়াটি প্রত্যাশিত ফরম্যাটে ছিল না। অনুগ্রহ করে আবার চেষ্টা করুন। আপনার ডায়াগ্রাম অপরিবর্তিত আছে।",
+      "stream-error": "উত্তর দেওয়ার সময় একটি ত্রুটি ঘটেছে। অনুগ্রহ করে আবার চেষ্টা করুন। আপনার ডায়াগ্রাম অপরিবর্তিত আছে।",
+      "session-busy": "এই চ্যাটটি এখনও আগের বার্তাটির ওপর কাজ করছে। অনুগ্রহ করে এটি শেষ হওয়া পর্যন্ত অপেক্ষা করুন।",
+      "server-busy": "সার্ভার অনেকগুলো অনুরোধ সামলাচ্ছে। কয়েক সেকেন্ড পর আবার চেষ্টা করুন। আপনার ডায়াগ্রাম অপরিবর্তিত আছে।",
+      "internal": "সার্ভারে কিছু ভুল হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন। আপনার ডায়াগ্রাম অপরিবর্তিত আছে।",
+      "unknown": "অনুরোধটি সম্পন্ন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন। আপনার ডায়াগ্রাম অপরিবর্তিত আছে।"
+    },
+    "pt": {
+      "memory-budget": "A memória da conversa está cheia. Encurte os documentos ou tente novamente. Seu diagrama permanece inalterado.",
+      "content-filtered": "O filtro de conteúdo do provedor do modelo recusou esta solicitação. Reformule-a e tente novamente. Seu diagrama permanece inalterado.",
+      "request-limit": "Não foi possível concluir esta solicitação. Reformule-a e tente novamente, ou tente amanhã. Seu diagrama permanece inalterado.",
+      "not-completed": "Não foi possível concluir esta solicitação. Reformule-a e tente novamente. Seu diagrama permanece inalterado.",
+      "auth": "A chave do servidor foi rejeitada. A pessoa que gerencia o servidor deve verificá-la. Seu diagrama permanece inalterado.",
+      "no-key": "Nenhuma chave do servidor foi definida. A pessoa que gerencia o servidor deve adicionar uma e reiniciar. Seu diagrama permanece inalterado.",
+      "rate-limited": "Muitas solicitações no momento. Tente novamente em instantes. Seu diagrama permanece inalterado.",
+      "server-error": "Ocorreu um problema temporário. Tente novamente. Seu diagrama permanece inalterado.",
+      "network": "O servidor não conseguiu acessar o provedor do modelo. Verifique a conexão de rede e tente novamente. Seu diagrama permanece inalterado.",
+      "first-byte-timeout": "O modelo não respondeu a tempo, mesmo após uma segunda tentativa. Tente novamente. Seu diagrama permanece inalterado.",
+      "idle-timeout": "A resposta foi interrompida no meio. Tente novamente. Seu diagrama permanece inalterado.",
+      "total-timeout": "A resposta demorou demais. Tente uma solicitação menor ou tente novamente. Seu diagrama permanece inalterado.",
+      "turn-timeout": "Este turno demorou demais e foi interrompido. Tente novamente. Seu diagrama permanece inalterado.",
+      "empty-reply": "O modelo não retornou alterações no diagrama. Tente novamente ou reformule sua solicitação. Seu diagrama permanece inalterado.",
+      "unexpected-reasoning": "A resposta não estava no formato esperado. Tente novamente. Seu diagrama permanece inalterado.",
+      "stream-error": "Ocorreu um erro ao responder. Tente novamente. Seu diagrama permanece inalterado.",
+      "session-busy": "Este chat ainda está processando a mensagem anterior. Aguarde a conclusão.",
+      "server-busy": "O servidor está recebendo muitas solicitações. Tente novamente em alguns segundos. Seu diagrama permanece inalterado.",
+      "internal": "Algo deu errado no servidor. Tente novamente. Seu diagrama permanece inalterado.",
+      "unknown": "Não foi possível concluir a solicitação. Tente novamente. Seu diagrama permanece inalterado."
+    },
+    "id": {
+      "memory-budget": "Memori percakapan penuh. Perpendek dokumen atau coba lagi. Diagram Anda tidak berubah.",
+      "content-filtered": "Filter konten penyedia model menolak permintaan ini. Ubah kalimatnya dan coba lagi. Diagram Anda tidak berubah.",
+      "request-limit": "Permintaan ini tidak dapat diselesaikan. Ubah kalimatnya dan coba lagi, atau coba besok. Diagram Anda tidak berubah.",
+      "not-completed": "Permintaan ini tidak dapat diselesaikan. Ubah kalimatnya dan coba lagi. Diagram Anda tidak berubah.",
+      "auth": "Kunci server ditolak. Orang yang menjalankan server harus memeriksanya. Diagram Anda tidak berubah.",
+      "no-key": "Tidak ada kunci server yang ditetapkan. Orang yang menjalankan server harus menambahkannya dan memulai ulang server. Diagram Anda tidak berubah.",
+      "rate-limited": "Terlalu banyak permintaan saat ini. Silakan coba sesaat lagi.",
+      "server-error": "Terjadi masalah sementara. Silakan coba lagi. Diagram Anda tidak berubah.",
+      "network": "Server tidak dapat menghubungi penyedia model. Periksa koneksi jaringan dan coba lagi. Diagram Anda tidak berubah.",
+      "first-byte-timeout": "Model tidak mulai menjawab tepat waktu, bahkan setelah percobaan kedua. Silakan coba lagi. Diagram Anda tidak berubah.",
+      "idle-timeout": "Respons berhenti di tengah jalan. Silakan coba lagi. Diagram Anda tidak berubah.",
+      "total-timeout": "Respons terlalu lama. Coba permintaan yang lebih kecil atau ulangi. Diagram Anda tidak berubah.",
+      "turn-timeout": "Giliran ini terlalu lama dan dihentikan. Silakan coba lagi. Diagram Anda tidak berubah.",
+      "empty-reply": "Model tidak mengembalikan perubahan diagram. Silakan coba lagi atau ubah kalimat permintaan Anda. Diagram Anda tidak berubah.",
+      "unexpected-reasoning": "Respons tidak dalam format yang diharapkan. Silakan coba lagi. Diagram Anda tidak berubah.",
+      "stream-error": "Terjadi kesalahan saat merespons. Silakan coba lagi. Diagram Anda tidak berubah.",
+      "session-busy": "Chat ini masih memproses pesan sebelumnya. Harap tunggu hingga selesai.",
+      "server-busy": "Server sedang menangani terlalu banyak permintaan. Silakan coba lagi dalam beberapa detik. Diagram Anda tidak berubah.",
+      "internal": "Terjadi kesalahan pada server. Silakan coba lagi. Diagram Anda tidak berubah.",
+      "unknown": "Permintaan tidak dapat diselesaikan. Silakan coba lagi. Diagram Anda tidak berubah."
+    },
+    "ru": {
+      "memory-budget": "Память диалога заполнена. Сократите документы или повторите попытку. Ваша диаграмма не изменилась.",
+      "content-filtered": "Фильтр контента поставщика модели отклонил этот запрос. Переформулируйте его и попробуйте снова. Ваша диаграмма не изменилась.",
+      "request-limit": "Не удалось выполнить этот запрос. Переформулируйте его и попробуйте снова или повторите попытку завтра. Ваша диаграмма не изменилась.",
+      "not-completed": "Не удалось выполнить этот запрос. Переформулируйте его и попробуйте снова. Ваша диаграмма не изменилась.",
+      "auth": "Ключ сервера отклонен. Администратор сервера должен проверить его. Ваша диаграмма не изменилась.",
+      "no-key": "Ключ сервера не установлен. Администратор сервера должен добавить его и перезапустить сервис. Ваша диаграмма не изменилась.",
+      "rate-limited": "Слишком много запросов сейчас. Повторите попытку через некоторое время. Ваша диаграмма не изменилась.",
+      "server-error": "Произошла временная проблема. Повторите попытку. Ваша диаграмма не изменилась.",
+      "network": "Сервер не смог связаться с поставщиком модели. Проверьте сетевое подключение и повторите попытку. Ваша диаграмма не изменилась.",
+      "first-byte-timeout": "Модель не начала отвечать вовремя даже после второй попытки. Повторите попытку. Ваша диаграмма не изменилась.",
+      "idle-timeout": "Ответ прервался на середине. Повторите попытку. Ваша диаграмма не изменилась.",
+      "total-timeout": "Ответ занял слишком много времени. Попробуйте отправить меньший запрос или повторите попытку. Ваша диаграмма не изменилась.",
+      "turn-timeout": "Этот запрос выполнялся слишком долго и был остановлен. Повторите попытку. Ваша диаграмма не изменилась.",
+      "empty-reply": "Модель не вернула изменений в диаграмме. Повторите попытку или переформулируйте запрос. Ваша диаграмма не изменилась.",
+      "unexpected-reasoning": "Ответ получен в неверном формате. Повторите попытку. Ваша диаграмма не изменилась.",
+      "stream-error": "При формировании ответа произошла ошибка. Повторите попытку. Ваша диаграмма не изменилась.",
+      "session-busy": "Чат все еще обрабатывает предыдущее сообщение. Дождитесь завершения.",
+      "server-busy": "Сервер перегружен запросами. Повторите попытку через несколько секунд. Ваша диаграмма не изменилась.",
+      "internal": "На сервере произошла ошибка. Повторите попытку. Ваша диаграмма не изменилась.",
+      "unknown": "Не удалось выполнить запрос. Повторите попытку. Ваша диаграмма не изменилась."
+    },
+    "de": {
+      "memory-budget": "Der Gesprächsspeicher ist voll. Kürzen Sie die Dokumente oder wiederholen Sie den Versuch. Ihr Diagramm bleibt unverändert.",
+      "content-filtered": "Der Inhaltsfilter des Modellanbieters hat diese Anfrage abgelehnt. Formulieren Sie sie um und versuchen Sie es erneut. Ihr Diagramm bleibt unverändert.",
+      "request-limit": "Diese Anfrage konnte nicht abgeschlossen werden. Formulieren Sie sie um und versuchen Sie es erneut, oder probieren Sie es morgen. Ihr Diagramm bleibt unverändert.",
+      "not-completed": "Diese Anfrage konnte nicht abgeschlossen werden. Formulieren Sie sie um und versuchen Sie es erneut. Ihr Diagramm bleibt unverändert.",
+      "auth": "Der Serverschlüssel wurde abgelehnt. Der Betreiber des Servers muss ihn überprüfen. Ihr Diagramm bleibt unverändert.",
+      "no-key": "Kein Serverschlüssel festgelegt. Der Betreiber des Servers muss einen hinzufügen und neu starten. Ihr Diagramm bleibt unverändert.",
+      "rate-limited": "Zu viele Anfragen gleichzeitig. Bitte versuchen Sie es in einer Weile erneut. Ihr Diagramm bleibt unverändert.",
+      "server-error": "Ein vorübergehendes Problem ist aufgetreten. Bitte versuchen Sie es erneut. Ihr Diagramm bleibt unverändert.",
+      "network": "Der Server konnte den Modellanbieter nicht erreichen. Prüfen Sie die Netzwerkverbindung und versuchen Sie es erneut. Ihr Diagramm bleibt unverändert.",
+      "first-byte-timeout": "Das Modell hat auch nach einem zweiten Versuch nicht rechtzeitig mit der Antwort begonnen. Bitte versuchen Sie es erneut. Ihr Diagramm bleibt unverändert.",
+      "idle-timeout": "Die Antwort wurde vorzeitig beendet. Bitte versuchen Sie es erneut. Ihr Diagramm bleibt unverändert.",
+      "total-timeout": "Die Antwort hat zu lange gedauert. Versuchen Sie eine kleinere Anfrage oder wiederholen Sie den Vorgang. Ihr Diagramm bleibt unverändert.",
+      "turn-timeout": "Diese Anfrage dauerte zu lange und wurde gestoppt. Bitte versuchen Sie es erneut. Ihr Diagramm bleibt unverändert.",
+      "empty-reply": "Das Modell hat keine Änderungen am Diagramm zurückgegeben. Bitte versuchen Sie es erneut oder formulieren Sie Ihre Anfrage um. Ihr Diagramm bleibt unverändert.",
+      "unexpected-reasoning": "Die Antwort hatte nicht das erwartete Format. Bitte versuchen Sie es erneut. Ihr Diagramm bleibt unverändert.",
+      "stream-error": "Beim Antworten ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut. Ihr Diagramm bleibt unverändert.",
+      "session-busy": "Dieser Chat verarbeitet noch die vorherige Nachricht. Bitte warten Sie, bis der Vorgang abgeschlossen ist.",
+      "server-busy": "Der Server bearbeitet derzeit zu viele Anfragen. Bitte versuchen Sie es in einigen Sekunden erneut. Ihr Diagramm bleibt unverändert.",
+      "internal": "Auf dem Server ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut. Ihr Diagramm bleibt unverändert.",
+      "unknown": "Die Anfrage konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut. Ihr Diagramm bleibt unverändert."
+    },
+    "pcm": {
+      "memory-budget": "Conversation memory full. Shorten the documents or retry. Your diagram no change.",
+      "content-filtered": "Model provider content filter reject this request. Rephrase am and try again. Your diagram no change.",
+      "request-limit": "We no fit complete this request. Rephrase am and try again, or try again tomorrow. Your diagram no change.",
+      "not-completed": "We no fit complete this request. Rephrase am and try again. Your diagram no change.",
+      "auth": "Dem reject the server key. Person wey dey run the server must check am. Your diagram no change.",
+      "no-key": "Nobody set server key. Person wey dey run the server must add one and restart am. Your diagram no change.",
+      "rate-limited": "Too many requests right now. Please try again after small time. Your diagram no change.",
+      "server-error": "Temporary problem happen. Please try again. Your diagram no change.",
+      "network": "Server no fit reach model provider. Check network connection and try again. Your diagram no change.",
+      "first-byte-timeout": "Model no start answer in time, even after second try. Please try again. Your diagram no change.",
+      "idle-timeout": "Response stop for half way. Try am again. Your diagram no change.",
+      "total-timeout": "Response take too long. Try smaller request or try again. Your diagram no change.",
+      "turn-timeout": "This turn take too long, we stop am. Try again. Your diagram no change.",
+      "empty-reply": "Model no return any diagram change. Try again or rephrase your request. Your diagram no change.",
+      "unexpected-reasoning": "Response format no correct. Try again. Your diagram no change.",
+      "stream-error": "Error happen while responding. Try again. Your diagram no change.",
+      "session-busy": "Chat dey still work on previous message. Wait make e finish.",
+      "server-busy": "Server dey handle plenty requests. Try again after few seconds. Your diagram no change.",
+      "internal": "Something don go wrong for the server. Try again. Your diagram no change.",
+      "unknown": "We no fit complete the request. Try again. Your diagram no change."
+    },
+    "mr": {
+      "memory-budget": "संवाद स्मृती भरली आहे. दस्तऐवज लहान करा किंवा पुन्हा प्रयत्न करा. तुमची आकृती अपरिवर्तित आहे.",
+      "content-filtered": "मॉडेल प्रदात्याच्या सामग्री फिल्टरने ही विनंती नाकारली. ती वेगळ्या शब्दांत मांडा आणि पुन्हा प्रयत्न करा. तुमची आकृती अपरिवर्तित आहे.",
+      "request-limit": "ही विनंती पूर्ण करता आली नाही. ती वेगळ्या शब्दांत मांडून पुन्हा प्रयत्न करा, किंवा उद्या पुन्हा प्रयत्न करा. तुमची आकृती अपरिवर्तित आहे.",
+      "not-completed": "ही विनंती पूर्ण करता आली नाही. ती वेगळ्या शब्दांत मांडा आणि पुन्हा प्रयत्न करा. तुमची आकृती अपरिवर्तित आहे.",
+      "auth": "सर्व्हर की नाकारली गेली. सर्व्हर चालवणाऱ्या व्यक्तीने ती तपासणे आवश्यक आहे. तुमची आकृती अपरिवर्तित आहे.",
+      "no-key": "सर्व्हर की सेट केलेली नाही. सर्व्हर चालवणाऱ्या व्यक्तीने ती जोडून सर्व्हर रीस्टार्ट करणे आवश्यक आहे. तुमची आकृती अपरिवर्तित आहे.",
+      "rate-limited": "सध्या खूप जास्त विनंत्या आहेत. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा. तुमची आकृती अपरिवर्तित आहे.",
+      "server-error": "एक तात्पुरती समस्या निर्माण झाली. कृपया पुन्हा प्रयत्न करा. तुमची आकृती अपरिवर्तित आहे.",
+      "network": "सर्व्हर मॉडेल प्रदात्यापर्यंत पोहोचू शकला नाही. नेटवर्क कनेक्शन तपासा आणि पुन्हा प्रयत्न करा. तुमची आकृती अपरिवर्तित आहे.",
+      "first-byte-timeout": "दुसऱ्या प्रयत्नानंतरही मॉडेलने वेळेवर उत्तर देणे सुरू केले नाही. कृपया पुन्हा प्रयत्न करा. तुमची आकृती अपरिवर्तित आहे.",
+      "idle-timeout": "प्रतिसाद अर्ध्यात थांबला. कृपया पुन्हा प्रयत्न करा. तुमची आकृती अपरिवर्तित आहे.",
+      "total-timeout": "प्रतिसादास खूप वेळ लागला. लहान विनंती करा किंवा पुन्हा प्रयत्न करा. तुमची आकृती अपरिवर्तित आहे.",
+      "turn-timeout": "या टर्नला खूप वेळ लागल्याने तो थांबवण्यात आला. कृपया पुन्हा प्रयत्न करा. तुमची आकृती अपरिवर्तित आहे.",
+      "empty-reply": "मॉडेलने आकृतीत कोणतेही बदल परत केले नाहीत. कृपया पुन्हा प्रयत्न करा किंवा तुमची विनंती वेगळ्या शब्दांत मांडा. तुमची आकृती अपरिवर्तित आहे.",
+      "unexpected-reasoning": "प्रतिसाद अपेक्षित स्वरूपात नव्हता. कृपया पुन्हा प्रयत्न करा. तुमची आकृती अपरिवर्तित आहे.",
+      "stream-error": "प्रतिसाद देताना त्रुटी आली. कृपया पुन्हा प्रयत्न करा. तुमची आकृती अपरिवर्तित आहे.",
+      "session-busy": "हे चॅट मागील संदेशावर काम करत आहे. कृपया ते पूर्ण होईपर्यंत वाट पहा.",
+      "server-busy": "सर्व्हर सध्या खूप जास्त विनंत्या हाताळत आहे. कृपया काही सेकंदांनी पुन्हा प्रयत्न करा. तुमची आकृती अपरिवर्तित आहे.",
+      "internal": "सर्व्हरवर काहीतरी चूक झाली. कृपया पुन्हा प्रयत्न करा. तुमची आकृती अपरिवर्तित आहे.",
+      "unknown": "विनंती पूर्ण करता आली नाही. कृपया पुन्हा प्रयत्न करा. तुमची आकृती अपरिवर्तित आहे."
+    },
+    "vi": {
+      "memory-budget": "Bộ nhớ hội thoại đã đầy. Hãy rút ngắn tài liệu hoặc thử lại. Sơ đồ của bạn không bị thay đổi.",
+      "content-filtered": "Bộ lọc nội dung của nhà cung cấp mô hình đã từ chối yêu cầu này. Hãy diễn đạt lại và thử lại. Sơ đồ của bạn không bị thay đổi.",
+      "request-limit": "Không thể hoàn thành yêu cầu này. Hãy diễn đạt lại và thử lại, hoặc thử lại vào ngày mai. Sơ đồ của bạn không bị thay đổi.",
+      "not-completed": "Không thể hoàn thành yêu cầu này. Hãy diễn đạt lại và thử lại. Sơ đồ của bạn không bị thay đổi.",
+      "auth": "Khóa máy chủ bị từ chối. Người vận hành máy chủ cần kiểm tra khóa này. Sơ đồ của bạn không bị thay đổi.",
+      "no-key": "Chưa thiết lập khóa máy chủ. Người vận hành máy chủ cần thêm khóa và khởi động lại. Sơ đồ của bạn không bị thay đổi.",
+      "rate-limited": "Quá nhiều yêu cầu cùng lúc. Vui lòng thử lại sau giây lát. Sơ đồ của bạn không bị thay đổi.",
+      "server-error": "Đã xảy ra sự cố tạm thời. Vui lòng thử lại. Sơ đồ của bạn không bị thay đổi.",
+      "network": "Máy chủ không thể kết nối với nhà cung cấp mô hình. Kiểm tra kết nối mạng và thử lại. Sơ đồ của bạn không bị thay đổi.",
+      "first-byte-timeout": "Mô hình không phản hồi kịp thời, kể cả sau lần thử thứ hai. Vui lòng thử lại. Sơ đồ của bạn không bị thay đổi.",
+      "idle-timeout": "Phản hồi bị gián đoạn. Vui lòng thử lại. Sơ đồ của bạn không thay đổi.",
+      "total-timeout": "Phản hồi mất quá nhiều thời gian. Hãy thử yêu cầu nhỏ hơn hoặc thử lại. Sơ đồ của bạn không thay đổi.",
+      "turn-timeout": "Lượt này mất quá lâu và đã bị dừng. Vui lòng thử lại. Sơ đồ của bạn không thay đổi.",
+      "empty-reply": "Mô hình không trả về thay đổi nào cho sơ đồ. Vui lòng thử lại hoặc diễn đạt lại yêu cầu. Sơ đồ của bạn không thay đổi.",
+      "unexpected-reasoning": "Phản hồi không đúng định dạng mong đợi. Vui lòng thử lại. Sơ đồ của bạn không thay đổi.",
+      "stream-error": "Đã xảy ra lỗi khi phản hồi. Vui lòng thử lại. Sơ đồ của bạn không thay đổi.",
+      "session-busy": "Cuộc trò chuyện này vẫn đang xử lý tin nhắn trước đó. Vui lòng chờ hoàn tất.",
+      "server-busy": "Máy chủ đang quá tải. Vui lòng thử lại sau vài giây. Sơ đồ của bạn không thay đổi.",
+      "internal": "Đã xảy ra lỗi trên máy chủ. Vui lòng thử lại. Sơ đồ của bạn không thay đổi.",
+      "unknown": "Không thể hoàn thành yêu cầu. Vui lòng thử lại. Sơ đồ của bạn không thay đổi."
+    },
+    "te": {
+      "memory-budget": "సంభాషణ మెమరీ నిండిపోయింది. పత్రాలను సంక్షిప్తీకరించండి లేదా మళ్లీ ప్రయత్నించండి. మీ డయాగ్రమ్ మారలేదు.",
+      "content-filtered": "మోడల్ ప్రొవైడర్ కంటెంట్ ఫిల్టర్ ఈ అభ్యర్థనను తిరస్కరించింది. దాన్ని వేరే పదాలలో రాసి మళ్లీ ప్రయత్నించండి. మీ డయాగ్రమ్ మారలేదు.",
+      "request-limit": "ఈ అభ్యర్థనను పూర్తి చేయలేకపోయాము. దాన్ని వేరే పదాలలో రాసి మళ్లీ ప్రయత్నించండి, లేదా రేపు మళ్లీ ప్రయత్నించండి. మీ డయాగ్రమ్ మారలేదు.",
+      "not-completed": "ఈ అభ్యర్థనను పూర్తి చేయలేకపోయాము. దాన్ని వేరే పదాలలో రాసి మళ్లీ ప్రయత్నించండి. మీ డయాగ్రమ్ మారలేదు.",
+      "auth": "సర్వర్ కీ తిరస్కరించబడింది. సర్వర్‌ను నడుపుతున్న వ్యక్తి దాన్ని తనిఖీ చేయాలి. మీ డయాగ్రమ్ మారలేదు.",
+      "no-key": "సర్వర్ కీ సెట్ చేయబడలేదు. సర్వర్‌ను నడుపుతున్న వ్యక్తి ఒకదాన్ని జోడించి రీస్టార్ట్ చేయాలి. మీ డయాగ్రమ్ మారలేదు.",
+      "rate-limited": "ప్రస్తుతం చాలా అభ్యర్థనలు ఉన్నాయి. దయచేసి కొంత సమయం తర్వాత మళ్లీ ప్రయత్నించండి. మీ డయాగ్రమ్ మారలేదు.",
+      "server-error": "తాత్కాలిక సమస్య ఏర్పడింది. దయచేసి మళ్లీ ప్రయత్నించండి. మీ డయాగ్రమ్ మారలేదు.",
+      "network": "సర్వర్ మోడల్ ప్రొవైడర్‌ను చేరలేకపోయింది. నెట్‌వర్క్ కనెక్షన్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి. మీ డయాగ్రమ్ మారలేదు.",
+      "first-byte-timeout": "రెండవ ప్రయత్నం తర్వాత కూడా మోడల్ సమయానికి సమాధానం ఇవ్వడం ప్రారంభించలేదు. దయచేసి మళ్లీ ప్రయత్నించండి. మీ డయాగ్రమ్ మారలేదు.",
+      "idle-timeout": "ప్రతిస్పందన మధ్యలోనే ఆగిపోయింది. దయచేసి మళ్లీ ప్రయత్నించండి. మీ చిత్రంలో మార్పులు జరగలేదు.",
+      "total-timeout": "ప్రతిస్పందనకు చాలా సమయం పట్టింది. చిన్న అభ్యర్థనను ప్రయత్నించండి లేదా మళ్లీ ప్రయత్నించండి. మీ చిత్రంలో మార్పులు జరగలేదు.",
+      "turn-timeout": "ఈ టర్న్‌కు చాలా సమయం పట్టింది మరియు ఇది ఆపబడింది. దయచేసి మళ్లీ ప్రయత్నించండి. మీ చిత్రంలో మార్పులు జరగలేదు.",
+      "empty-reply": "మోడల్ చిత్రంలో మార్పులను తిరిగి ఇవ్వలేదు. దయచేసి మళ్లీ ప్రయత్నించండి లేదా మీ అభ్యర్థనను మార్చండి. మీ చిత్రంలో మార్పులు జరగలేదు.",
+      "unexpected-reasoning": "ప్రతిస్పందన అంచనా వేసిన ఫార్మాట్‌లో లేదు. దయచేసి మళ్లీ ప్రయత్నించండి. మీ చిత్రంలో మార్పులు జరగలేదు.",
+      "stream-error": "ప్రతిస్పందన ఇస్తున్నప్పుడు ఒక లోపం సంభవించింది. దయచేసి మళ్లీ ప్రయత్నించండి. మీ చిత్రంలో మార్పులు జరగలేదు.",
+      "session-busy": "ఈ చాట్ ఇంకా మునుపటి సందేశంపై పని చేస్తోంది. అది పూర్తయ్యే వరకు దయచేసి వేచి ఉండండి.",
+      "server-busy": "సర్వర్ చాలా ఎక్కువ అభ్యర్థనలను నిర్వహిస్తోంది. కొన్ని సెకన్ల తర్వాత మళ్లీ ప్రయత్నించండి. మీ చిత్రంలో మార్పులు జరగలేదు.",
+      "internal": "సర్వర్‌పై ఏదో తప్పు జరిగింది. దయచేసి మళ్లీ ప్రయత్నించండి. మీ చిత్రంలో మార్పులు జరగలేదు.",
+      "unknown": "అభ్యర్థనను పూర్తి చేయలేకపోయాము. దయచేసి మళ్లీ ప్రయత్నించండి. మీ చిత్రంలో మార్పులు జరగలేదు."
+    }
+  },
+  "STATUS_COPY": {
+    "hi": {
+      "fallback": "सामान्य से अधिक समय लग रहा है, दूसरा तरीका आजमा रहे हैं…",
+      "retry": "पुनः प्रयास कर रहे हैं…",
+      "continue": "उत्तर जारी रख रहे हैं…",
+      "repair": "डायग्राम ठीक कर रहे हैं…",
+      "summary": "पुराने संदेशों का सारांश बना रहे हैं…",
+      "finish": "डायग्राम पूरा कर रहे हैं…"
+    },
+    "es": {
+      "fallback": "Tardando más de lo habitual, probando otra vía…",
+      "retry": "Reintentando…",
+      "continue": "Continuando la respuesta…",
+      "repair": "Corrigiendo el diagrama…",
+      "summary": "Resumiendo mensajes anteriores…",
+      "finish": "Finalizando el diagrama…"
+    },
+    "fr": {
+      "fallback": "Cela prend plus de temps que d'habitude, nous essayons une autre méthode…",
+      "retry": "Nouvelle tentative…",
+      "continue": "Poursuite de la réponse…",
+      "repair": "Correction du diagramme…",
+      "summary": "Résumé des anciens messages…",
+      "finish": "Finalisation du diagramme…"
+    },
+    "bn": {
+      "fallback": "সাধারণের চেয়ে বেশি সময় নিচ্ছে, অন্য উপায়ে চেষ্টা করা হচ্ছে…",
+      "retry": "আবার চেষ্টা করা হচ্ছে…",
+      "continue": "উত্তর চালিয়ে যাওয়া হচ্ছে…",
+      "repair": "ডায়াগ্রাম ঠিক করা হচ্ছে…",
+      "summary": "পুরনো বার্তাগুলোর সারাংশ তৈরি করা হচ্ছে…",
+      "finish": "ডায়াগ্রাম শেষ করা হচ্ছে…"
+    },
+    "pt": {
+      "fallback": "Demorando mais que o habitual, tentando outra abordagem…",
+      "retry": "Tentando novamente…",
+      "continue": "Continuando a resposta…",
+      "repair": "Corrigindo o diagrama…",
+      "summary": "Resumindo mensagens anteriores…",
+      "finish": "Finalizando o diagrama…"
+    },
+    "id": {
+      "fallback": "Memakan waktu lebih lama dari biasanya, mencoba cara lain…",
+      "retry": "Mencoba lagi…",
+      "continue": "Melanjutkan jawaban…",
+      "repair": "Memperbaiki diagram…",
+      "summary": "Merangkum pesan lama…",
+      "finish": "Menyelesaikan diagram…"
+    },
+    "ru": {
+      "fallback": "Обработка занимает больше обычного, пробуем другой способ…",
+      "retry": "Повторная попытка…",
+      "continue": "Продолжение ответа…",
+      "repair": "Исправление диаграммы…",
+      "summary": "Обобщение старых сообщений…",
+      "finish": "Завершение работы над диаграммой…"
+    },
+    "de": {
+      "fallback": "Es dauert länger als üblich. Ein anderer Ansatz wird versucht…",
+      "retry": "Erneuter Versuch…",
+      "continue": "Antwort wird fortgesetzt…",
+      "repair": "Diagramm wird korrigiert…",
+      "summary": "Ältere Nachrichten werden zusammengefasst…",
+      "finish": "Diagramm wird fertiggestellt…"
+    },
+    "pcm": {
+      "fallback": "E dey take longer than usual, we dey try another way…",
+      "retry": "Dey try again…",
+      "continue": "Dey continue answer…",
+      "repair": "Dey fix diagram…",
+      "summary": "Dey summarize old messages…",
+      "finish": "Dey finish diagram…"
+    },
+    "mr": {
+      "fallback": "साधारणपेक्षा जास्त वेळ लागत आहे, दुसरा मार्ग आजमावत आहे…",
+      "retry": "पुन्हा प्रयत्न करत आहे…",
+      "continue": "उत्तर सुरू ठेवत आहे…",
+      "repair": "आकृती दुरुस्त करत आहे…",
+      "summary": "जुने संदेश सारांशित करत आहे…",
+      "finish": "आकृती पूर्ण करत आहे…"
+    },
+    "vi": {
+      "fallback": "Mất nhiều thời gian hơn bình thường, đang thử cách khác…",
+      "retry": "Đang thử lại…",
+      "continue": "Đang tiếp tục câu trả lời…",
+      "repair": "Đang sửa sơ đồ…",
+      "summary": "Đang tóm tắt các tin nhắn cũ…",
+      "finish": "Đang hoàn tất sơ đồ…"
+    },
+    "te": {
+      "fallback": "సాధారణ కంటే ఎక్కువ సమయం పడుతోంది, మరో మార్గంలో ప్రయత్నిస్తున్నాము…",
+      "retry": "మళ్లీ ప్రయత్నిస్తున్నాము…",
+      "continue": "జవాబును కొనసాగిస్తున్నాము…",
+      "repair": "చిత్రాన్ని సరిచేస్తున్నాము…",
+      "summary": "పాత సందేశాలను సంగ్రహిస్తున్నాము…",
+      "finish": "చిత్రాన్ని పూర్తి చేస్తున్నాము…"
+    }
+  },
+  "PROPOSAL_FATAL_COPY": {
+    "hi": {
+      "content-filtered": "यह प्रस्ताव स्वचालित रूप से नहीं लिखा जा सका। आप अभी भी बुनियादी संस्करण डाउनलोड कर सकते हैं।",
+      "draft-timeout": "प्रस्ताव लिखने में बहुत समय लगा और यह रोक दिया गया। पुनः प्रयास करें, या बुनियादी संस्करण डाउनलोड करें।",
+      "draft-failed": "इस बार प्रस्ताव नहीं लिखा जा सका। पुनः प्रयास करें, या बुनियादी संस्करण डाउनलोड करें।",
+      "internal": "प्रस्ताव लिखते समय कुछ गड़बड़ हो गई। पुनः प्रयास करें, या बुनियादी संस्करण डाउनलोड करें।"
+    },
+    "es": {
+      "content-filtered": "No se pudo generar automáticamente esta propuesta. Aún puede descargar la versión básica.",
+      "draft-timeout": "La redacción de la propuesta tardó demasiado y se detuvo. Inténtelo de nuevo o descargue la versión básica.",
+      "draft-failed": "No se pudo generar la propuesta en este momento. Inténtelo de nuevo o descargue la versión básica.",
+      "internal": "Ocurrió un error al redactar la propuesta. Inténtelo de nuevo o descargue la versión básica."
+    },
+    "fr": {
+      "content-filtered": "Cette proposition n'a pas pu être rédigée automatiquement. Vous pouvez toujours télécharger la version de base.",
+      "draft-timeout": "La rédaction de la proposition a pris trop de temps et a été interrompue. Réessayez ou téléchargez la version de base.",
+      "draft-failed": "La proposition n'a pas pu être rédigée cette fois-ci. Réessayez ou téléchargez la version de base.",
+      "internal": "Une erreur est survenue lors de la rédaction de la proposition. Réessayez ou téléchargez la version de base."
+    },
+    "bn": {
+      "content-filtered": "এই প্রস্তাবনাটি স্বয়ংক্রিয়ভাবে লেখা যায়নি। আপনি এখনও বেসিক সংস্করণটি ডাউনলোড করতে পারেন।",
+      "draft-timeout": "প্রস্তাবনা লিখতে অনেক সময় লেগেছে এবং এটি বন্ধ করা হয়েছে। আবার চেষ্টা করুন, অথবা বেসিক সংস্করণটি ডাউনলোড করুন।",
+      "draft-failed": "এইবার প্রস্তাবনাটি লেখা যায়নি। আবার চেষ্টা করুন, অথবা বেসিক সংস্করণটি ডাউনলোড করুন।",
+      "internal": "প্রস্তাবনা লেখার সময় কিছু ভুল হয়েছে। আবার চেষ্টা করুন, অথবা বেসিক সংস্করণটি ডাউনলোড করুন।"
+    },
+    "pt": {
+      "content-filtered": "Não foi possível gerar esta proposta automaticamente. Você ainda pode baixar a versão básica.",
+      "draft-timeout": "A geração da proposta demorou demais e foi interrompida. Tente novamente ou baixe a versão básica.",
+      "draft-failed": "Não foi possível gerar a proposta desta vez. Tente novamente ou baixe a versão básica.",
+      "internal": "Ocorreu um erro ao gerar a proposta. Tente novamente ou baixe a versão básica."
+    },
+    "id": {
+      "content-filtered": "Proposal ini tidak dapat ditulis secara otomatis. Anda tetap dapat mengunduh versi dasar.",
+      "draft-timeout": "Penulisan proposal terlalu lama dan dihentikan. Coba lagi, atau unduh versi dasar.",
+      "draft-failed": "Proposal tidak dapat ditulis kali ini. Coba lagi, atau unduh versi dasar.",
+      "internal": "Terjadi kesalahan saat menulis proposal. Coba lagi, atau unduh versi dasar."
+    },
+    "ru": {
+      "content-filtered": "Не удалось автоматически создать предложение. Вы можете скачать базовую версию.",
+      "draft-timeout": "Создание предложения заняло слишком много времени и было остановлено. Повторите попытку или скачайте базовую версию.",
+      "draft-failed": "В этот раз не удалось создать предложение. Повторите попытку или скачайте базовую версию.",
+      "internal": "При создании предложения произошла ошибка. Повторите попытку или скачайте базовую версию."
+    },
+    "de": {
+      "content-filtered": "Dieser Vorschlag konnte nicht automatisch erstellt werden. Sie können weiterhin die Basisversion herunterladen.",
+      "draft-timeout": "Die Erstellung des Vorschlags dauerte zu lange und wurde gestoppt. Versuchen Sie es erneut oder laden Sie die Basisversion herunter.",
+      "draft-failed": "Der Vorschlag konnte diesmal nicht erstellt werden. Versuchen Sie es erneut oder laden Sie die Basisversion herunter.",
+      "internal": "Beim Erstellen des Vorschlags ist ein Fehler aufgetreten. Versuchen Sie es erneut oder laden Sie die Basisversion herunter."
+    },
+    "pcm": {
+      "content-filtered": "We no fit write this proposal automatically. You still fit download basic version.",
+      "draft-timeout": "Writing proposal take too long, we stop am. Try again, or download basic version.",
+      "draft-failed": "We no fit write proposal this time. Try again, or download basic version.",
+      "internal": "Something don go wrong as we dey write the proposal. Try again or download the basic version."
+    },
+    "mr": {
+      "content-filtered": "हा प्रस्ताव स्वयंचलितपणे लिहिता आला नाही. तुम्ही मूलभूत आवृत्ती डाउनलोड करू शकता.",
+      "draft-timeout": "प्रस्ताव लिहिण्यास खूप वेळ लागल्याने तो थांबवण्यात आला. पुन्हा प्रयत्न करा, किंवा मूलभूत आवृत्ती डाउनलोड करा.",
+      "draft-failed": "या वेळी प्रस्ताव लिहिता आला नाही. पुन्हा प्रयत्न करा, किंवा मूलभूत आवृत्ती डाउनलोड करा.",
+      "internal": "प्रस्ताव लिहिताना काहीतरी चूक झाली. पुन्हा प्रयत्न करा, किंवा मूलभूत आवृत्ती डाउनलोड करा."
+    },
+    "vi": {
+      "content-filtered": "Không thể tự động viết đề xuất này. Bạn vẫn có thể tải phiên bản cơ bản.",
+      "draft-timeout": "Viết đề xuất mất quá lâu và đã bị dừng. Hãy thử lại hoặc tải phiên bản cơ bản.",
+      "draft-failed": "Không thể viết đề xuất lần này. Hãy thử lại hoặc tải phiên bản cơ bản.",
+      "internal": "Đã xảy ra lỗi khi viết đề xuất. Hãy thử lại hoặc tải phiên bản cơ bản."
+    },
+    "te": {
+      "content-filtered": "ఈ ప్రతిపాదనను స్వయంచాలకంగా రాయలేకపోయాము. మీరు ఇప్పటికీ ప్రాథమిక వెర్షన్‌ను డౌన్‌లోడ్ చేసుకోవచ్చు.",
+      "draft-timeout": "ప్రతిపాదన రాయడానికి చాలా సమయం పట్టింది మరియు ఇది ఆపబడింది. మళ్లీ ప్రయత్నించండి, లేదా ప్రాథమిక వెర్షన్‌ను డౌన్‌లోడ్ చేసుకోండి.",
+      "draft-failed": "ఈసారి ప్రతిపాదనను రాయలేకపోయాము. మళ్లీ ప్రయత్నించండి, లేదా ప్రాథమిక వెర్షన్‌ను డౌన్‌లోడ్ చేసుకోండి.",
+      "internal": "ప్రతిపాదన రాస్తున్నప్పుడు ఏదో తప్పు జరిగింది. మళ్లీ ప్రయత్నించండి, లేదా ప్రాథమిక వెర్షన్‌ను డౌన్‌లోడ్ చేసుకోండి."
+    }
+  },
+  "PROPOSAL_STATUS_COPY": {
+    "hi": {
+      "retry": "सामान्य से अधिक समय लग रहा है, पुनः प्रयास कर रहे हैं…",
+      "finish": "प्रस्ताव लिखना जारी है…"
+    },
+    "es": {
+      "retry": "Tardando más de lo habitual, reintentando…",
+      "finish": "Aún redactando la propuesta…"
+    },
+    "fr": {
+      "retry": "Cela prend plus de temps que d'habitude, nouvelle tentative…",
+      "finish": "Rédaction de la proposition en cours…"
+    },
+    "bn": {
+      "retry": "সাধারণের চেয়ে বেশি সময় নিচ্ছে, আবার চেষ্টা করা হচ্ছে…",
+      "finish": "এখনও প্রস্তাবনা লেখা হচ্ছে…"
+    },
+    "pt": {
+      "retry": "Demorando mais que o habitual, tentando novamente…",
+      "finish": "Ainda gerando a proposta…"
+    },
+    "id": {
+      "retry": "Memakan waktu lebih lama dari biasanya, mencoba lagi…",
+      "finish": "Masih menulis proposal…"
+    },
+    "ru": {
+      "retry": "Обработка занимает больше обычного, повторная попытка…",
+      "finish": "Все еще создаем предложение…"
+    },
+    "de": {
+      "retry": "Dauert länger als üblich, erneuter Versuch…",
+      "finish": "Vorschlag wird noch erstellt…"
+    },
+    "pcm": {
+      "retry": "E dey take longer than usual, dey try again…",
+      "finish": "Still dey write proposal…"
+    },
+    "mr": {
+      "retry": "साधारणपेक्षा जास्त वेळ लागत आहे, पुन्हा प्रयत्न करत आहे…",
+      "finish": "प्रस्ताव अद्याप लिहिला जात आहे…"
+    },
+    "vi": {
+      "retry": "Mất nhiều thời gian hơn bình thường, đang thử lại…",
+      "finish": "Vẫn đang viết đề xuất…"
+    },
+    "te": {
+      "retry": "సాధారణ కంటే ఎక్కువ సమయం పడుతోంది, మళ్లీ ప్రయత్నిస్తున్నాము…",
+      "finish": "ఇంకా ప్రతిపాదనను రాస్తున్నాము…"
+    }
+  }
+}

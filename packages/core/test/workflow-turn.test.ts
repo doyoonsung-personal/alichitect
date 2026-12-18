@@ -102,7 +102,7 @@ test('alternating prompts keep the cloud hash and select workflow content', () =
     assert.equal(buildSystemPrompt(catalog, 'workflow', models), buildWorkflowSystemPrompt(catalog, models));
     assert.equal(buildSystemPrompt(catalog), cloud);
   }
-  assert.equal(createHash('sha256').update(cloud).digest('hex'), '5e50d422336c526f98c3d1c6a033d45f25320c7dfb203f116268e3dc145a022b');
+  assert.equal(createHash('sha256').update(cloud).digest('hex'), '3da1025db181a5e47adb669076d58a493edc7a81a7e7e2d441ffc8d7adaff4b1');
   const memory = createMemory();
   const msgs = buildMessages(memory, 'Design', { catalog, models, mode: 'workflow' });
   assert.equal(msgs.at(-1)!.content, workflowUserContent(memory, 'Design'));
@@ -123,7 +123,9 @@ test('workflow commit round trips into the second request and isolates the cloud
   assert.ok(first.memory.turns.every((t) => t.mode === 'workflow'));
   const request = checkTurnRequest({ sessionId: 's', mode: 'workflow', ask: 'Next', memory: first.memory });
   assert.ok(request.ok);
-  assert.deepEqual(request.value.memory, first.memory);
+  const { estimate: legacy, ...withoutEstimate } = first.memory;
+  assert.ok(legacy);
+  assert.deepEqual(request.value.memory, withoutEstimate, 'drop only retired estimate settings at the wire boundary');
   const bodies: any[] = [];
   const second = await runTurn(request.value.memory, 'Next', catalog, options([[done]], bodies));
   assert.deepEqual(second.memory.workflow, first.memory.workflow);

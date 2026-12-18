@@ -1,12 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createController } from './controller.ts';
-import type { ControllerEnv, PendingAsk } from './controller.ts';
+import type { ControllerEnv, PendingAsk, TabSessionCopy } from './controller.ts';
 import { createSessionStore } from '../store/sessions.ts';
 import type { KeyValueStorage } from '../store/sessions.ts';
 import { loadFixtureFile, newStore } from '../test/fixtures.ts';
 import type { Fixture } from '../replay/plan.ts';
-import { pricingDesignKey, type PricingRequest } from '@ali/core/solution-pricing.ts';
 
 const enc = new TextEncoder();
 const HEALTH = { ok: true, model: 'qwen3.8-max', endpoint: 'dashscope-intl.aliyuncs.com', catalog: { version: '2026-10-31', entries: 223 }, keyConfigured: true, inFlight: 0, maxInFlight: 4, limits: { askChars: 50, turns: 200, nodes: 150, requirements: 40, bodyBytes: 1 }, uptimeS: 1 };
@@ -43,6 +42,7 @@ test('C7 / Codex #5: Tidy persists reverse arrival and a removed middle step acr
     const before = store.getState().session.workflowLayout!.workflow.cells;
     a.c.tidyWorkflowView();
     const after = store.getState().session.workflowLayout!.workflow.cells;
+    await until(() => !a.c.hasUnsavedChanges());
     assert.notDeepEqual(after, before);
     const back = setup({ sessions: a.sessions, resumeId: store.getState().session.id });
     await back.c.boot();
@@ -84,10 +84,10 @@ function turnResponse(fx: Fixture, turn = 0, upTo = Infinity): Response {
   );
 }
 
-const ME = { email: 'mina@example.com', name: 'Mina Park', role: 'member', status: 'approved', lang: 'en', createdAt: 1, turnsToday: 3, turnsPerDay: 60, links: { account: '/account', admin: null, signOut: '/auth/logout' } };
+const ME = { id: 'id-mina', email: 'mina@example.com', name: 'Mina Park', role: 'member', status: 'approved', lang: 'en', createdAt: 1, turnsToday: 3, turnsPerDay: 60, links: { account: '/account', admin: null, signOut: '/auth/logout' } };
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-function setup(o: { health?: unknown; me?: unknown | (() => unknown); turn?: () => Response | Promise<Response>; title?: (ask: string, signal?: AbortSignal | null) => Response | Promise<Response>; pricing?: (request: PricingRequest) => Response | Promise<Response>; sessions?: ReturnType<typeof createSessionStore>; resumeId?: string | null; hosted?: boolean; leaveOk?: boolean; keptAsk?: PendingAsk } = {}) {
+function setup(o: { health?: unknown; me?: unknown | (() => unknown); turn?: () => Response | Promise<Response>; title?: (ask: string, signal?: AbortSignal | null) => Response | Promise<Response>; sessions?: ReturnType<typeof createSessionStore>; resumeId?: string | null; hosted?: boolean; leaveOk?: boolean; keptAsk?: PendingAsk; stores?: (scope: string) => ReturnType<typeof createSessionStore>; drafts?: Map<string, PendingAsk>; tabCopies?: Map<string, TabSessionCopy[]>; resumes?: Map<string, string> } = {}) {
   const store = newStore();
   const timers = new Map<number, () => void>();
   let n = 0;
@@ -95,7 +95,8 @@ function setup(o: { health?: unknown; me?: unknown | (() => unknown); turn?: () 
   const requests: Array<{ url: string; body?: unknown }> = [];
   const left: string[] = [];
   const kept: PendingAsk[] = [];
-  let pendingAsk: PendingAsk | null = o.keptAsk ?? null;
+  const drafts = o.drafts ?? new Map<string, PendingAsk>();
+  if (o.keptAsk) drafts.set('account:' + ME.id, o.keptAsk);
   let signedOutVia: string | null = null;
   const env: ControllerEnv = {
     ...(o.hosted
@@ -105,21 +106,21 @@ function setup(o: { health?: unknown; me?: unknown | (() => unknown); turn?: () 
             return o.leaveOk !== false;
           },
           path: () => '/?x=1',
-          keepAsk: (a: PendingAsk) => {
+          keepAsk: (scope: string, a: PendingAsk) => {
             kept.push(a);
-            pendingAsk = a;
+            drafts.set(scope, a);
           },
-          takeAsk: () => {
-            const a = pendingAsk;
-            pendingAsk = null;
-            return a;
+          takeAsk: (scope: string) => {
+            const a = drafts.get(scope);
+            drafts.delete(scope);
+            return a ?? null;
           },
           signOut: (url: string) => {
             signedOutVia = url;
           },
         }
       : {}),
-    sessions,
+    sessions: o.stores ?? (() => sessions),
     now: () => Date.now(),
     setTimeout: (fn) => {
       timers.set(++n, fn);
@@ -136,16 +137,22 @@ function setup(o: { health?: unknown; me?: unknown | (() => unknown); turn?: () 
     },
     search: '',
     setLanguage: () => undefined,
-    resumeId: o.resumeId,
+    resume: (scope) => o.resumes?.get(scope) ?? o.resumeId ?? null,
+    rememberSession: (scope, id) => { if (id) o.resumes?.set(scope, id); else o.resumes?.delete(scope); },
+    readUnsaved: (scope) => o.tabCopies?.get(scope) ?? [],
+    writeUnsaved: (scope, copies) => {
+      if (!o.tabCopies) return !copies.length;
+      if (copies.length) o.tabCopies.set(scope, structuredClone(copies));
+      else o.tabCopies.delete(scope);
+      return true;
+    },
     fetchImpl: (async (url: string, init?: RequestInit) => {
       requests.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
       if (String(url).endsWith('/api/health')) return o.health === null ? Promise.reject(new TypeError('fetch failed')) : new Response(JSON.stringify(o.health ?? HEALTH));
-      // the local turn server has no /api/me
       if (String(url).endsWith('/api/me')) {
-        const me = typeof o.me === 'function' ? (o.me as () => unknown)() : o.me;
-        return me === undefined ? json({ error: 'not-found' }, 404) : json(me, me === null ? 401 : 200);
+        const me = typeof o.me === 'function' ? await (o.me as () => unknown)() : o.me;
+        return me === undefined && !o.hosted ? json({ local: true }) : json(me, me === null ? 401 : me === undefined ? 503 : 200);
       }
-      if (String(url).endsWith('/api/pricing') && o.pricing) return o.pricing(JSON.parse(String(init!.body)));
       if (String(url).endsWith('/api/session-title')) return o.title ? o.title(JSON.parse(String(init!.body)).ask, init?.signal) : json({}, 404);
       return o.turn ? o.turn() : turnResponse(loadFixtureFile('ha'));
     }) as typeof fetch,
@@ -160,14 +167,6 @@ function setup(o: { health?: unknown; me?: unknown | (() => unknown); turn?: () 
   return { store, c, sessions, requests, flushTimers, left, kept, signedOutVia: () => signedOutVia };
 }
 
-function pricingReply(req: PricingRequest): Response {
-  const messages = [...(req.pricing?.messages ?? []),
-    { role: 'user', text: req.ask }, { role: 'assistant', text: 'What do you pay per instance-hour?' }];
-  return json({ pricing: { designKey: pricingDesignKey(req.memory), messages, estimate: {
-    currency: 'USD', items: [], monthlyUsd: null, oneTimeUsd: null, assumptions: [], unknowns: ['Instance rate'],
-  } } });
-}
-
 test('Flash title is saved and survives reload; follow-up turns preserve it and the full initial ask', async () => {
   const a = setup({ turn: () => {
     const events = loadFixtureFile('ha').turns[0].ev.map(([, e]) =>
@@ -177,7 +176,7 @@ test('Flash title is saved and survives reload; follow-up turns preserve it and 
   await a.c.boot();
   const ask = 'Help plan inventory across all our stores';
   a.c.submit(ask);
-  await until(() => a.store.getState().session.revisions[0]?.status === 'done');
+  await until(() => a.store.getState().session.revisions[0]?.status === 'done' && !a.c.hasUnsavedChanges());
   const first = a.store.getState().session;
   assert.equal(first.title, 'Regional inventory planning');
   assert.equal(first.revisions[0].ask, ask);
@@ -197,10 +196,10 @@ test('existing sessions get one Flash title in the background, preserving order,
   const original = setup();
   await original.c.boot();
   original.c.submit('Plan inventory for our regional stores');
-  await until(() => original.store.getState().session.revisions[0]?.status === 'done');
+  await until(() => original.store.getState().session.revisions[0]?.status === 'done' && !original.c.hasUnsavedChanges());
   const record = original.sessions.get(original.store.getState().session.id)!;
-  original.sessions.save({ ...record, title: record.revisions[0].ask, titleVersion: undefined });
-  original.sessions.save({ ...record, id: 'custom-name', title: 'My approved proposal', titleVersion: undefined, updatedAt: record.updatedAt - 1 });
+  await original.sessions.setTitle(record.id, record, { title: record.revisions[0].ask, titleVersion: undefined });
+  await original.sessions.save({ ...record, id: 'custom-name', title: 'My approved proposal', titleVersion: undefined, updatedAt: record.updatedAt - 1 });
   original.c.dispose();
   let count = 0;
   const back = setup({ sessions: original.sessions, resumeId: record.id, title: async ask => {
@@ -227,14 +226,16 @@ test('existing sessions get one Flash title in the background, preserving order,
 test('legacy title completion merges newer edits, never resurrects a deleted session, and cancellation cools retries', async () => {
   for (const scenario of ['edited', 'deleted', 'disposed'] as const) {
     const a = setup(); await a.c.boot(); a.c.submit('Plan inventory for all our stores');
-    await until(() => a.store.getState().session.revisions[0]?.status === 'done');
+    await until(() => a.store.getState().session.revisions[0]?.status === 'done' && !a.c.hasUnsavedChanges());
     const record = a.sessions.get(a.store.getState().session.id)!;
-    a.sessions.save({ ...record, title: record.revisions[0].ask, titleVersion: undefined }); a.c.dispose();
+    await a.sessions.setTitle(record.id, record, { title: record.revisions[0].ask, titleVersion: undefined }); a.c.dispose();
     let resolve!: (value: Response) => void;
     const pending = new Promise<Response>(done => { resolve = done; });
     const b = setup({ sessions: a.sessions, title: () => pending }); await b.c.boot();
-    if (scenario === 'edited') b.sessions.save({ ...b.sessions.get(record.id)!, memory: { ...record.memory, requirements: ['New confirmed constraint'] }, updatedAt: record.updatedAt + 100 });
-    if (scenario === 'deleted') b.sessions.remove(record.id);
+    await until(() => b.requests.some(request => request.url === '/api/session-title'));
+    const current = b.sessions.open(record.id)!;
+    if (scenario === 'edited') await b.sessions.save({ ...current.record, memory: { ...record.memory, requirements: ['New confirmed constraint'] }, updatedAt: record.updatedAt + 100 }, current.version);
+    if (scenario === 'deleted') await b.sessions.remove(record.id, current.version);
     if (scenario === 'disposed') b.c.dispose();
     resolve(json({ title: 'Inventory planning', titleVersion: 1 }));
     await new Promise(done => setImmediate(done));
@@ -246,62 +247,11 @@ test('legacy title completion merges newer edits, never resurrects a deleted ses
   }
 });
 
-test('pricing resumes its own conversation and preserves the last estimate and answer through a failure', async () => {
-  let fail = false;
-  const a = setup({ pricing: (req) => fail ? json({ code: 'service-error', message: 'Try again.' }, 503) : pricingReply(req) });
-  await a.c.boot();
-  a.c.submit('Design our shop');
-  await until(() => a.store.getState().session.revisions[0]?.status === 'done');
-  const design = a.store.getState().session.memory;
-  a.c.setPricingOpen(true);
-  assert.ok(!a.requests.some(r => r.url === '/api/pricing'), 'the opening question is local');
-  const before = a.store.getState().session.pricing!;
-  assert.equal(before.designKey, pricingDesignKey(design));
-  fail = true;
-  const answer = 'We have four existing ECS instances and 3 TB of data.';
-  assert.equal(a.c.sendPricing(answer), 'started');
-  assert.equal(a.c.sendPricing(answer), 'busy');
-  await until(() => a.store.getState().pricingStatus === 'failed');
-  assert.equal(a.store.getState().session.pricing, before);
-  const restored = setup({ sessions: a.sessions, resumeId: a.store.getState().session.id, pricing: pricingReply });
-  await restored.c.boot();
-  assert.equal(restored.store.getState().session.pricingOpen, true);
-  assert.equal(restored.store.getState().session.pricingPending, answer);
-  assert.ok(!restored.requests.some(r => r.url === '/api/pricing'));
-  restored.c.sendPricing(answer);
-  await until(() => restored.store.getState().session.pricing?.messages.length === 3);
-  assert.deepEqual(restored.requests.find(r => r.url === '/api/pricing')?.body,
-    { sessionId: a.store.getState().session.id, lang: 'en', ask: answer, memory: design, pricing: before });
-  assert.equal(restored.store.getState().session.pricingPending, undefined);
-  assert.deepEqual(restored.store.getState().session.memory, design);
-  a.c.dispose();
-  restored.c.dispose();
-});
-
-test('closing pricing aborts a pending turn and a late reply cannot replace another session', async () => {
-  let finish!: () => void;
-  const a = setup({ pricing: (req) => new Promise<Response>(resolve => { finish = () => resolve(pricingReply(req)); }) });
-  await a.c.boot();
-  a.c.submit('Draw');
-  await until(() => a.store.getState().session.revisions[0]?.status === 'done');
-  const firstId = a.store.getState().session.id;
-  a.c.setPricingOpen(true);
-  a.c.sendPricing('Price five instances.');
-  a.c.setPricingOpen(false);
-  assert.ok(a.sessions.get(firstId)?.pricingPending);
-  a.c.newSession();
-  finish();
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(a.store.getState().session.pricing, undefined);
-  assert.equal(a.sessions.get(firstId)?.pricing?.messages.length, 1, 'only the local opening question');
-  a.c.dispose();
-});
-
 async function until(f: () => boolean, ms = 3000): Promise<void> {
   const t0 = Date.now();
   while (!f()) {
     if (Date.now() - t0 > ms) throw new Error('timed out');
-    await new Promise((r) => setTimeout(r, 5));
+    await new Promise(r => setTimeout(r, 5));
   }
 }
 
@@ -327,7 +277,7 @@ test('submit streams the reply into the store, commits, and saves the session', 
   assert.equal(t.store.getState().view, 'working');
   assert.equal(t.store.getState().ui.handoff, true);
   assert.equal(t.c.submit('again'), 'busy');
-  await until(() => t.store.getState().session.revisions[0]?.status === 'done');
+  await until(() => t.store.getState().session.revisions[0]?.status === 'done' && !t.c.hasUnsavedChanges());
   t.flushTimers();
   const s = t.store.getState();
   assert.equal(s.work, null);
@@ -362,7 +312,7 @@ test('a dropped stream becomes a recoverable error, and Try again sends the same
   assert.equal(rev.error?.client, true);
   assert.equal(t.store.getState().turn.phase, 'error');
   t.c.retry();
-  await until(() => t.store.getState().session.revisions[0]?.status === 'done');
+  await until(() => t.store.getState().session.revisions[0]?.status === 'done' && !t.c.hasUnsavedChanges());
   assert.equal(t.store.getState().session.revisions.length, 1);
   assert.equal(t.store.getState().session.revisions[0].ask, 'We run an online store');
 });
@@ -404,7 +354,7 @@ test('new session and open session switch cleanly; opening restores the record',
   const t = setup();
   await t.c.boot();
   t.c.submit('We run an online store');
-  await until(() => t.store.getState().session.revisions[0]?.status === 'done');
+  await until(() => t.store.getState().session.revisions[0]?.status === 'done' && !t.c.hasUnsavedChanges());
   const id = t.store.getState().session.id;
   t.c.newSession();
   assert.equal(t.store.getState().view, 'landing');
@@ -422,7 +372,7 @@ test('a refresh reopens the session the tab was showing; a new tab, an unsaved i
   const a = setup();
   await a.c.boot();
   a.c.submit('We run an online store');
-  await until(() => a.store.getState().session.revisions[0]?.status === 'done');
+  await until(() => a.store.getState().session.revisions[0]?.status === 'done' && !a.c.hasUnsavedChanges());
   const id = a.store.getState().session.id;
   assert.ok(a.sessions.get(id), 'the commit saved the session');
   const back = setup({ sessions: a.sessions, resumeId: id });
@@ -443,7 +393,7 @@ test('a refresh reopens the session the tab was showing; a new tab, an unsaved i
 
 const fatalResponse = (status: number, code: string, message: string): Response => json({ type: 'fatal', code, message, retryable: false }, status);
 
-test('boot reads /api/me into the store; the local server has no such route and leaves no account', async () => {
+test('boot reads /api/me into the store; the local server confirms local operation without an account', async () => {
   const hosted = setup({ hosted: true, me: ME });
   await hosted.c.boot();
   await until(() => hosted.store.getState().account !== null);
@@ -459,7 +409,7 @@ test('boot reads /api/me into the store; the local server has no such route and 
 test('the usage count is read again after a turn, and a failed read keeps the last account', async () => {
   let used = 3;
   let down = false;
-  const t = setup({ hosted: true, me: () => (down ? null : { ...ME, turnsToday: used }) });
+  const t = setup({ hosted: true, me: () => (down ? undefined : { ...ME, turnsToday: used }) });
   await t.c.boot();
   await until(() => t.store.getState().account !== null);
   assert.equal(t.store.getState().account?.turnsToday, 3);
@@ -490,12 +440,12 @@ test('after sign-in the kept ask comes back as the draft', async () => {
 });
 
 test('a discovery brief interrupted by sign-in returns to the workflow composer', async () => {
-  const first = setup({ hosted: true, turn: () => fatalResponse(401, 'signed-out', 'Session ended') });
+  const first = setup({ hosted: true, me: ME, turn: () => fatalResponse(401, 'signed-out', 'Session ended') });
   await first.c.boot();
   const text = 'Help our agents find the return policy.';
   first.c.submit(text, { mode: 'workflow' });
   await until(() => first.left.length > 0);
-  const returned = setup({ hosted: true, keptAsk: first.kept[0] });
+  const returned = setup({ hosted: true, me: ME, keptAsk: first.kept[0] });
   await returned.c.boot();
   assert.equal(returned.store.getState().ui.composerDraft?.text, text);
   assert.equal(returned.store.getState().session.mode, 'workflow');
@@ -559,7 +509,7 @@ test('retry sends the captured workflow mode after the active mode changes and r
   await until(() => t.store.getState().session.revisions[0]?.status === 'failed');
   t.c.setMode('cloud');
   t.c.retry();
-  await until(() => t.store.getState().session.revisions[0]?.status === 'done');
+  await until(() => t.store.getState().session.revisions[0]?.status === 'done' && !t.c.hasUnsavedChanges());
   const requests = t.requests.filter((r) => r.url.endsWith('/api/turn'));
   assert.deepEqual(requests.map((r) => (r.body as { mode: string }).mode), ['workflow', 'workflow']);
   assert.equal(t.store.getState().session.revisions[0].mode, 'workflow');
@@ -576,7 +526,7 @@ test('ordinary requests explicitly default to cloud', async () => {
   const t = setup();
   await t.c.boot();
   t.c.submit('Draw a backend');
-  await until(() => t.store.getState().session.revisions[0]?.status === 'done');
+  await until(() => t.store.getState().session.revisions[0]?.status === 'done' && !t.c.hasUnsavedChanges());
   assert.equal((t.requests.find((r) => r.url.endsWith('/api/turn'))!.body as { mode: string }).mode, 'cloud');
   t.c.dispose();
 });
@@ -606,9 +556,146 @@ test('workflow setting actions save through the existing persistence path', asyn
   assert.equal(c.submit('Draw workflow'), 'started');
   await until(() => !store.getState().work);
   c.setWorkflowSettings({ region: 'ap-southeast-1', approvalOff: ['pay'] });
-  c.setWorkflowEstimate({ runsPerMonth: 123, steps: { a: { inTokens: 15 } } });
   const id = store.getState().session.id;
+  await until(() => !c.hasUnsavedChanges());
   assert.deepEqual(sessions.get(id)?.memory.workflowSettings, { region: 'ap-southeast-1', approvalOff: ['pay'] });
-  assert.equal(sessions.get(id)?.memory.estimate?.runsPerMonth, 123);
   c.dispose();
 });
+
+test('account verification blocks history and pending ask access before startup and on account switch', async () => {
+  const storage = memStorage();
+  const stores = (scope: string) => createSessionStore(storage, scope);
+  let unlock!: (me: unknown) => void;
+  let account: unknown = new Promise(resolve => { unlock = resolve; });
+  const owner = 'account:' + ME.id;
+  const drafts = new Map([[owner, { text: 'The original owner’s interrupted prompt' }]]);
+  const first = setup({ hosted: true, me: ME, stores });
+  await first.c.boot();
+  first.c.submit('Draw a design for this account');
+  await until(() => first.store.getState().session.revisions[0]?.status === 'done' && !first.c.hasUnsavedChanges());
+  const id = first.store.getState().session.id;
+  const other = setup({ hosted: true, me: () => account, stores, drafts, resumeId: id });
+  const boot = other.c.boot();
+  assert.deepEqual(other.store.getState().sessions, []);
+  assert.equal(other.store.getState().ui.composerDraft, null);
+  unlock({ ...ME, id: 'other', email: 'other@example.com' });
+  await boot;
+  assert.deepEqual(other.store.getState().sessions, []);
+  assert.equal(other.store.getState().view, 'landing');
+  assert.equal(other.store.getState().ui.composerDraft, null);
+  assert.equal(drafts.has(owner), true);
+  const restored = setup({ hosted: true, me: () => account, stores, drafts, resumeId: id });
+  account = ME;
+  await restored.c.boot();
+  assert.equal(restored.store.getState().session.id, id);
+  assert.ok(restored.store.getState().ui.composerDraft?.text);
+  account = { ...ME, id: 'other' };
+  await restored.c.loadAccount();
+  assert.deepEqual(restored.store.getState().sessions, []);
+  assert.equal(restored.store.getState().view, 'landing');
+  assert.equal(restored.store.getState().ui.composerDraft, null);
+});
+
+test('a stale tab keeps its unsaved edit available and signals a conflict', async () => {
+  const a = setup();
+  await a.c.boot();
+  a.c.submit('Draw a workflow', { mode: 'workflow' });
+  await until(() => a.store.getState().session.revisions[0]?.status === 'done' && !a.c.hasUnsavedChanges());
+  const id = a.store.getState().session.id;
+  const b = setup({ sessions: a.sessions, resumeId: id });
+  await b.c.boot();
+  a.c.setWorkflowSettings({ region: 'ap-southeast-1' });
+  await until(() => !a.c.hasUnsavedChanges());
+  b.c.setWorkflowSettings({ region: 'ap-northeast-1' });
+  await until(() => b.store.getState().storageIssue === 'conflict');
+  assert.equal(a.sessions.get(id)?.memory.workflowSettings?.region, 'ap-southeast-1');
+  assert.equal(b.c.hasUnsavedChanges(), true);
+  b.c.newSession();
+  b.c.openSession(id);
+  assert.equal(b.store.getState().session.memory.workflowSettings?.region, 'ap-northeast-1');
+});
+
+test('scanning titles does not load the collection separately for each record', async () => {
+  const backing = memStorage();
+  let reads = 0;
+  const sessions = createSessionStore({ ...backing, getItem(key) { reads++; return backing.getItem(key); } });
+  const writer = setup({ sessions });
+  await writer.c.boot();
+  writer.c.submit('Plan a design');
+  await until(() => writer.store.getState().session.revisions[0]?.status === 'done' && !writer.c.hasUnsavedChanges());
+  const record = writer.store.getState().session;
+  for (let i = 0; i < 20; i++) await sessions.save({ ...record, id: 'candidate-' + i, titleVersion: 1 });
+  reads = 0;
+  const reader = setup({ sessions, resumeId: 'candidate-0' });
+  await reader.c.boot();
+  assert.ok(reads <= 4);
+});
+
+test('an already open hosted tab blocks actions while identity is pending or the account endpoint fails', async () => {
+  let me: unknown = ME;
+  const backing = memStorage();
+  const stores = (scope: string) => createSessionStore(backing, scope);
+  const tab = setup({ hosted: true, me: () => me, stores });
+  await tab.c.boot();
+  tab.c.submit('Private starting design');
+  await until(() => tab.store.getState().sessions.length === 1);
+  let complete!: (result: unknown) => void;
+  me = new Promise(resolve => { complete = resolve; });
+  const checking = tab.c.revalidateAccount();
+  assert.equal(tab.store.getState().identityGuard, 'checking');
+  assert.equal(tab.c.submit('This must not be sent'), 'offline');
+  complete(undefined);
+  await checking;
+  assert.equal(tab.store.getState().identityGuard, 'unavailable');
+  assert.equal(tab.c.submit('This must not be sent either'), 'offline');
+  assert.equal(tab.requests.filter(request => request.url === '/api/turn').length, 1);
+  me = { ...ME, id: 'other' };
+  await tab.c.revalidateAccount();
+  assert.equal(tab.store.getState().identityGuard, undefined);
+  assert.equal(tab.store.getState().view, 'landing');
+  assert.deepEqual(tab.store.getState().sessions, []);
+});
+
+for (const issue of ['conflict', 'unavailable'] as const) {
+  test('an unsaved copy stays with its owner across page boots after ' + issue, async () => {
+    const owner = 'account:' + ME.id;
+    const backing = memStorage();
+    let full = false;
+    const stores = (scope: string) => createSessionStore({ ...backing, setItem(key, value) {
+      if (full && key === owner) throw new DOMException('quota', 'QuotaExceededError');
+      backing.setItem(key, value);
+    } }, scope);
+    const tabCopies = new Map<string, TabSessionCopy[]>();
+    const resumes = new Map<string, string>();
+    let me = ME;
+    const tab = setup({ hosted: true, me: () => me, stores, resumes, tabCopies });
+    await tab.c.boot();
+    tab.c.submit('Design for A');
+    await until(() => tab.store.getState().sessions.length === 1);
+    const id = tab.store.getState().session.id;
+    if (issue === 'conflict') {
+      const active = stores(owner).open(id)!;
+      await stores(owner).save({ ...active.record, updatedAt: active.record.updatedAt + 1 }, active.version);
+    } else {
+      full = true;
+    }
+    tab.c.setWorkflowSettings({ region: 'ap-northeast-1' });
+    await until(() => tab.store.getState().storageIssue === issue);
+    assert.equal(tabCopies.get(owner)?.[0]?.record.memory.workflowSettings?.region, 'ap-northeast-1');
+    assert.equal(tab.c.unsavedBackup()?.id, id);
+    me = { ...ME, id: 'other' };
+    await tab.c.revalidateAccount();
+    assert.deepEqual(tab.store.getState().sessions, []);
+    assert.equal(tab.c.unsavedBackup(), null);
+    assert.equal(tab.store.getState().storageIssue, null);
+    assert.equal(tabCopies.get('account:other'), undefined);
+    tab.c.dispose();
+
+    const restored = setup({ hosted: true, me: ME, stores, resumes, tabCopies });
+    await restored.c.boot();
+    assert.equal(restored.store.getState().session.id, id);
+    assert.equal(restored.store.getState().storageIssue, issue);
+    assert.equal(restored.store.getState().session.memory.workflowSettings?.region, 'ap-northeast-1');
+    assert.notEqual(stores(owner).get(id)?.memory.workflowSettings?.region, 'ap-northeast-1');
+  });
+}

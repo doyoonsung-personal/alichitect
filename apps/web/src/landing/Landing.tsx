@@ -21,14 +21,7 @@ import examples from './examples.json' with { type: 'json' };
 import type { AppState } from '../store/types.ts';
 import type { Lang } from '../i18n/t.ts';
 
-interface Example {
-  id: string;
-  tag: string;
-  en: string;
-  ko: string;
-  zh: string;
-  ja: string;
-}
+type Example = { exampleId: string; tag: string } & Record<Lang, string>;
 
 const selConn = (s: AppState) => s.conn;
 const selHandoff = (s: AppState) => s.ui.handoff;
@@ -68,13 +61,18 @@ export function Landing(): ReactElement {
     c.draftTaken();
   }, [draft, draftSeq, c]);
 
-  // grows from 136 to 280 px with its content, then scrolls inside
+  // A translated placeholder can change height even when the draft is still empty.
   useLayoutEffect(() => {
     const ta = box.current;
     if (!ta) return;
-    ta.style.height = 'auto';
-    ta.style.height = `${Math.min(Math.max(ta.scrollHeight, 88), 232)}px`;
-  }, [text, discovering]);
+    const fit = () => {
+      ta.style.height = 'auto';
+      ta.style.height = Math.min(Math.max(ta.scrollHeight, 88), 232) + 'px';
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [text, discovering, lang, mode]);
 
   // the offline notice goes away when the service answers
   useEffect(() => {
@@ -209,7 +207,7 @@ export function Landing(): ReactElement {
                 tag={(key) => t(key as never)}
                 onPick={(ex, brief) => {
                   setText(brief);
-                  setExampleId(ex.id);
+                  setExampleId(ex.exampleId);
                   setNotice(null);
                   requestAnimationFrame(() => {
                     const ta = box.current;
@@ -243,7 +241,7 @@ function ExampleList(p: { examples: Example[]; lang: Lang; useLabel: string; tag
       {p.examples.map((ex) => {
         const brief = ex[p.lang];
         return (
-          <li key={ex.id}>
+          <li key={ex.exampleId}>
             <button type="button" className="example" lang={p.lang} aria-label={`${p.useLabel}: ${brief}`} onClick={() => p.onPick(ex, brief)}>
               <span className="example__tag">{p.tag(ex.tag)}</span>
               <span className="example__brief">{brief}</span>

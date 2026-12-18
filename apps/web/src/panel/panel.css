@@ -112,7 +112,6 @@
 .pp-c-where { width: clamp(104px, 13%, 150px); }
 .pp-c-notes { width: clamp(168px, 22%, 260px); }
 .pp-c-fit { width: 116px; }
-.pp-c-price { width: clamp(168px, 22%, 260px); }
 .pp-c-rev { width: 68px; }
 .pp-c-act { width: 72px; }
 
@@ -170,8 +169,7 @@
 :root:lang(ko) .pp-row > *, :root:lang(zh) .pp-row > *, :root:lang(ja) .pp-row > * { line-height: calc(1em * 1.5); }
 
 .pp-cell-where { color: var(--ink-3); overflow-wrap: anywhere; }
-.pp-cell-notes, .pp-cell-price { color: var(--ink-3); }
-.pp-cell-price .pp-muted { color: var(--ink-3); }
+.pp-cell-notes { color: var(--ink-3); }
 .pp-cell-fit { vertical-align: top; }
 
 /* notes */

@@ -12,6 +12,7 @@
 // cost, all users together, is under CLAUDE_BUDGET_USD_PER_DAY (checked lazily, right before the backup would run;
 // db.rescueUsage). Each backup call is booked as it ends (db.bookRescue), and a rescued turn counts 2 against TURNS_PER_DAY.
 // A cap that blocks a rescue behaves as no backup configured, with its own message (fatal backup-limit).
+import { SESSION_REQUEST_BYTES } from '../../../packages/core/src/session-transport.ts';
 import type { Env, ExecutionContextLike } from './env.ts';
 import { claudeBudgetUsdPerDay, dailyTurnLimit, proposalDeadlineMs, rescuesPerDay } from './env.ts';
 import type { Catalog, ServerEvent } from '../../../packages/core/src/types.ts';
@@ -37,7 +38,7 @@ import type { UserRow } from './db.ts';
 import { json, readBodyLimited } from './http.ts';
 import { t } from './pages/i18n.ts';
 
-export const MAX_BODY_BYTES = 512 * 1024;
+export const MAX_BODY_BYTES = SESSION_REQUEST_BYTES;
 const JSON_RE = /^application\/json\s*(;.*)?$/i;
 const DEFAULT_DEADLINE_MS = 240_000;
 
@@ -186,7 +187,7 @@ export async function handleTurn(request: Request, env: Env, ctx: ExecutionConte
     return reject(400, checked.code, checked.message);
   }
   const turnReq = checked.value;
-  const lang = langOf(turnReq.ask);
+  const lang = langOf(turnReq.ask, turnReq.lang);
   const apiKey = env.DASHSCOPE_API_KEY?.trim();
   if (!apiKey) {
     logReject(503, 'no-key');

@@ -1,9 +1,8 @@
 import type { ProposalAudience, ProposalDraft, SessionMemory, TurnMode } from '../../../packages/core/src/types.ts';
-import type { PricingSession } from '../../../packages/core/src/solution-pricing.ts';
 
 export interface PdfDesign {
-  designId: string; revision: number; updatedAt: number; title: string; summary: string;
-  mode: TurnMode; memory: SessionMemory; pricing?: PricingSession;
+  designId: string; revision: number; updatedAt: number; summary: string;
+  mode: TurnMode; memory: SessionMemory;
 }
 export interface PdfOptions {
   title?: string; customer?: string; lang: ProposalDraft['lang']; draft?: ProposalDraft;

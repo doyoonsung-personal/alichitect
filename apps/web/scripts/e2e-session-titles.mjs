@@ -1,11 +1,12 @@
 // Run against the Vite development server. The architecture response is mocked; layout and persistence use the real SPA.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
 
 const url = process.argv[2] ?? 'http://127.0.0.1:5174';
-const output = fileURLToPath(new URL('../../../tmp/pdfs/workflow-tiles/', import.meta.url));
+const output = resolve(process.argv[3] ?? tmpdir(), 'alichitect-session-titles');
 mkdirSync(output, { recursive: true });
 const chrome = ['C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', process.env.CHROME_PATH].find(p => p && existsSync(p));
@@ -24,6 +25,7 @@ try {
   await page.setRequestInterception(true);
   page.on('request', request => {
     const path = new URL(request.url()).pathname;
+    if (path === '/api/me') return request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ local: true }) });
     if (path === '/api/health') return request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(health) });
     if (path === '/api/turn') {
       requests.push(JSON.parse(request.postData()));
@@ -39,7 +41,7 @@ try {
   await page.goto(url, { waitUntil: 'networkidle0' });
   const ask = '여러 지역의 매장에서 판매와 재고를 분석해 재배치 및 발주를 제안하고 담당자 승인 후 실행하고 싶습니다.';
   await page.evaluate(text => window.__ab.controller.submit(text), ask);
-  await page.waitForFunction(() => window.__ab.store.getState().session.revisions[0]?.status === 'done');
+  await page.waitForFunction(() => window.__ab.store.getState().session.revisions[0]?.status === 'done' && !window.__ab.controller.hasUnsavedChanges());
   const saved = await page.evaluate(() => ({ title: window.__ab.store.getState().session.title,
     ask: window.__ab.store.getState().session.revisions[0].ask,
     stored: JSON.parse(localStorage.getItem('ab.sessions.v1')).sessions[0].title }));

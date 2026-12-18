@@ -146,7 +146,7 @@ export function Panel(p: PanelProps): ReactElement {
                 <col className="pp-c-product" />
                 <col className="pp-c-why" />
                 {solution ? <col className="pp-c-fit" /> : <col className="pp-c-where" />}
-                {solution ? <col className="pp-c-price" /> : <col className="pp-c-notes" />}
+                <col className="pp-c-notes" />
                 <col className="pp-c-rev" />
                 <col className="pp-c-act" />
               </colgroup>
@@ -155,7 +155,7 @@ export function Panel(p: PanelProps): ReactElement {
                   <th scope="col">{t('panel.col.product')}</th>
                   <th scope="col">{t('panel.col.why')}</th>
                   <th scope="col">{solution ? t('panel.col.fit') : t('panel.col.where')}</th>
-                  <th scope="col">{solution ? t('panel.col.price') : t('panel.col.notes')}</th>
+                  <th scope="col">{t('panel.col.notes')}</th>
                   <th scope="col" className="pp-th-rev">{t('panel.col.rev')}</th>
                   <th scope="col"><span className="visually-hidden">{t('panel.title')}</span></th>
                 </tr>
@@ -247,7 +247,6 @@ function ProductRow({ row, solution, p, lit, buildingRev, hover, show, fresh, or
             {row.label ? <span className="pp-prod__label">{row.label}</span> : null}
           </span>
         </span>
-        {solution ? <Notes row={row} p={p} compact /> : null}
       </th>
       <td className={row.whyIsCatalog ? 'pp-why pp-why--catalog' : 'pp-why'}>
         <span className="pp-why__text">{row.why}</span>
@@ -255,9 +254,7 @@ function ProductRow({ row, solution, p, lit, buildingRev, hover, show, fresh, or
       {solution ? (
         <>
           <td className="pp-cell-fit">{row.fit ? <FitChip fit={row.fit} t={t} /> : null}</td>
-          <td className="pp-cell-price">
-            {row.price ? <span>{t('rec.priceAsOf', { summary: row.price.summary, date: row.price.asOf })}</span> : <span className="pp-muted">{t('rec.noPrice')}</span>}
-          </td>
+          <td className="pp-cell-notes"><Notes row={row} p={p} compact /></td>
         </>
       ) : (
         <>
@@ -300,8 +297,7 @@ function FitChip({ fit, t }: { fit: 'primary' | 'complement'; t: PanelProps['t']
 
 function Notes({ row, p, compact }: { row: PanelRow; p: PanelProps; compact?: boolean }): ReactElement | null {
   const { t } = p;
-  const priced = !compact && row.price && row.kind !== 'rec';
-  if (!row.flags.length && !row.note && !priced) return null;
+  if (!row.flags.length && !row.note) return null;
   return (
     <span className="pp-notes" data-compact={compact || undefined}>
       {row.flags.map((f) => (
@@ -311,7 +307,6 @@ function Notes({ row, p, compact }: { row: PanelRow; p: PanelProps; compact?: bo
         </span>
       ))}
       {row.note ? <span className="pp-note">{row.note}</span> : null}
-      {priced ? <span className="pp-note">{t('rec.priceAsOf', { summary: row.price!.summary, date: row.price!.asOf })}</span> : null}
     </span>
   );
 }

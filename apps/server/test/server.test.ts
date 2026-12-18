@@ -103,6 +103,19 @@ test('A D5: local turn and proposal accept a UTF-8 BOM like the Worker decoder',
     }
   } finally { await srv.close(); }
 });
+test('the local account endpoint identifies local mode and retired pricing returns 404', async () => {
+  const { srv, base } = await start();
+  try {
+    const account = await fetch(base + '/api/me', { headers: { Origin: ORIGIN } });
+    assert.equal(account.status, 200);
+    assert.equal(account.headers.get('Cache-Control'), 'no-store');
+    assert.deepEqual(await account.json(), { local: true });
+    const pricing = await fetch(base + '/api/pricing', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+    });
+    assert.equal(pricing.status, 404);
+  } finally { await srv.close(); }
+});
 const hang: Handler = (c) => new Promise((_, rej) => c.signal.addEventListener('abort', () => rej(abortError()), { once: true }));
 
 const DIAGRAM = [
@@ -381,7 +394,7 @@ describe('fatal', () => {
       const evs = await events(await post(base, turnBody({ ask: '请画一个网站架构' })));
       const last = evs.at(-1)!;
       assert.deepEqual([last.type, last.code, last.retryable], ['fatal', 'content-filtered', false]);
-      assert.equal(last.message, '模型服务商的内容过滤拒绝了此请求。请换个说法重试。您的图表未更改。');
+      assert.equal(last.message, '模型服务商的内容过滤拒绝了此请求。请换个说法重试。您的架构图未更改。');
       assert.ok(!evs.some((e) => e.type === 'commit'));
       assert.equal(up.calls.length, 1);
     } finally {

@@ -192,9 +192,12 @@ test('--ink-disabled (2.6:1 on white, 3.1:1 on dark) is only ever the colour of 
   assert.deepEqual(stray.map((r) => `${r.file}: ${r.selector}`), [], 'a link or label in --ink-disabled fails 4.5:1; use --ink-3');
 });
 
-test('a chosen segment or pressed button is told apart by a 3:1 rule, not by a soft fill alone (WCAG 1.4.11)', () => {
+test('pressed buttons have a 3:1 rule and the selected menu option has a check mark (WCAG 1.4.11)', () => {
   const pressed = rules().filter((r) => /\[aria-pressed="true"\]/.test(r.selector) && /background:\s*var\(--action-soft/.test(r.body));
-  assert.ok(pressed.length >= 3, 'the segmented control, the replay speed and the ghost toggle');
+  for (const selector of ['.rb__speed-btn', '.btn--ghost']) {
+    assert.ok(pressed.some(rule => rule.selector.includes(selector)), selector);
+  }
+  assert.ok(rules().some(r => r.selector === '.menu__item[aria-checked="true"] .menu__check' && /visibility:\s*visible/.test(r.body)));
   const soft = pressed.filter((r) => !/box-shadow:\s*inset 0 -2px 0 var\(--action\)/.test(r.body));
   assert.deepEqual(soft.map((r) => `${r.file}: ${r.selector}`), []);
   // the rule itself clears 3:1 on both sheets and on the soft fills in both themes

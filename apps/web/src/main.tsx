@@ -6,16 +6,17 @@ import './styles/base.css';
 import './styles/shell.css';
 import './styles/landing.css';
 import { App } from './app/App.tsx';
-import { createController, type PendingAsk } from './app/controller.ts';
+import { createController, type PendingAsk, type TabSessionCopy } from './app/controller.ts';
 import { catalog } from './catalog/catalog.ts';
 import { langFromTag, isLang, t } from './i18n/t.ts';
+import { accountPage } from './stream/account.ts';
 import { importAgentDesign } from './app/agent-design.ts';
 import type { Lang } from './i18n/t.ts';
 import { loadFixture } from './replay/registry.ts';
 import { TOOLS } from './app/tools.ts';
 import { createInitialState } from './store/reducer.ts';
 import { AppProvider } from './store/react.tsx';
-import { createSessionStore } from './store/sessions.ts';
+import { createSessionStore, reviveSession, sessionStorageKey } from './store/sessions.ts';
 import { createStore } from './store/store.ts';
 
 const LANG_KEY = 'ab.lang';
@@ -34,46 +35,86 @@ function setLanguage(lang: Lang): void {
   document.documentElement.lang = lang;
   try {
     localStorage.setItem(LANG_KEY, lang);
+    const address = new URL(location.href);
+    if (address.searchParams.has('lang') && address.searchParams.get('lang') !== lang) {
+      address.searchParams.set('lang', lang);
+      history.replaceState(history.state, '', address);
+    }
   } catch {
     /* the choice just does not persist */
   }
 }
 
-// The session this tab shows is remembered in sessionStorage, so a refresh returns to it and a new tab starts fresh.
-const TAB_KEY = 'ab.tab.session';
-function tabSession(): string | null {
-  try {
-    return sessionStorage.getItem(TAB_KEY);
-  } catch {
-    return null;
-  }
-}
 const designId = new URLSearchParams(location.search).get('design');
-const resumeId = designId !== null || (TOOLS && new URLSearchParams(location.search).has('replay')) ? null : tabSession();
+const tabKey = (scope: string) => 'ab.tab.session.' + encodeURIComponent(scope);
+const askKey = (scope: string) => 'ab.pending.ask.' + encodeURIComponent(scope);
 
-// The ask of a turn that the end of the session cut off, kept in this tab across the trip to /login.
-const ASK_KEY = 'ab.pending.ask';
-const ASK_MODE_KEY = 'ab.pending.ask.mode';
-function keepAsk(ask: PendingAsk): void {
+function tabSession(scope: string): string | null {
+  if (designId !== null) return null;
   try {
-    sessionStorage.setItem(ASK_KEY, Array.from(ask.text).slice(0, 20000).join(''));
-    if (ask.mode) sessionStorage.setItem(ASK_MODE_KEY, ask.mode);
-    else sessionStorage.removeItem(ASK_MODE_KEY);
-  } catch {
-    /* storage unavailable: the ask is lost, the diagram is not */
-  }
-}
-function takeAsk(): PendingAsk | null {
-  try {
-    const text = sessionStorage.getItem(ASK_KEY);
-    const mode = sessionStorage.getItem(ASK_MODE_KEY);
-    sessionStorage.removeItem(ASK_KEY);
-    sessionStorage.removeItem(ASK_MODE_KEY);
-    return text ? { text, mode: mode === 'workflow' || mode === 'cloud' ? mode : undefined } : null;
+    return sessionStorage.getItem(tabKey(scope));
   } catch {
     return null;
   }
 }
+
+function rememberSession(scope: string, id: string | null): void {
+  try {
+    if (id === null) sessionStorage.removeItem(tabKey(scope));
+    else sessionStorage.setItem(tabKey(scope), id);
+  } catch {
+    /* The session remains in history when tab storage is unavailable. */
+  }
+}
+
+function keepAsk(scope: string, ask: PendingAsk): void {
+  try {
+    sessionStorage.setItem(askKey(scope), JSON.stringify({ text: Array.from(ask.text).slice(0, 20000).join(''), mode: ask.mode }));
+  } catch {
+    /* An interrupted draft cannot survive navigation without tab storage. */
+  }
+}
+
+function takeAsk(scope: string): PendingAsk | null {
+  try {
+    const raw = sessionStorage.getItem(askKey(scope));
+    if (!raw) return null;
+    sessionStorage.removeItem(askKey(scope));
+    const { text, mode } = JSON.parse(raw) ?? {};
+    return typeof text === 'string' && text ? { text, mode: mode === 'workflow' || mode === 'cloud' ? mode : undefined } : null;
+  } catch {
+    return null;
+  }
+}
+
+const unsavedKey = (scope: string) => 'ab.tab.unsaved.' + encodeURIComponent(scope);
+
+function readUnsaved(scope: string): TabSessionCopy[] {
+  try {
+    const items: unknown = JSON.parse(sessionStorage.getItem(unsavedKey(scope)) ?? '[]');
+    if (!Array.isArray(items)) return [];
+    return items.flatMap(item => {
+      const record = item && reviveSession(item.record);
+      if (!record || item.version !== null && typeof item.version !== 'string' ||
+          item.issue !== 'conflict' && item.issue !== 'unavailable') return [];
+      return [{ record, version: item.version, issue: item.issue }];
+    });
+  } catch {
+    return [];
+  }
+}
+
+function writeUnsaved(scope: string, copies: TabSessionCopy[]): boolean {
+  try {
+    if (copies.length) sessionStorage.setItem(unsavedKey(scope), JSON.stringify(copies));
+    else sessionStorage.removeItem(unsavedKey(scope));
+    return true;
+  } catch {
+    return !copies.length;
+  }
+}
+
+let backedUpAuthNavigation = false;
 
 // One trip to the same Worker page in 15 s. If the Worker sent the page straight back (it should never), the error
 // stays on screen instead of the page looping between /login and the app.
@@ -86,7 +127,8 @@ function leave(to: string): boolean {
   } catch {
     /* no storage: no guard either */
   }
-  location.assign(to);
+  backedUpAuthNavigation = true;
+  location.assign(accountPage(to, store.getState().lang));
   return true;
 }
 
@@ -94,19 +136,19 @@ function leave(to: string): boolean {
 function signOut(url: string): void {
   const f = document.createElement('form');
   f.method = 'post';
-  f.action = url;
+  f.action = accountPage(url, store.getState().lang);
   f.hidden = true;
   document.body.appendChild(f);
+  backedUpAuthNavigation = true;
   f.submit();
 }
 
 const lang = storedLang();
 document.documentElement.lang = lang;
 
-const sessions = createSessionStore();
-const store = createStore(catalog, createInitialState({ lang, sessions: sessions.list(), id: crypto.randomUUID(), now: Date.now() }));
+const store = createStore(catalog, createInitialState({ lang, sessions: [], id: crypto.randomUUID(), now: Date.now() }));
 const controller = createController(store, {
-  sessions,
+  sessions: (scope) => createSessionStore(undefined, sessionStorageKey(scope)),
   now: () => Date.now(),
   setTimeout: (fn, ms) => window.setTimeout(fn, ms),
   clearTimeout: (h) => window.clearTimeout(h as number),
@@ -114,7 +156,10 @@ const controller = createController(store, {
   loadFixture,
   search: location.search,
   setLanguage,
-  resumeId,
+  resume: tabSession,
+  rememberSession,
+  readUnsaved,
+  writeUnsaved,
   leave,
   path: () => location.pathname + location.search,
   keepAsk,
@@ -122,15 +167,22 @@ const controller = createController(store, {
   signOut,
 });
 
-store.subscribe(() => {
-  const s = store.getState();
-  if (s.replay) return;
-  try {
-    if (s.view === 'working' && s.session.revisions.length > 0) sessionStorage.setItem(TAB_KEY, s.session.id);
-    else if (s.view === 'landing') sessionStorage.removeItem(TAB_KEY);
-  } catch {
-    /* storage unavailable: a refresh starts on the landing */
+window.addEventListener('storage', (event) => {
+  if (event.key === null || event.key === sessionStorageKey('local') || event.key.startsWith('ab.sessions.v2.')) {
+    controller.refreshSessions();
   }
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void controller.revalidateAccount();
+});
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) {
+    backedUpAuthNavigation = false;
+    void controller.revalidateAccount();
+  }
+});
+window.addEventListener('beforeunload', (event) => {
+  if (!backedUpAuthNavigation && controller.hasUnsavedChanges()) event.preventDefault();
 });
 
 // handles for headless checks and the builders' screenshots: window.__ab.store.getState(), window.__ab.controller.startReplay('ha').
@@ -141,10 +193,14 @@ async function start(): Promise<void> {
   const root = createRoot(document.getElementById('root')!);
   if (designId !== null) {
     try {
-      const record = await importAgentDesign(designId, store.getState().session, lang);
+      await controller.boot();
+      const { account, session, lang } = store.getState();
+      if (!account) throw new Error('Account unavailable');
+      const record = await importAgentDesign(designId, session, lang, fetch, account.id);
+      const current = store.getState();
+      if (current.session.id !== session.id) throw new Error('Account changed');
       // Continue in a fresh browser session. Opening the original link always fetches the owner's latest design.
-      store.dispatch({ type: 'session/open', record, now: Date.now() });
-      if (sessions.save(record)) {
+      if (await controller.importSession(record)) {
         const url = new URL(location.href);
         url.searchParams.delete('design');
         history.replaceState(null, '', url);
@@ -161,7 +217,7 @@ async function start(): Promise<void> {
       </AppProvider>
     </StrictMode>,
   );
-  await controller.boot();
+  if (designId === null) await controller.boot();
 }
 
 void start();

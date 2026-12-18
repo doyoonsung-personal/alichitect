@@ -7,7 +7,7 @@ import worker from '../src/index.ts';
 import { changeDesign, getDesign } from '../src/mcp-designs.ts';
 import { turnsToday } from '../src/db.ts';
 import { createMemory } from '../../../packages/core/src/prompt.ts';
-import { pricingDesignKey } from '../../../packages/core/src/solution-pricing.ts';
+import { LANGS } from '../../../packages/core/src/languages.ts';
 import { PROPOSAL_LIMITS } from '../../../packages/core/src/proposal.ts';
 
 const rpc = (method: string, params = {}, token?: string, origin: string | null = null) => req('/mcp', {
@@ -19,7 +19,11 @@ const form = (path: string, cookie: string, values: Record<string, string>, orig
 
 test('MCP writes the handoff from the saved design, charges once, and pins the private download', async t => {
   const assets = new URL('../../web/dist/', import.meta.url);
-  const env = makeEnv({ ASSETS: { fetch: async request => new Response(await readFile(new URL(new URL(request.url).pathname.slice(1), assets))) } });
+  let assetReads = 0;
+  const env = makeEnv({ ASSETS: { fetch: async request => {
+    assetReads++;
+    return new Response(await readFile(new URL(new URL(request.url).pathname.slice(1), assets)));
+  } } });
   const owner = await signIn(env, 'pdf@example.org', { status: 'approved' });
   const peer = await signIn(env, 'other@example.org', { status: 'approved', role: 'admin' });
   const writer = (await issueKey(env.DB, owner.user.id, 'writer', 'write', 30, Date.now()))!;
@@ -28,7 +32,7 @@ test('MCP writes the handoff from the saved design, charges once, and pins the p
   const memory = createMemory();
   memory.graph.nodes.web = { id: 'web', product: 'ecs', label: 'Application', group: null };
   const designId = crypto.randomUUID();
-  const snapshot = JSON.stringify({ title: 'Portal', mode: 'cloud', memory, summary: 'Application tier' });
+  const snapshot = JSON.stringify({ title: 'Private intake marker HR-9482', titleVersion: 1, mode: 'cloud', memory, summary: 'Application tier' });
   const save = (revision: number) => env.DB.prepare("INSERT INTO mcp_revisions(user_id,request_id,fingerprint,design_id,revision,status,snapshot,created_at) VALUES (?,?,?,?,?,'done',?,?)")
     .bind(owner.user.id, 'test-pdf-' + revision, '', designId, revision, snapshot, Date.now()).run();
   await save(1);
@@ -49,6 +53,7 @@ test('MCP writes the handoff from the saved design, charges once, and pins the p
     assert.equal(body.model, 'qwen4-max');
     assert.equal(body.enable_thinking, true);
     assert.equal(body.thinking_budget, PROPOSAL_LIMITS.thinkingBudget);
+    assert.doesNotMatch(JSON.stringify(body.messages), /Private intake marker|HR-9482/);
     assert.ok(JSON.stringify(body.messages).includes(input.narrative.exec));
     assert.ok(JSON.stringify(body.messages).includes(input.narrative.sections[0].points[0].title));
     const delta = { choices: [{ delta: { content: sections.map(s => JSON.stringify(s)).join('\n') + '\n' }, finish_reason: 'stop' }] };
@@ -83,8 +88,11 @@ test('MCP writes the handoff from the saved design, charges once, and pins the p
   assert.equal(attachment.mimeType, 'application/pdf');
   assert.equal(attachment.uri, info.url);
   assert.equal(Buffer.from(attachment.blob, 'base64').subarray(0,5).toString(), '%PDF-');
+  const beforePolling = assetReads;
   const again = (await invoke(writer, input)).result;
+  assert.equal(assetReads, beforePolling, 'a ready metadata poll does not render the PDF');
   assert.equal(again.structuredContent.url, info.url);
+  assert.equal(again.structuredContent.fileName, info.fileName);
   assert.equal(again.content.length, 1);
   await save(2);
   assert.equal((await invoke(writer, input)).result.structuredContent.url, info.url);
@@ -103,7 +111,7 @@ test('MCP writes the handoff from the saved design, charges once, and pins the p
   assert.equal(JSON.parse(saved!.options).draft.exec, authored);
   assert.equal(await turnsToday(env.DB, owner.user.id, Date.now()), 1);
   env.TURNS_PER_DAY = '1';
-  const second = { ...input, revision: 2 };
+  const second = { ...input, title: undefined, revision: 2 };
   const pending = (await invoke(writer, second)).result.structuredContent;
   await worker.scheduled({}, env, ctx);
   await ctx.flush();
@@ -114,8 +122,19 @@ test('MCP writes the handoff from the saved design, charges once, and pins the p
   assert.equal((await invoke(writer, { ...second, retryFailed: true })).result.structuredContent.status, 'preparing');
   await worker.scheduled({}, env, ctx);
   await ctx.flush();
-  assert.equal((await invoke(writer, second)).result.structuredContent.status, 'ready');
+  const untitled = (await invoke(writer, second)).result.structuredContent;
+  assert.equal(untitled.status, 'ready');
+  assert.match(untitled.fileName, /^아키텍처-제안서.*-client\.pdf$/u);
+  assert.doesNotMatch(untitled.fileName, /Private|HR-9482/);
+  const defaultPdf = await call(env, req(new URL(untitled.url).pathname, { cookie: owner.cookie }));
+  assert.equal(defaultPdf.status, 200);
+  const disposition = decodeURIComponent(defaultPdf.headers.get('Content-Disposition') ?? '');
+  assert.ok(disposition.endsWith(untitled.fileName));
+  assert.doesNotMatch(disposition, /Private|HR-9482/);
+  assert.equal(Buffer.from(await defaultPdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
   assert.equal(upstream.mock.callCount(), 2);
+  const defaultInput = upstream.mock.calls[1].arguments[1];
+  assert.match(String(defaultInput?.body), /아키텍처 제안서/u);
   const internal = { ...second, audience: 'alibaba' };
   const internalPending = (await invoke(writer, internal)).result.structuredContent;
   assert.equal(internalPending.status, 'preparing');
@@ -138,10 +157,10 @@ test('the key page explains remote setup in each language and gives valid client
   for (const [lang, title] of [['en', 'Connect an agentic IDE'], ['ko', '에이전트 IDE 연결하기'], ['zh', '连接智能体 IDE'], ['ja', 'エージェント対応 IDE を接続']]) {
     const page = await (await call(env, req('/account/keys', { cookie: owner.cookie, headers: { 'Accept-Language': lang } }))).text();
     assert.ok(page.includes(title));
-    assert.match(page, /<textarea id="mcp-prompt"[^>]+>[^<]*design_solution[^<]*estimate_solution/);
+    assert.match(page, /<textarea id="mcp-prompt"[^>]+>[^<]*design_solution[^<]*export_proposal_pdf/);
     assert.ok(page.includes('data-copy-from="mcp-prompt"'));
     assert.ok(page.includes('<code>Authorization: Bearer &lt;YOUR_API_KEY&gt;</code>'));
-    for (const name of ['Streamable HTTP', 'get_design', 'design_solution', 'estimate_solution', 'export_proposal_pdf', 'prepare_workshop']) assert.ok(page.includes(name));
+    for (const name of ['Streamable HTTP', 'get_design', 'design_solution', 'export_proposal_pdf', 'prepare_workshop']) assert.ok(page.includes(name));
     const examples = [...page.matchAll(/<details><summary>[^<]+<\/summary><pre class="mcp-config">([^<]+)<\/pre>/g)]
       .map(([, html]) => JSON.parse(html.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>')));
     const servers = { alichitect: { type: 'http', url: ORIGIN + '/mcp', headers: { Authorization: 'Bearer <YOUR_API_KEY>' } } };
@@ -172,7 +191,7 @@ test('personal keys are shown once, scoped to MCP and rechecked for expiry, revo
   assert.equal((await call(env, rpc('tools/list', {}, key, 'https://other.example'))).status, 403);
   const hello = await (await call(env, rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' } }, key))).json();
   assert.equal(hello.result.serverInfo.name, 'alichitect');
-  assert.match(hello.result.instructions, /estimate_solution/);
+  assert.doesNotMatch(hello.result.instructions, /estimate_solution/);
   assert.match(hello.result.instructions, /requestId/);
   assert.match(hello.result.instructions, /write the client report yourself/);
   const discovery = (await (await call(env, rpc('tools/list', {}, key))).json()).result.tools;
@@ -186,7 +205,7 @@ test('personal keys are shown once, scoped to MCP and rechecked for expiry, revo
   assert.match(draft.inputSchema.properties.mode.description, /human approvals/);
   assert.equal(draft.annotations.destructiveHint, false);
   const list = async (k: string) => (await (await call(env, rpc('tools/list', {}, k))).json()).result.tools.map((v: { name: string }) => v.name).sort();
-  assert.deepEqual(await list(key), ['design_solution', 'estimate_solution', 'export_proposal_pdf', 'get_design', 'prepare_workshop']);
+  assert.deepEqual(await list(key), ['design_solution', 'export_proposal_pdf', 'get_design', 'prepare_workshop']);
   const read = (await issueKey(env.DB, owner.user.id, 'reader', 'read', 30, Date.now()))!;
   assert.deepEqual(await list(read), ['get_design', 'prepare_workshop']);
   const readHello = await (await call(env, rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' } }, read))).json();
@@ -196,7 +215,7 @@ test('personal keys are shown once, scoped to MCP and rechecked for expiry, revo
   const denied = await (await call(env, rpc('tools/call', { name: 'estimate_solution', arguments: {} }, read))).json();
   assert.ok(denied.error || denied.result?.isError);
   await call(env, form('/account/keys/revoke', other.cookie, { id: key.slice(8, 24) }));
-  assert.deepEqual(await list(key), ['design_solution', 'estimate_solution', 'export_proposal_pdf', 'get_design', 'prepare_workshop']);
+  assert.deepEqual(await list(key), ['design_solution', 'export_proposal_pdf', 'get_design', 'prepare_workshop']);
   await call(env, form('/account/keys/revoke', owner.cookie, { id: key.slice(8, 24) }));
   assert.equal((await call(env, rpc('tools/list', {}, key))).status, 401);
   await env.DB.prepare('UPDATE users SET status=? WHERE id=?').bind('revoked', owner.user.id).run();
@@ -214,19 +233,18 @@ test('a design revision is committed once, isolated by owner, and readable throu
   let runs = 0;
   const runners = {
     turn: async () => { runs++; return new Response(JSON.stringify({ type: 'commit', memory, changes: 'Added ECS' }) + '\n'); },
-    price: async () => { throw new Error('unexpected'); },
   };
-  const one = await changeDesign('design_solution', input, env, ctx, owner.user, runners);
+  const one = await changeDesign(input, env, ctx, owner.user, runners);
   assert.equal(one.revision, 1);
-  assert.deepEqual(await changeDesign('design_solution', input, env, ctx, owner.user, runners), one);
-  await assert.rejects(changeDesign('design_solution', { ...input, ask: 'Changed' }, env, ctx, owner.user, runners), /different inputs/);
+  assert.deepEqual(await changeDesign(input, env, ctx, owner.user, runners), one);
+  await assert.rejects(changeDesign({ ...input, ask: 'Changed' }, env, ctx, owner.user, runners), /different inputs/);
   assert.equal(runs, 1);
   const second = { ...input, designId: one.designId, revision: 1, requestId: 'request_0002' };
-  const parallel = await Promise.allSettled([changeDesign('design_solution', second, env, ctx, owner.user, runners),
-  changeDesign('design_solution', { ...second, requestId: 'request_0003' }, env, ctx, owner.user, runners)]);
+  const parallel = await Promise.allSettled([changeDesign(second, env, ctx, owner.user, runners),
+  changeDesign({ ...second, requestId: 'request_0003' }, env, ctx, owner.user, runners)]);
   assert.equal(parallel.filter(p => p.status === 'fulfilled').length, 1);
   assert.equal(runs, 2);
-  assert.deepEqual(await changeDesign('design_solution', input, env, ctx, owner.user, runners), one, 'old receipt is stable after edits');
+  assert.deepEqual(await changeDesign(input, env, ctx, owner.user, runners), one, 'old receipt is stable after edits');
   assert.equal((await getDesign(env, owner.user, one.designId)).revision, 2);
   await assert.rejects(getDesign(env, peer.user, one.designId), /not found/);
   const path = '/api/agent-designs/' + one.designId;
@@ -239,7 +257,7 @@ test('a design revision is committed once, isolated by owner, and readable throu
   assert.equal(await turnsToday(env.DB, owner.user.id, Date.now()), 0);
 });
 
-test('a Korean business brief produces a workflow explanation and questions, then keeps a sizing answer in Korean', async () => {
+test('a Korean business brief produces a workflow explanation and questions', async () => {
   const env = makeEnv(), { user } = await signIn(env, 'discovery@example.org', { status: 'approved' });
   const brief = 'IT 지원 요청을 분류하고 테스트한 뒤 관리자 승인을 받아 재고를 확인해 주세요.';
   const explanation = '요청을 분류하고 테스트 환경에서 검증한 뒤 관리자 승인을 거쳐 재고를 조회합니다.';
@@ -254,24 +272,12 @@ test('a Korean business brief produces a workflow explanation and questions, the
       assert.equal(input.ask, brief);
       return Response.json({ type: 'commit', memory, changes: '+triage +approval' });
     },
-    price: async (req: Request) => {
-      const input = await req.json();
-      assert.equal(input.lang, 'ko');
-      return Response.json({ pricing: {
-        designKey: pricingDesignKey(memory), messages: [{ role: 'assistant', text: '건당 처리 시간은 얼마나 되나요?' }],
-        estimate: { currency: 'USD', monthlyUsd: null, oneTimeUsd: null, items: [], assumptions: [], unknowns: ['건당 처리 시간'] },
-      } });
-    },
   };
-  const design = await changeDesign('design_solution', { ask: brief, requestId: 'business_brief' }, env, makeCtx(), user, runners);
+  const design = await changeDesign({ ask: brief, requestId: 'business_brief' }, env, makeCtx(), user, runners);
   assert.equal(design.mode, 'workflow');
   assert.equal(design.summary, explanation);
   assert.equal(design.questions?.[0].text, question);
-  const estimate = await changeDesign('estimate_solution', { ask: '2000', requestId: 'business_volume',
-    designId: design.designId, revision: design.revision }, env, makeCtx(), { ...user, lang: 'en' }, runners);
-  assert.equal(estimate.designId, design.designId);
-  assert.equal(estimate.revision, 2);
-  assert.equal(estimate.pricingReply, '건당 처리 시간은 얼마나 되나요?');
+
 });
 
 test('explicit mode and existing design mode take precedence, and the model’s done summary survives an empty narration', async () => {
@@ -286,53 +292,26 @@ test('explicit mode and existing design mode take precedence, and the model’s 
         { type: 'commit', memory: createMemory(), changes: '+ecs' },
       ].map(e => JSON.stringify(e)).join('\n'));
     },
-    price: async () => { throw new Error('Unexpected pricing call'); },
   };
   const create = (ask: string, requestId: string, mode?: 'cloud' | 'workflow') =>
-    changeDesign('design_solution', { ask, requestId, mode }, env, makeCtx(), user, runners);
+    changeDesign({ ask, requestId, mode }, env, makeCtx(), user, runners);
   const first = await create('Design a cloud architecture for a ticket approval workflow.', 'cloud_topology');
   assert.equal(first.summary, 'The compute tier connects to an external database.');
   const chosen = await create('Classify tickets and require approval.', 'explicit_cloud', 'cloud');
-  await changeDesign('design_solution', { ask: 'Add a workflow.', requestId: 'retain_mode',
+  await changeDesign({ ask: 'Add a workflow.', requestId: 'retain_mode',
     designId: chosen.designId, revision: chosen.revision }, env, makeCtx(), user, runners);
   await create('Price an ECS instance.', 'ambiguous_default');
   assert.deepEqual(modes, ['cloud', 'cloud', 'cloud', 'cloud']);
 });
 
-test('estimating through MCP persists the result, shares web usage and replays without another model call', async (t) => {
+test('retired MCP pricing cannot create a revision or book model usage', async (t) => {
   const env = makeEnv(), owner = await signIn(env, 'estimator@example.org', { status: 'approved' });
   const key = (await issueKey(env.DB, owner.user.id, 'Qoder', 'write', 30, Date.now()))!;
-  const memory = createMemory();
-  memory.graph.nodes.ecs = { id: 'ecs', product: 'ecs', label: 'Singapore ecs.g7.large', group: null };
-  const design = await changeDesign('design_solution', { ask: 'Design the compute tier.', requestId: 'create_estimate_base' },
-    env, makeCtx(), owner.user, {
-    turn: async () => Response.json({ type: 'commit', memory, changes: 'Added ECS' }),
-    price: async () => { throw new Error('unexpected'); },
-  });
-  const upstream = t.mock.method(globalThis, 'fetch', async () => {
-    const msg = JSON.stringify({
-      reply: 'Monthly compute updated.', changes: [{
-        label: 'Linux servers', period: 'monthly',
-        quantity: 600, basis: 'catalog', rateId: 'sg-g7-large-hour'
-      }]
-    });
-    const chunk = { choices: [{ delta: { content: msg }, finish_reason: 'stop' }] };
-    return new Response('data: ' + JSON.stringify(chunk) + '\n\ndata: [DONE]\n\n', { headers: { 'Content-Type': 'text/event-stream' } });
-  });
-  const params = {
-    name: 'estimate_solution', arguments: {
-      designId: design.designId, revision: 1, requestId: 'compute_estimate',
-      ask: 'Two Singapore ecs.g7.large servers run 300 hours each monthly.'
-    }
-  };
-  for (let i = 0; i < 2; i++) {
-    const packet = await (await call(env, rpc('tools/call', params, key))).json();
-    assert.ok(!packet.result?.isError, JSON.stringify(packet));
-    assert.equal(packet.result.structuredContent.estimate.monthlyUsd, 64.8);
-    assert.equal(packet.result.structuredContent.revision, 2);
-  }
-  assert.equal(upstream.mock.callCount(), 1);
-  assert.equal(await turnsToday(env.DB, owner.user.id, Date.now()), 1);
+  const upstream = t.mock.method(globalThis, 'fetch', async () => assert.fail('a retired tool cannot call the model'));
+  const packet = await (await call(env, rpc('tools/call', { name: 'estimate_solution', arguments: {} }, key))).json();
+  assert.ok(packet.error || packet.result?.isError);
+  assert.equal(upstream.mock.callCount(), 0);
+  assert.equal(await turnsToday(env.DB, owner.user.id, Date.now()), 0);
 });
 
 test('MCP calls use the ordinary account quota and retries of a rejected call never spend another turn', async () => {
@@ -354,9 +333,9 @@ test('Japanese MCP input enums, pending and failed PDF pages and cache language 
   const peer = await signIn(env, 'ja-peer@example.org', { status: 'approved' });
   const token = (await issueKey(env.DB, owner.user.id, 'Japanese', 'write', 30, Date.now()))!;
   const tools = (await (await call(env, rpc('tools/list', {}, token))).json()).result.tools;
-  for (const name of ['prepare_workshop', 'export_proposal_pdf', 'estimate_solution']) {
+  for (const name of ['prepare_workshop', 'export_proposal_pdf', 'design_solution']) {
     const tool = tools.find((tool: {name: string}) => tool.name === name);
-    assert.deepEqual(tool.inputSchema.properties.lang.enum, ['en','ko','zh','ja']);
+    assert.deepEqual(tool.inputSchema.properties.lang.enum, LANGS);
   }
   const designId = crypto.randomUUID();
   const snapshot = JSON.stringify({ title: '顧客ポータル', mode: 'cloud', memory: createMemory(), summary: '構成案です。' });
@@ -380,10 +359,14 @@ test('Japanese MCP input enums, pending and failed PDF pages and cache language 
     'as in the other languages, the stored reason follows the localized heading');
   const english = (await invoke('en')).structuredContent;
   assert.notEqual(english.url, japanese.url, 'different language gets a different report cache key');
+  await env.DB.prepare('UPDATE mcp_pdf_exports SET writing_since=NULL WHERE user_id=?').bind(owner.user.id).run();
+  const spanish = (await invoke('es')).structuredContent;
+  const spanishPage = await call(env, req(new URL(spanish.url).pathname, { cookie: owner.cookie }));
+  assert.match(await spanishPage.text(), /<html lang="es"[\s\S]*Preparando tu propuesta/);
   assert.equal(await turnsToday(env.DB, owner.user.id, Date.now()), 0, 'queuing does not spend a writing turn');
 });
 
-test('Japanese workflow words select workflow mode, cloud instructions take precedence, and pricing retains the account language', async () => {
+test('Japanese workflow words select workflow mode, and cloud instructions take precedence', async () => {
   const env = makeEnv(), { user } = await signIn(env, 'ja-design@example.org', { status: 'approved', lang: 'ja' });
   const memory = createMemory();
   memory.turns = [{ role: 'user', text: '在庫を確認してください。' }, { role: 'assistant', text: '月の処理件数を教えてください。' }];
@@ -393,19 +376,12 @@ test('Japanese workflow words select workflow mode, cloud instructions take prec
       modes.push((await request.json()).mode);
       return Response.json({ type: 'commit', memory, changes: '+review' });
     },
-    price: async (request: Request) => {
-      assert.equal((await request.json()).lang, 'ja');
-      return Response.json({ pricing: { designKey: pricingDesignKey(memory), messages: [{ role: 'assistant', text: '処理時間を確認してください。' }],
-        estimate: { currency: 'USD', monthlyUsd: null, oneTimeUsd: null, items: [], assumptions: [], unknowns: [] } } });
-    },
   };
   let design;
   for (const [i, ask] of ['ワークフローを作成', '業務フローを作成', '自動化を検討', '購入には承認が必要', 'クラウドアーキテクチャで承認ワークフローを構成'].entries()) {
-    design = await changeDesign('design_solution', { ask, requestId: 'ja-mode-' + i }, env, makeCtx(), user, runners);
+    design = await changeDesign({ ask, requestId: 'ja-mode-' + i }, env, makeCtx(), user, runners);
   }
   // "Automation" alone stays the cloud default, as it does in English, Korean and Chinese.
   assert.deepEqual(modes, ['workflow', 'workflow', 'cloud', 'workflow', 'cloud']);
   assert.ok(design);
-  const priced = await changeDesign('estimate_solution', { ask: 'Use the current scope', requestId: 'ja-price', designId: design.designId, revision: design.revision }, env, makeCtx(), user, runners);
-  assert.equal(priced.pricingReply, '処理時間を確認してください。');
 });

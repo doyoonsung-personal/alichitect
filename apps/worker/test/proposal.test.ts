@@ -381,7 +381,7 @@ describe('POST /api/proposal limits', () => {
     assert.equal(await code(propReq('x'.repeat(512 * 1024 + 1))), '413 body-too-large');
     assert.equal(await code(propReq('{not json')), '400 bad-json');
     assert.equal(await code(propReq(line(proposal({ sessionId: 'bad id!' })))), '400 bad-request');
-    assert.equal(await code(propReq(line(proposal({ lang: 'fr' as 'en' })))), '400 bad-request');
+    assert.equal(await code(propReq(line(proposal({ lang: 'ar' as 'en' })))), '400 bad-request');
     assert.equal(await code(propReq(line({ ...proposal(), lang: undefined }))), '400 bad-request');
     assert.equal(await code(propReq(line(proposal({ title: 'x'.repeat(161) })))), '400 bad-request');
     assert.equal(await code(propReq(line(proposal({ customer: '가'.repeat(81) })))), '400 bad-request');

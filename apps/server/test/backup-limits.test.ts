@@ -1,3 +1,4 @@
+import { LANGS } from '../../../packages/core/src/languages.ts';
 // What a user and the browser see when the Claude backup does not, or cannot, finish a turn the content filter stopped,
 // through executeTurn (the code both the local server and the Worker run): a distinct, localized fatal for a spending cap
 // (backup-limit) and for a rescue that was not started or failed (backup-failed), the old content-filtered fatal only when
@@ -102,11 +103,15 @@ async function run(ask: string, fetchImpl: typeof fetch, over: Partial<TurnDeps>
 }
 
 describe('the fatal when the second pass cannot be used', () => {
-  test('all 34 server messages include Japanese and detected Japanese stays Japanese', () => {
+  test('all 32 server messages cover the locale list and Japanese remains detectable', () => {
     const rows = [FATAL_COPY, STATUS_COPY, PROPOSAL_FATAL_COPY, PROPOSAL_STATUS_COPY].flatMap(table => Object.values(table));
-    assert.equal(rows.length, 34);
+    assert.equal(rows.length, 32);
     for (const row of rows) {
-      assert.deepEqual(Object.keys(row).sort(), ['en', 'ja', 'ko', 'zh']);
+      assert.deepEqual(Object.keys(row).sort(), [...LANGS].sort());
+      for (const lang of LANGS) {
+        assert.ok(row[lang].trim());
+        assert.equal(langOf('Hello', lang), lang);
+      }
       assert.match(row.ja, /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u);
       assert.doesNotMatch(row.ja, /claude|anthropic|qwen|openai/i);
     }

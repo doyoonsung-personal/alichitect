@@ -2,6 +2,7 @@
 // legend, the zoom value, accessible names). Reviewed against the glossary in strings.json; first drafted by Qwen
 // (qwen3.8-flash) and corrected by hand: revision = 리비전/修订, zones = 가용 영역/可用区, region = 리전/地域.
 // Kept local so the canvas track does not edit the shared strings file; the inspection pass may merge these keys there.
+import translations from './locales.json' with { type: 'json' };
 import type { Lang, Vars } from '../i18n/t.ts';
 
 const T = {
@@ -28,7 +29,7 @@ const T = {
   'card.caution': { en: 'Lifecycle note', ko: '수명 주기 안내', zh: '生命周期说明', ja: 'ライフサイクルに関する注意' },
   'card.revTag': { en: 'Revision {n}', ko: '리비전 {n}', zh: '修订 {n}', ja: 'リビジョン {n}' },
   'card.building': { en: 'Added in this revision', ko: '이 리비전에서 추가됨', zh: '本次修订新增', ja: 'このリビジョンで追加' },
-  'canvas.keys': { en: 'Arrow keys move between products. Enter opens details. F fits the diagram.', ko: '화살표 키로 제품 사이를 이동하고, Enter로 상세 정보를 엽니다. F로 다이어그램을 화면에 맞춥니다.', zh: '用方向键在产品间移动，按 Enter 打开详情，按 F 适应视图。', ja: '矢印キーでプロダクト間を移動します。Enter キーで詳細を開きます。F キーで構成図を画面に合わせます。' },
+  'canvas.keys': { en: 'Arrow keys move between products. Enter opens details. F fits the diagram.', ko: '방향키로 제품 사이를 이동하고, Enter로 상세 정보를 엽니다. F로 다이어그램을 화면에 맞춥니다.', zh: '用方向键在产品间移动，按 Enter 打开详情，按 F 适应视图。', ja: '矢印キーでプロダクト間を移動します。Enter キーで詳細を開きます。F キーで構成図を画面に合わせます。' },
   'pop.lifecycle.preview': { en: 'In preview.', ko: '미리보기 단계입니다.', zh: '预览阶段。', ja: 'プレビュー段階です。' },
   'pop.lifecycle.legacy': { en: 'Legacy product.', ko: '레거시 제품입니다.', zh: '旧版产品。', ja: 'レガシープロダクトです。' },
   'pop.lifecycle.noNew': { en: 'No longer sold to new customers.', ko: '신규 고객에게는 판매하지 않습니다.', zh: '不再向新客户销售。', ja: '新規のお客様への販売は終了しています。' },
@@ -42,7 +43,7 @@ export type LabelKey = keyof typeof T;
 
 export function label(lang: Lang, key: LabelKey, vars?: Vars): string {
   const row = T[key];
-  const tpl: string = row[lang] ?? row.en;
+  const tpl: string = lang === 'en' || lang === 'ko' || lang === 'zh' || lang === 'ja' ? row[lang] : translations[lang][key];
   return vars ? tpl.replace(/\{(\w+)\}/g, (m, k: string) => (Object.hasOwn(vars, k) ? String(vars[k]) : m)) : tpl;
 }
 

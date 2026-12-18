@@ -21,7 +21,7 @@ dialog.ab-release {
 .ab-release footer button { margin-inline-start: auto; }
 .ab-release button { padding: .5rem .8rem; border: 0; border-radius: var(--r-control); background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .ab-release .ab-release-done { background: var(--action-fill); color: var(--on-action); }
-.ab-release-language { display: flex; gap: .25rem; padding: .75rem 1.5rem 0; }
+.ab-release-language { display: flex; flex-wrap: wrap; gap: .25rem; padding: .75rem 1.5rem 0; }
 .ab-release-language button { border: 1px solid var(--line-1); font-size: .85rem; }
 .ab-release-language [aria-pressed="true"] { border-color: var(--action); color: var(--action); }
 .ab-release :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }

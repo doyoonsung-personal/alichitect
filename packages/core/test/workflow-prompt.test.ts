@@ -434,7 +434,7 @@ test('workflow user content names the reply language for non-Latin messages, as 
   assert.match(ko, /REPLY LANGUAGE: Korean\n\nUSER MESSAGE:/);
   assert.match(workflowUserContent(memory, '搭建一个客服邮件分诊代理'), /REPLY LANGUAGE: Chinese/);
   assert.doesNotMatch(workflowUserContent(memory, 'Triage support emails'), /REPLY LANGUAGE/);
-  assert.match(buildWorkflowSystemPrompt(loadCatalog(), loadModels()), /language of the\nuser's latest message; a REPLY LANGUAGE line names it/);
+  assert.match(buildWorkflowSystemPrompt(loadCatalog(), loadModels()), /language set by\nREPLY LANGUAGE\. If absent, use the language of the user's latest message/);
 });
 
 test('workflow tombstones retain at most 30 newest distinct removed elements, including links and groups', () => {

@@ -1,3 +1,4 @@
+import { classicLang } from '@ali/core/languages.ts';
 // The BD meeting brief dialog (plan §2): preparation form, the six brief areas with per-item
 // editing and review states, the notes-review flow with changes shown BESIDE the saved brief,
 // the staleness banner, retention notice, copy/print and delete. It follows the DraftOverlay
@@ -201,7 +202,8 @@ const fmtElapsed = (ms: number): string => {
 
 export function BriefDialog(props: BriefDialogProps): JSX.Element {
   const { ctx, returnFocus, onClose } = props;
-  const { lang } = useT();
+  const { lang: selectedLocale } = useT();
+  const lang = classicLang(selectedLocale);
   const bt = useMemo(() => makeBT(lang), [lang]);
   const store = useStore();
   const catalog = useCatalog();

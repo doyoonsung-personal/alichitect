@@ -56,7 +56,7 @@ export async function checkPdf(bytes: Uint8Array, state: AppState, o: { title?: 
   const firstPageWith = (text: string): number => info.pages.find((p) => p.n > 1 && top(p).startsWith(squash(text)))?.n ?? -1;
   const diagramPage = firstPageWith(xt('diagram.heading'));
   const cloud = Object.keys(state.display.graph.nodes).length > 0 || state.display.graph.recs.length > 0;
-  if (!model.workflow && (landscape.length !== Number(cloud) || (cloud && landscape[0] !== diagramPage))) problems.push('Cloud diagram page missing or unexpected');
+  if (!model.workflow && ((cloud ? landscape.length < 1 : landscape.length > 0) || (cloud && landscape[0] !== diagramPage))) problems.push('Cloud diagram page missing or unexpected');
 
   // the sections, each on a later page than the one before
   const order: ExportKey[] = authored
@@ -81,11 +81,10 @@ export async function checkPdf(bytes: Uint8Array, state: AppState, o: { title?: 
   const wf = model.workflow;
   const mapping = authored ? [] : wf?.mapping.filter(r => r.runtime !== xt('workflow.unspecified') || r.service !== xt('workflow.unspecified')) ?? [];
   const questions = n ? [] : wf?.openQuestions.filter(q => q.source !== 'boundary') ?? [];
-  const showCost = !authored && wf && !(n && model.pricing) && (wf.cost.lines.length || wf.cost.fixed.length || wf.cost.unpriced.length);
   const titles = order.flatMap((k) => k === 'diagram.heading' && model.workflow
     ? [firstPageWith(wt(state.lang, 'diagram.overview')) > 0 ? wt(state.lang, 'diagram.overview') : wt(state.lang, 'diagram.heading'),
       ...(!authored && wf?.steps.some(s => s.text) ? [wt(state.lang, 'steps.heading')] : []), ...(mapping.length ? [model.workflow.mappingTitle] : []),
-      ...(showCost ? [model.workflow.costTitle] : []), ...(questions.length ? [model.workflow.questionsTitle] : [])] : [xt(k)]);
+      ...(questions.length ? [model.workflow.questionsTitle] : [])] : [xt(k)]);
   const canSharePage = (title: string) => title === xt('next.heading') || title === wf?.mappingTitle
     || (authored && title === xt('references.heading')) || (!!wf && !!n && title === xt('components.heading'));
   const at = titles.map(title => canSharePage(title)
@@ -97,9 +96,7 @@ export async function checkPdf(bytes: Uint8Array, state: AppState, o: { title?: 
 
   if (model.workflow) {
     if (!landscape.length) problems.push('Workflow requires diagram pages');
-    const wf = model.workflow;
-    for (const value of [...mapping.flatMap((r) => [r.id, r.label, r.runtime, r.service]), ...questions.map((q) => q.text),
-      ...(showCost ? [wf.cost.coverage] : []), ...(showCost && wf.cost.unpriced.length ? [wt(state.lang, 'cost.unpriced')] : [])]) {
+    for (const value of [...mapping.flatMap((r) => [r.id, r.label, r.runtime, r.service]), ...questions.map((q) => q.text)]) {
       if (!all.includes(squash(value.slice(0, 100))) || !all.includes(squash(value.slice(-100)))) {
         problems.push(`Workflow content missing: ${value.slice(0, 100)}`);
       }
@@ -160,9 +157,6 @@ export async function checkPdf(bytes: Uint8Array, state: AppState, o: { title?: 
   const wantLinks = (authored ? references : [...model.components, ...model.recs]).map(c => c.docs).filter((d): d is string => !!d);
   // with a draft a construct (users, a mobile app) prints no documentation row at all
   const missing = authored ? 0 : model.components.filter((c) => !c.docs && !c.construct).length + model.recs.filter((r) => !r.docs).length;
-  if (model.workflow) wantLinks.push(...[...new Set([...model.workflow.cost.lines, ...model.workflow.cost.fixed]
-    .map((r) => r.source).filter((source) => /^https:\/\//.test(source)))].flatMap((source) =>
-      info.links.filter((link) => link === source)));
   const have = [...info.links];
   for (const url of wantLinks) {
     const i = have.indexOf(url);
@@ -188,7 +182,6 @@ export async function checkPdf(bytes: Uint8Array, state: AppState, o: { title?: 
 
   // no orphaned sub-heading: the last line of content on a page is never one
   const subs = new Set((['exec.outcomes', 'next.tradeoffs', 'next.steps', 'summary.design', 'summary.requirements', 'summary.constraints', 'summary.assumptions', 'summary.questions', 'recs.gaps'] as const).map((k) => squash(xt(k))));
-  for (const key of ['cost.coverage', 'cost.fixed', 'cost.unpriced', 'cost.assumptions'] as const) subs.add(squash(wt(state.lang, key)));
   for (const section of n?.sections ?? []) subs.add(squash(section.title));
   for (const section of n?.sections ?? []) for (const point of section.points ?? []) subs.add(squash(point.title));
   subs.add(squash(xt('exec.takeaways')));

@@ -1,3 +1,4 @@
+import { classicLang } from '@ali/core/languages.ts';
 // The optional BD meeting brief entry (plan §5): a small capability gate and lazy-loading
 // boundary. It renders NOTHING unless /api/me advertised features.bdBrief — no dialog, no
 // timers, no BD requests and no dynamic import. The full UI loads only when the BD opens it,
@@ -53,10 +54,11 @@ export function BdBriefEntry({ discovery = false }: { discovery?: boolean } = {}
 
   // Every hook runs before the early return so the hook order is stable whether or not the
   // feature is enabled; nothing below issues a request or a timer until `open` is set.
-  const { lang } = useT();
+  const { lang: selected } = useT();
+  const lang = classicLang(selected);
   const bt = useMemo(() => makeBT(lang), [lang]);
   const sessionId = useAppState(selSessionId);
-  const blocked = useAppState(s => !!s.replay || isStreaming(s) || s.pricingStatus === 'working');
+  const blocked = useAppState(s => !!s.replay || isStreaming(s));
   const trigger = useRef<HTMLButtonElement>(null);
   const [mod, setMod] = useState<DialogModule | null>(null);
   const [open, setOpen] = useState(false);

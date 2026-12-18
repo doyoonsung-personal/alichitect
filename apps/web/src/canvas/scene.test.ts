@@ -125,15 +125,13 @@ describe('cautions and the popover content', () => {
     assert.ok(flagged.length > 0);
     for (const e of flagged) assert.ok(cautionOf(e, 'en'), e.id);
   });
-  it('popContent quotes the reason verbatim, the catalog purpose, the dated price and the docs link', () => {
+  it('popContent quotes the reason verbatim, the catalog purpose and the docs link', () => {
     const { scene, state, t: tt } = sceneOf('ai-agent');
     const q = scene.byId.get('rec:qoder-teams')!;
     const c = popContent(q, null, catalog, state.session.provenance, 'en', tt);
     assert.equal(c.why, q.why);
     assert.equal(c.what, entryFor(catalog, 'qoder-teams')!.purpose);
     assert.ok(c.title.length > 0);
-    const price = entryFor(catalog, 'qoder-teams')!.price;
-    if (price) assert.ok(c.price!.includes(price.asOf) && c.price!.includes(price.summary));
     assert.ok(c.docs === null || c.docs.startsWith('https://'));
   });
   it('a badge says what it is attached to', () => {

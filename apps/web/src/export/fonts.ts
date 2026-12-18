@@ -11,7 +11,11 @@ import { create } from 'fontkit';
 import type { Font } from 'fontkit';
 import { woffToSfnt } from './woff.ts';
 
-export type Family = 'kr' | 'sc' | 'jp';
+import type { Lang } from '@ali/core/languages.ts';
+
+export type Family = 'kr' | 'sc' | 'jp' | 'devanagari' | 'bengali' | 'telugu' | 'sans';
+export const extraFont = (family: Family): boolean => !['kr', 'sc', 'jp'].includes(family);
+export const fontPackage = (family: Family): string => family === 'telugu' ? 'hind-guntur' : family === 'sans' ? 'noto-sans' : 'noto-sans-' + family;
 export type Weight = 400 | 500 | 700;
 
 /** Where the bytes come from: node_modules in Node (tests, the sample script), Vite's asset URLs in the browser. */
@@ -49,7 +53,7 @@ export function parseSlices(css: string, family: Family): Slice[] {
   const re = /@font-face\s*\{([^}]*)\}/g;
   for (let m = re.exec(css); m; m = re.exec(css)) {
     const body = m[1];
-    const file = /files\/noto-sans-(?:kr|sc|jp)-(.+?)-\d+-normal\.woff2/.exec(body);
+    const file = /files\/(?:noto-sans(?:-(?:kr|sc|jp|devanagari|bengali))?|hind-guntur)-(.+?)-\d+-normal\.woff2/.exec(body);
     const range = /unicode-range:\s*([^;]+);/.exec(body);
     if (!file || !range) continue;
     const ranges: Array<readonly [number, number]> = [];
@@ -68,7 +72,7 @@ const HANGUL = /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/;
 const KANA = /[\u3040-\u30ff\u31f0-\u31ff\uff66-\uff9f]/;
 
 /** Stand-ins for characters no slice covers. */
-const SUBSTITUTES: Readonly<Record<string, string>> = { '→': '->', '←': '<-', '↔': '<->', '✓': 'v', '✗': 'x', '•': '·' };
+const SUBSTITUTES: Readonly<Record<string, string>> = { '↑': '^', '↓': 'v', '→': '->', '←': '<-', '↔': '<->', '✓': 'v', '✗': 'x', '•': '·' };
 
 export interface FontSet {
   /** Splits text into runs of one face each, with measured widths. Records what it needs when faces are missing. */
@@ -89,8 +93,8 @@ export interface FontSet {
   stats(): { faces: number; bytes: number };
 }
 
-export function createFontSet(source: FontSource, lang?: 'en' | 'ko' | 'zh' | 'ja'): FontSet {
-  const slices: Record<Family, Slice[] | undefined> = { kr: undefined, sc: undefined, jp: undefined };
+export function createFontSet(source: FontSource, lang?: Lang): FontSet {
+  const slices: Partial<Record<Family, Slice[]>> = {};
   const cssLoads: Partial<Record<Family, Promise<void>>> = {};
   const faces = new Map<FaceName, Font>();
   const pending = new Map<FaceName, { family: Family; id: string; weight: Weight }>();
@@ -100,7 +104,8 @@ export function createFontSet(source: FontSource, lang?: 'en' | 'ko' | 'zh' | 'j
   const widthCache = new Map<string, number>();
   const sliceCache = new Map<string, Slice | null>();
 
-  const name = (family: Family, id: string, w: Weight): FaceName => `${family}${id.replace(/\W/g, '')}w${isLatinId(id) ? w : cjkWeight(w)}`;
+  const faceWeight = (family: Family, id: string, w: Weight): Weight => isLatinId(id) && !extraFont(family) ? w : cjkWeight(w);
+  const name = (family: Family, id: string, w: Weight): FaceName => `${family}${id.replace(/\W/g, '')}w${faceWeight(family, id, w)}`;
 
   const ensureCss = (family: Family): Promise<void> =>
     (cssLoads[family] ??= source.css(family).then((css) => {
@@ -111,6 +116,11 @@ export function createFontSet(source: FontSource, lang?: 'en' | 'ko' | 'zh' | 'j
   // Han glyphs follow the document's locale. Unambiguous scripts in quotations retain their native family.
   const orderFor = (cp: number): Family[] => {
     const ch = String.fromCodePoint(cp);
+    if (cp === 0x964 || cp === 0x965) return [lang === 'bn' ? 'bengali' : 'devanagari'];
+    if (/\p{Script=Devanagari}/u.test(ch)) return ['devanagari'];
+    if (/\p{Script=Bengali}/u.test(ch)) return ['bengali'];
+    if (/\p{Script=Telugu}/u.test(ch)) return ['telugu'];
+    if (/\p{Script=Cyrillic}/u.test(ch) || (lang === 'vi' && /\p{Script=Latin}|\p{Mark}/u.test(ch))) return ['sans'];
     const first = HANGUL.test(ch) ? 'kr' : KANA.test(ch) ? 'jp' : order[0];
     return [first, ...order.filter(f => f !== first)];
   };
@@ -140,18 +150,18 @@ export function createFontSet(source: FontSource, lang?: 'en' | 'ko' | 'zh' | 'j
 
   const need = (family: Family, id: string, weight: Weight): void => {
     const n = name(family, id, weight);
-    if (!faces.has(n) && !pending.has(n)) pending.set(n, { family, id, weight: isLatinId(id) ? weight : cjkWeight(weight) });
+    if (!faces.has(n) && !pending.has(n)) pending.set(n, { family, id, weight: faceWeight(family, id, weight) });
   };
 
   function clean(text: string): string {
     let out = '';
-    for (const ch of text.replace(/[\t\r\n]+/g, ' ').replace(/[\u0000-\u001f\u007f\u200b-\u200d\ufeff]/g, '')) {
+    for (const ch of text.normalize('NFC').replace(/[\t\r\n]+/g, ' ').replace(/[\u0000-\u001f\u007f\u200b\ufeff]/g, '')) {
       const cp = ch.codePointAt(0)!;
       if (!slices.kr && !slices.sc && !slices.jp) {
         out += ch;
         continue;
       }
-      if (sliceOf(cp)) out += ch;
+      if (sliceOf(cp) || /[\u200c\u200d]/.test(ch)) out += ch;
       else out += SUBSTITUTES[ch] ?? '?';
     }
     return out;
@@ -175,6 +185,7 @@ export function createFontSet(source: FontSource, lang?: 'en' | 'ko' | 'zh' | 'j
     for (const ch of t) {
       const s = sliceOf(ch.codePointAt(0)!);
       let face: FaceName = '';
+      if (cur && /[\u200c\u200d]/.test(ch)) { cur.text += ch; continue; }
       if (s) {
         const n = name(s.family, s.id, weight);
         if (faces.has(n)) face = n;
@@ -218,7 +229,7 @@ export function createFontSet(source: FontSource, lang?: 'en' | 'ko' | 'zh' | 'j
 
   return {
     runs(text, weight) {
-      note(text.replace(/[\t\r\n]+/g, ' '), weight);
+      note(text.normalize('NFC').replace(/[\t\r\n]+/g, ' '), weight);
       return runs(text, weight);
     },
     width(text, px, weight) {
@@ -246,7 +257,7 @@ export function createFontSet(source: FontSource, lang?: 'en' | 'ko' | 'zh' | 'j
       await Promise.all([...new Set([order[0], ...all.map(w => orderFor(w.cp)[0])])].map(ensureCss));
       for (let level = 1; level < order.length; level++) {
         // A later family's metadata may already be loaded for another script. It must not shadow an earlier fallback.
-        const families = new Set(all.filter(w => !orderFor(w.cp).slice(0, level).some(f =>
+        const families = new Set(all.filter(w => orderFor(w.cp).length > level && !orderFor(w.cp).slice(0, level).some(f =>
           slices[f]?.some(s => s.ranges.some(([lo, hi]) => w.cp >= lo && w.cp <= hi)),
         )).map(w => orderFor(w.cp)[level]));
         await Promise.all([...families].map(ensureCss));

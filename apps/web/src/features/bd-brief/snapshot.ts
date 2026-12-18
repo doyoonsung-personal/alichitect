@@ -8,9 +8,8 @@
 // within a snapshot). Most recent entries sit last; when the combined list exceeds
 // LIMITS.statements the OLDEST entries are dropped (a tail slice), never the newest.
 import type { SessionRecord } from '../../store/types.ts';
-import type { BriefSnapshot, Lang, SnapshotCapability, SnapshotPricing, SnapshotStatement, SnapshotDesign } from '@ali/bd-brief/types.ts';
+import type { BriefSnapshot, Lang, SnapshotCapability, SnapshotStatement, SnapshotDesign } from '@ali/bd-brief/types.ts';
 import { BD_BRIEF_SCHEMA_VERSION, LIMITS } from '@ali/bd-brief/types.ts';
-import { pricingDesignKey } from '@ali/core/solution-pricing.ts';
 import { needsApproval } from '@ali/core/approval.ts';
 
 export interface CatalogLookups {
@@ -49,7 +48,7 @@ export function buildSnapshot(session: SessionRecord, catalogLookups: CatalogLoo
     objective: opts.objective && opts.objective.trim() ? cut(opts.objective.trim(), LIMITS.objectiveChars) : null,
     statements: statements.slice(-LIMITS.statements),
     design: buildDesign(session, catalogLookups),
-    pricing: buildPricing(session),
+    pricing: { status: 'missing', currency: null, monthlyUsd: null, oneTimeUsd: null, source: null },
   };
 }
 
@@ -89,26 +88,5 @@ function buildDesign(session: SessionRecord, catalogLookups: CatalogLookups): Sn
     ].filter(Boolean).join('\n'), LIMITS.designSummaryChars),
     capabilities,
     boundaries,
-  };
-}
-
-/**
- * Pricing evidence (plan §6): exact figures only when the stored estimate still belongs to the
- * current design. The freshness rule is the SAME one export/model.ts uses — the pure core helper
- * pricingDesignKey(memory) — so a stale estimate is never reprinted as a current price. Figures
- * are copied from the stored estimate verbatim; nothing is recomputed or reformatted here.
- */
-function buildPricing(session: SessionRecord): SnapshotPricing {
-  const pricing = session.pricing;
-  if (!pricing) return { status: 'missing', currency: null, monthlyUsd: null, oneTimeUsd: null, source: null };
-  if (pricing.designKey !== pricingDesignKey(session.memory)) {
-    return { status: 'stale', currency: null, monthlyUsd: null, oneTimeUsd: null, source: null };
-  }
-  return {
-    status: 'current',
-    currency: 'USD',
-    monthlyUsd: pricing.estimate?.monthlyUsd ?? null,
-    oneTimeUsd: pricing.estimate?.oneTimeUsd ?? null,
-    source: 'session-pricing',
   };
 }
