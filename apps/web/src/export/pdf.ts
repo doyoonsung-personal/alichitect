@@ -540,17 +540,25 @@ export function buildDocument(i: PdfInput): PdfReport {
     const refs = [...new Map([...model.components, ...model.recs].filter(c => c.docs).map(c => [c.product, c])).values()];
     if (!refs.length) return;
     start(xt('references.heading'), Math.min(300, 70 + refs.length * 50));
-    for (const ref of refs) {
+    const rows = refs.map(ref => {
       const name = ts.paragraph(ref.name, contentW(), body.px, 500, body.lh);
       const lines = ts.wrap(ref.docs!.replace(/^https:\/\//, ''), contentW(), small.px, 400);
-      ensure(name.height + lines.length * small.lh + 14);
+      return { ref, name, lines, height: name.height + lines.length * small.lh };
+    });
+    // Use slightly tighter gaps if that keeps the whole list on this page. Preserve the type size and every link.
+    const spare = bottomLimit() - y - rows.reduce((sum, row) => sum + row.height, 0) - 2;
+    const fit = Math.floor(spare / Math.max(1, rows.length - 1));
+    const gap = fit >= 8 ? Math.min(12, fit) : 12;
+    for (const [index, { ref, name, lines, height }] of rows.entries()) {
+      // On longer lists, keep the last two entries together.
+      ensure(height + 2 + (index === rows.length - 2 ? gap + rows[index + 1].height : 0));
       y = ts.draw(name, margin, y, ink(body.px, 500));
       for (const line of lines) {
         ts.link(margin, ts.baseline(y, small.lh, small.px), line, ref.docs!, ink(small.px, 400, COLOR.action));
         y += small.lh;
       }
       report.links++;
-      y += 12;
+      y += gap;
     }
   }
   function table(headers: string[], rows: string[][], widths: number[]): void {

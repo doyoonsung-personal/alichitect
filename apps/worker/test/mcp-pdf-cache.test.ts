@@ -5,12 +5,13 @@ import { sha256Hex } from '../src/crypto.ts';
 import { exportPdf } from '../src/mcp-pdf.ts';
 import { makeEnv, signIn } from './helpers.ts';
 
-test('current report version queues a writer pass for a legacy priced report', async () => {
+for (const version of ['audience-proposal-v3-readable', 'audience-proposal-v4'])
+test(`current report version queues a fresh writer pass for ${version}`, async () => {
   const env = makeEnv();
   const { user } = await signIn(env, 'readable-cache@example.org', { status: 'approved' });
   const designId = crypto.randomUUID();
   const options = { lang: 'en' as const, audience: 'client' as const };
-  const oldId = await sha256Hex(JSON.stringify(['audience-proposal-v3-readable', user.id, designId, 1, options]));
+  const oldId = await sha256Hex(JSON.stringify([version, user.id, designId, 1, options]));
   await env.DB.prepare("INSERT INTO mcp_revisions(user_id,request_id,fingerprint,design_id,revision,status,snapshot,created_at) VALUES (?,?,?,?,1,'done',?,?)")
     .bind(user.id, 'cache-readability', '', designId,
       JSON.stringify({ title: 'Readable proposal', mode: 'cloud', memory: createMemory(), summary: '' }), Date.now()).run();

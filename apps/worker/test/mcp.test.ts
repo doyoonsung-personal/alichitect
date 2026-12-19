@@ -39,13 +39,15 @@ test('MCP writes the handoff from the saved design, charges once, and pins the p
   const input = { designId, revision: 1, lang: 'ko', title: '포털 설계', narrative: { exec: '고객 전용 포털을 구축합니다.',
     sections: [{ title: '접수 경로', text: '검증할 범위입니다.', points: [{ title: '확인할 연동', text: '담당자 배정 흐름을 확인합니다.' }] }] } };
   const authored = '지원팀이 먼저 고객 전용 포털에서 접수 절차를 검증하도록 제안합니다.';
+  const decision = { ref: 'C1', title: '접수 화면을 독립적으로 시험',
+    why: '포털을 별도 애플리케이션으로 두면 담당자 배정 방식을 바꾸기 전에 문의 접수 화면부터 시험할 수 있습니다.',
+    tradeoff: '현재 설계에는 장애 시 대신 접수할 경로가 없습니다. 시험 환경에서 애플리케이션을 중지하고 고객에게 어떤 안내가 표시되는지 확인합니다.' };
   const sections = [
     { k: 'exec', text: authored },
-    { k: 'need', id: 'a', source: 'general', need: '접수 경로', answer: '문의를 한 곳에서 확인합니다.', products: ['ecs'] },
-    { k: 'need', id: 'b', source: 'general', need: '담당자 확인', answer: '담당자가 요청을 확인합니다.', products: [] },
-    { k: 'why', product: 'ecs', text: '지원팀이 접수 창구를 독립적으로 운영할 수 있습니다.' },
-    { k: 'outcome', title: '접수 확인', text: '담당자가 요청을 추적할 수 있습니다.' },
-    { k: 'tradeoff', text: '연동 범위를 먼저 결정해야 합니다.', mitigation: '접수 흐름을 시험합니다.' },
+    { k: 'outcome', title: '접수 확인', text: '문의가 접수되었는지 고객이 직접 확인하는 절차부터 검증합니다.' },
+    { k: 'outcome', title: '연동 범위', text: '담당자 배정은 별도 시험을 거쳐 연동 범위를 결정합니다.' },
+    { k: 'section', title: '접수 창구를 먼저 분리하는 이유', text: '첫 시험 범위는 고객이 포털에 문의를 남기고 접수 결과를 확인하는 과정입니다.', decisions: [decision] },
+    { k: 'section', title: '담당자 배정 전에 확인할 사항', text: '시험용 문의 두 건을 등록합니다. 고객이 받은 접수 번호와 지원팀이 확인한 번호를 대조합니다. 담당자가 아직 정해지지 않은 문의도 빠짐없이 찾을 수 있는지 확인합니다.' },
     { k: 'next', text: '접수부터 담당자 확인까지 시험합니다.' },
   ];
   const upstream = t.mock.method(globalThis, 'fetch', async (_url: unknown, init: RequestInit) => {
@@ -108,7 +110,10 @@ test('MCP writes the handoff from the saved design, charges once, and pins the p
   assert.equal((await env.DB.prepare('SELECT revision FROM mcp_pdf_exports').first<{revision:number}>())?.revision, 1);
   assert.equal(upstream.mock.callCount(), 1);
   const saved = await env.DB.prepare('SELECT options FROM mcp_pdf_exports').first<{options:string}>();
-  assert.equal(JSON.parse(saved!.options).draft.exec, authored);
+  const stored = JSON.parse(saved!.options).draft;
+  assert.equal(stored.exec, authored);
+  assert.deepEqual(stored.sections[0].points, [{ title: decision.title, text: decision.why + ' ' + decision.tradeoff }]);
+  assert.ok(!Object.hasOwn(stored.sections[0], 'decisions'));
   assert.equal(await turnsToday(env.DB, owner.user.id, Date.now()), 1);
   env.TURNS_PER_DAY = '1';
   const second = { ...input, title: undefined, revision: 2 };

@@ -87,10 +87,92 @@ const CHAPTERS = [
   { k: 'section' as const, title: 'Keep the database the team knows', text: 'The proposed RDS database retains PostgreSQL, matching the team’s stated experience. This makes database familiarity part of the design choice rather than introducing a separate retraining decision.\n\nThe first validation should exercise a representative ticket reservation and confirm that the recorded order matches the response seen by the buyer.' },
 ];
 
+const RATIONALE = {
+  k: 'section', title: 'Why the sale has a single entry point',
+  text: 'The load balancer sends ticket buyers to web servers in two zones. Both groups of servers use the same PostgreSQL order database.',
+  decisions: [
+    { ref: 'C2', title: 'Spread the opening rush',
+      why: 'A shared entry point lets another web server take new reservations if one server drops out of rotation.',
+      tradeoff: 'A server might pass its health check while checkout fails. Replay the sale with one server unavailable and count completed reservations.' },
+    { ref: 'C3', title: 'Keep one order record',
+      why: 'Sending reservations to one database lets the web servers check the same order history instead of keeping separate copies.',
+      tradeoff: 'Competing writes can still stall checkout. Test simultaneous reservations for the same seat and compare the confirmations with the stored order.' },
+  ],
+};
+const WORKFLOW_RATIONALE = {
+  k: 'section', title: 'Why the draft uses help articles',
+  text: 'The proposed drafting step uses the support team’s own articles as a reference for a reply.',
+  decisions: [{ ref: 'W1', title: 'Ground the answer in support guidance',
+    why: 'Attaching the articles to the drafting step gives the model policy details it could otherwise guess.',
+    tradeoff: 'An outdated article can still mislead the writer. Try a recently changed policy and check the draft against the current guidance.' }],
+};
+const AUTHORED = [line(RATIONALE), line(CHAPTERS[1])];
+
 const SCANNABLE: Extract<ProposalSection, { k: 'section' }> = { k: 'section', title: 'Protect the next release', text: 'Start with the ticket path.', points: [
   { title: 'Keep the familiar database', text: 'Retain PostgreSQL so the team can validate the proposed order flow using its existing database experience.' },
   { title: 'Test the release pattern', text: 'Exercise a representative reservation and compare the recorded order with the buyer response before rollout.' },
 ] };
+
+describe('design decisions in new proposals', () => {
+  test('checks the cited relationships, keeps both parts and strips the writer metadata', () => {
+    const { decisions, ...chapter } = RATIONALE;
+    const printed = parseProposalLine(line(RATIONALE), CTX);
+    assert.deepEqual(printed, { ...chapter, points: decisions.map(d => ({ title: d.title, text: d.why + ' ' + d.tradeoff })) });
+    const d = decisions[0];
+    for (const invalid of [null, [], [d, d], [{ ...d, ref: 'C999' }], [{ ...d, ref: 'W1' }], [{ ...d, why: '' }],
+      [{ ...d, tradeoff: ' ' }], [{ ...d, tradeoff: d.why }], [{ ...d, why: 'x', tradeoff: 'y' }],
+      [{ ...d, tradeoff: 'Check the quoted USD 500.' }], [{ ...d, why: 'The card [A1] receives the request.' }],
+      [{ ...d, tradeoff: 'a'.repeat(PROPOSAL_LIMITS.pointText) }]]) {
+      assert.equal(parseProposalLine(line({ ...chapter, decisions: invalid }), CTX), null, line(invalid));
+    }
+    assert.equal(parseProposalLine(line({ ...RATIONALE, points: SCANNABLE.points }), CTX), null);
+  });
+
+  test('combined designs require both a cloud choice and a workflow choice', () => {
+    const ctx = proposalCtx(workflowRequest(true), CAT);
+    assert.equal(parseProposalLine(line(RATIONALE), ctx), null);
+    assert.equal(parseProposalLine(line(WORKFLOW_RATIONALE), ctx), null);
+    const decisions = [RATIONALE.decisions[0], ...WORKFLOW_RATIONALE.decisions];
+    assert.ok(parseProposalLine(line({ ...RATIONALE, decisions }), ctx));
+  });
+
+  test('a missing explanation gets one targeted continuation and leads the finished chapters', async () => {
+    const calls: Call[] = [];
+    const result = await draftProposal(request(), CAT, opts(fakeFetch([
+      ok([L.exec, ...CHAPTERS.map(line), L.next2]), ok([line(RATIONALE)]),
+    ], calls)));
+    assert.equal(calls.length, 2);
+    assert.match(lastUser(calls[1]), /decisions array/);
+    assert.doesNotMatch(lastUser(calls[1]), /authored section lines:|the exec line/);
+    assert.equal(result.outcome, 'done');
+    assert.deepEqual(result.draft?.sections?.map(s => s.title), [RATIONALE.title, ...CHAPTERS.map(c => c.title)]);
+    assert.deepEqual(result.stats.missing, []);
+  });
+
+  test('a selected audience cannot get a legacy inventory in place of a design explanation', async () => {
+    const calls: Call[] = [];
+    const result = await draftProposal(request({ audience: 'client' }), CAT, opts(fakeFetch([
+      ok(FULL), ok(AUTHORED),
+    ], calls)));
+    assert.equal(calls.length, 2);
+    assert.match(lastUser(calls[1]), /decisions array/);
+    assert.equal(result.draft?.sections?.[0].title, RATIONALE.title);
+    assert.deepEqual(result.draft?.needs, []);
+    assert.deepEqual(result.draft?.why, {});
+  });
+
+  test('an invented connection cannot complete the report, even on the last attempt', async () => {
+    const calls: Call[] = [];
+    const result = await draftProposal(request(), CAT, opts(fakeFetch([
+      ok([L.exec, ...CHAPTERS.map(line), L.next2]),
+      ok([line({ ...RATIONALE, decisions: [{ ...RATIONALE.decisions[0], ref: 'C999' }] })]),
+    ], calls)));
+    assert.equal(calls.length, 2);
+    assert.equal(result.outcome, 'failed');
+    assert.equal(result.draft, null);
+    assert.deepEqual(result.stats.missing, ['rationale']);
+  });
+});
 
 describe('scannable authored chapter contract', () => {
   test('short orientation plus focused points is substantive and survives parser, assembly and streaming', async () => {
@@ -99,14 +181,14 @@ describe('scannable authored chapter contract', () => {
     const calls: Call[] = [];
     const emitted: ProposalSection[] = [];
     const r = await draftProposal(request(), CAT, opts(fakeFetch([
-      ok([L.exec, L.outcome1, L.outcome2, line(SCANNABLE), line(CHAPTERS[1]), L.next2]),
+      ok([L.exec, L.outcome1, L.outcome2, line(RATIONALE), line(SCANNABLE), L.next2]),
     ], calls), { onSection: section => emitted.push(section) }));
     assert.equal(calls.length, 1);
     assert.equal(r.draft?.complete, true);
-    assert.deepEqual(emitted.find(section => section.k === 'section'), SCANNABLE);
+    assert.deepEqual(emitted.find(section => section.k === 'section' && section.title === SCANNABLE.title), SCANNABLE);
     assert.equal(r.draft?.outcomes.length, 2);
-    assert.deepEqual(r.draft?.sections?.[0].points, SCANNABLE.points);
-    assert.equal(r.draft?.sections?.[0].text, SCANNABLE.text);
+    assert.deepEqual(r.draft?.sections?.[1].points, SCANNABLE.points);
+    assert.equal(r.draft?.sections?.[1].text, SCANNABLE.text);
   });
 
   test('point limits use code points and malformed nested content cannot reach the renderer', () => {
@@ -256,7 +338,7 @@ describe('audience-specific authored reports', () => {
     const streamed: ProposalSection[] = [];
     const bad = [{ k: 'exec', text: 'The project costs USD 500.' }, { k: 'next', text: 'Approve the USD 500 quote.' }];
     const r = await draftProposal(request(), CAT, opts(fakeFetch([
-      ok([...bad.map(line), L.exec, ...CHAPTERS.map(line), L.next2]), ok([]),
+      ok([...bad.map(line), L.exec, ...AUTHORED, L.next2]), ok([]),
     ], calls), { onSection: s => streamed.push(s) }));
     assert.equal(r.draft?.complete, true);
     assert.equal(r.stats.lint.price, 2);
@@ -288,7 +370,7 @@ describe('audience-specific authored reports', () => {
     const streamed: ProposalSection[] = [];
     const req = workflowRequest();
     req.audience = 'alibaba';
-    const r = await draftProposal(req, CAT, opts(fakeFetch([ok([L.exec, ...CHAPTERS.map(line), L.next2])], calls), { onSection: s => streamed.push(s) }));
+    const r = await draftProposal(req, CAT, opts(fakeFetch([ok([L.exec, line(WORKFLOW_RATIONALE), line(SCANNABLE), L.next2])], calls), { onSection: s => streamed.push(s) }));
     assert.equal(r.outcome, 'done');
     assert.equal(r.draft?.audience, 'alibaba');
     assert.equal(r.draft?.complete, true);
@@ -302,7 +384,7 @@ describe('audience-specific authored reports', () => {
 
   test('a stream cut off after the summary continues with authored chapters rather than legacy inventories', async () => {
     const calls: Call[] = [];
-    const r = await draftProposal(request(), CAT, opts(fakeFetch([ok([L.exec, L.outcome1, L.outcome2]), ok([...CHAPTERS.map(line), L.next2])], calls)));
+    const r = await draftProposal(request(), CAT, opts(fakeFetch([ok([L.exec, L.outcome1, L.outcome2]), ok([...AUTHORED, L.next2])], calls)));
     assert.equal(r.draft?.complete, true);
     assert.equal(calls.length, 2);
     assert.match(lastUser(calls[1]), /authored section lines/);
@@ -724,7 +806,7 @@ describe('draftProposal', () => {
     const req = { ...request(), pricing: { estimate: { items: [{ label: 'Migration labour', amountUsd: 9943 }] },
       messages: [{ role: 'user', text: 'Old pricing conversation' }] } };
     const calls: Call[] = [];
-    const run = await draftProposal(req, CAT, opts(fakeFetch([ok([L.exec, ...CHAPTERS.map(line), L.next2])], calls)));
+    const run = await draftProposal(req, CAT, opts(fakeFetch([ok([L.exec, ...AUTHORED, L.next2])], calls)));
     assert.equal(run.draft?.complete, true);
     assert.equal(run.draft?.cost, undefined);
     assert.equal(calls.length, 1);

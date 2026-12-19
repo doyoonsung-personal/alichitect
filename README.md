@@ -4,7 +4,9 @@ Alichitect helps turn customer requirements into Alibaba Cloud architecture prop
 
 ## Sessions and reports
 
-Use **Export PDF** to download the latest committed design directly in your browser. **Generate AI proposal** is a separate writing step. Client reports omit the conversation and revision log. Reports open with a neutral title that you can edit. Cloud and workflow cost estimates have been retired, including in the MCP tools. Older designs still open.
+In a live session, **Export PDF** opens with **Generate AI proposal** as the primary action. Qwen4-Max writes for the selected audience. After the executive brief, the first chapter explains how the design addresses the customer’s needs, what can still go wrong and how to test it. On accounts with a daily limit, this uses one request, or two if the backup writer is needed.
+
+Choose **Download session PDF** to save the latest committed design and diagrams in your browser without an AI request. This is the default offline and in replay. Client reports omit the conversation and revision log. Reports open with a neutral title that you can edit. Cloud and workflow cost estimates have been retired, including in the MCP tools. Older designs still open.
 
 Hosted sessions stay in the browser and are separated by the signed-in account. See [Recover a browser session archive](docs/SESSION-RECOVERY.md) for older unassigned sessions and backups after a save conflict. Use a separate browser profile on shared devices. Local storage is accessible to people with access to the profile.
 

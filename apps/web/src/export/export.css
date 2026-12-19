@@ -5,14 +5,14 @@
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
-  width: 340px;
+  width: 392px;
   max-width: calc(100vw - 16px);
   max-height: calc(100dvh - var(--header-h) - 24px);
   overflow-y: auto;
   overflow-x: hidden; /* the progress bar sits 1 px past the padding box: without this the panel shows a horizontal scrollbar */
   display: flex;
   flex-direction: column;
-  gap: var(--s-4);
+  gap: var(--s-3);
   padding: var(--s-5);
   background: var(--surface-pop);
   border: 1px solid var(--line-2);
@@ -69,9 +69,11 @@
 .xp__input:hover { border-color: var(--ink); }
 .xp__input:focus-visible { outline: var(--focus-outline); outline-offset: -1px; border-color: var(--action); }
 
-.xp__actions { display: flex; flex-wrap: wrap; gap: var(--s-3); }
-.xp__actions .btn--primary { width: 100%; }
-.xp__actions button { white-space: normal; height: auto; min-height: 36px; }
+.xp__actions { display: grid; gap: var(--s-3); }
+.xp__option { display: grid; gap: var(--s-2); }
+.xp__actions button { white-space: normal; height: auto; min-height: 36px; overflow-wrap: anywhere; }
+.xp__close { justify-self: end; }
+.xp__note[data-phase='idle'], .xp__note[data-phase='working'] { display: none; }
 
 .xp__note { margin: 0; min-height: var(--lh-13); font-size: var(--t-13); line-height: var(--lh-13); color: var(--ink-2); overflow-wrap: anywhere; }
 .xp__note[data-phase='failed'] { color: var(--danger); }
@@ -82,6 +84,10 @@
   .xp__bar[data-phase='working'] > span { width: 100%; opacity: 0.5; animation: m-fade var(--d-fade) linear; }
   .xp__bar[data-phase='done'] > span { animation: xp-fade var(--d-fade) linear 700ms forwards; }
   .xp__panel { animation-name: m-fade; }
+}
+
+@media (min-width: 561px) and (max-width: 960px) {
+  .xp__panel { position: fixed; top: calc(var(--header-h) + 4px); right: var(--s-5); }
 }
 
 /* Phone width: the panel spans the window under the header, as the header's own controls have no room to anchor it */

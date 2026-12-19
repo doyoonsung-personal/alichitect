@@ -24,6 +24,7 @@ import type { Catalog, ProposalAudience, ProposalDraft, ProposalNeed, ProposalRe
 import { BACKUP_MIN_MS_LEFT, QWEN_HIGH_REASONING, complete, isContentFilter } from './llm.ts';
 import type { BackupCall, BackupGateResult, BackupProvider, BackupSkipped, CompleteResult, TurnError, Usage } from './llm.ts';
 import type { Price } from './pricing.ts';
+import { proposalStructure } from './proposal-structure.ts';
 import { normalizeKey } from './catalog.ts';
 import type { ChatMessage } from './prompt.ts';
 import { RESIDENCY_ASK, continuationMessage, customerWords, designProducts, prepareProposalEvidence, proposalEditorialMessages, proposalMessages, regionWords } from './proposal-prompt.ts';
@@ -85,6 +86,7 @@ export interface ProposalCtx {
   audience: ProposalAudience;
   /** New authors never quote money in prose. Absent/false keeps old stored cloud drafts readable. */
   authored?: boolean;
+  decisionRefs: ReadonlySet<string>;
   /** Catalog ids in the design, in reading order (designProducts): the only ids a why or a need may name. */
   products: string[];
   steps: string[];
@@ -106,7 +108,7 @@ export interface ProposalCtx {
   customer: string;
 }
 
-export function proposalCtx(req: ProposalRequest, catalog: Catalog): ProposalCtx {
+export function proposalCtx(req: ProposalRequest, catalog: Catalog, structure = proposalStructure(req.memory, catalog)): ProposalCtx {
   const memory = req.memory;
   const stepIds = proposalWorkflowIds(memory.workflow);
   const products = designProducts(memory.graph, catalog, memory.workflow);
@@ -120,6 +122,7 @@ export function proposalCtx(req: ProposalRequest, catalog: Catalog): ProposalCtx
     lang: req.lang,
     audience: req.audience ?? 'client',
     authored: req.audience !== undefined,
+    decisionRefs: new Set(structure.references.map(line => line.split(' ', 1)[0])),
     products,
     steps: Object.values(memory.workflow?.nodes ?? {})
       .filter((n) => !n.on && n.kind !== 'trigger' && n.kind !== 'end').map((n) => stepIds.get(n.id) ?? n.id),
@@ -219,6 +222,34 @@ const productId = (v: unknown, ctx: ProposalCtx): string | null => {
   return ctx.products.includes(id) ? id : null;
 };
 
+/** The writer cites a saved relation for each design choice. Only its prose
+ * reaches the public section format. Keep both halves of each explanation intact. */
+function decisionPoints(raw: unknown, refs: ReadonlySet<string>) {
+  if (!Array.isArray(raw) || !raw.length || raw.length > PROPOSAL_LIMITS.sectionPoints) return null;
+  const used = new Set<string>();
+  const points: Array<{ title: string; text: string }> = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+    const { ref } = item;
+    if (typeof ref !== 'string' || !refs.has(ref) || used.has(ref)) return null;
+    const title = text(item.title, PROPOSAL_LIMITS.pointTitle);
+    const why = text(item.why, PROPOSAL_LIMITS.pointText + 1);
+    const tradeoff = text(item.tradeoff, PROPOSAL_LIMITS.pointText + 1);
+    if (!title || !why || !tradeoff) return null;
+    const reason = normalizeKey(why);
+    const risk = normalizeKey(tradeoff);
+    if (Array.from(reason).length < 6 || Array.from(risk).length < 6 || reason === risk) return null;
+    const body = why + ' ' + tradeoff;
+    if (Array.from(body).length > PROPOSAL_LIMITS.pointText) return null;
+    used.add(ref);
+    points.push({ title, text: body });
+  }
+  // A combined report must explain at least one choice in each diagram.
+  const covered = new Set([...used].map(ref => ref[0]));
+  for (const ref of refs) if (!covered.has(ref[0])) return null;
+  return points;
+}
+
 /** One section object as the PDF may print it, or null. Shared by parseProposalLine and assembleDraft. */
 function sanitize(raw: unknown, ctx: ProposalCtx): ProposalSection | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
@@ -230,6 +261,12 @@ function sanitize(raw: unknown, ctx: ProposalCtx): ProposalSection | null {
       const title = text(o.title, L.sectionTitle);
       const t = text(o.text, L.sectionText, true);
       const points: Array<{ title: string; text: string }> = [];
+      if (o.decisions !== undefined) {
+        if (o.points !== undefined) return null;
+        const decisions = decisionPoints(o.decisions, ctx.decisionRefs);
+        if (!decisions) return null;
+        points.push(...decisions);
+      }
       if (o.points !== undefined && !Array.isArray(o.points)) break;
       for (const raw of (o.points as unknown[] | undefined ?? []).slice(0, L.sectionPoints)) {
         if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
@@ -502,7 +539,7 @@ export function lintSection(s: ProposalSection, ctx: ProposalCtx): LintProblem |
 }
 
 /** One NDJSON line as a valid section and what it breaks of the writing rules (lintSection), or null when it is not one. */
-function readLine(line: string, ctx: ProposalCtx): { section: ProposalSection; problem: LintProblem | null } | null {
+function readLine(line: string, ctx: ProposalCtx): { section: ProposalSection; problem: LintProblem | null; rationale: boolean } | null {
   const t = String(line ?? '').trim().replace(/,$/, '');
   if (!t.startsWith('{') || !t.endsWith('}')) return null;
   let raw: unknown;
@@ -512,7 +549,10 @@ function readLine(line: string, ctx: ProposalCtx): { section: ProposalSection; p
     return null;
   }
   const section = sanitize(raw, ctx);
-  return section ? { section, problem: lintSection(section, ctx) } : null;
+  const rationale = section?.k === 'section' && Object.hasOwn(raw as object, 'decisions');
+  // Diagram aliases are temporary writer hints, never part of the reader's labels.
+  if (rationale && fieldsOf(section).some(value => /\[[AGSCW]\d+\]/u.test(value))) return null;
+  return section ? { section, problem: lintSection(section, ctx), rationale } : null;
 }
 
 /**
@@ -586,6 +626,7 @@ function describeMissing(missing: readonly string[], sections: readonly Proposal
   const out: string[] = [];
   if (missing.includes('exec')) out.push('the exec line');
   if (missing.includes('sections')) out.push('authored section lines: add enough distinct chapters to reach at least two; use a short orienting paragraph and optional labeled points to explain the recommendation and its validation without a wall of text');
+  if (missing.includes('rationale')) out.push('one distinct section with a decisions array in place of points. Use the exact ref from decisionReferences for each choice, including a C and a W when both exist. Give each a title, why and tradeoff (complete sentences, at most 500 characters combined). Explain why these boundaries or handoffs address the customer need and how to test the remaining risk.');
   if (missing.includes('needs')) out.push(`need lines: ${needs ? `${needs} written, add more to reach 2 to 5 in all, each a different need` : '2 to 5'}`);
   if (missing.includes('outcomes')) out.push('outcome lines: 3 or 4');
   if (whys.length) out.push(`why lines for these products, in this order: ${whys.join(', ')}`);
@@ -725,8 +766,9 @@ const ERRORS: Record<ErrorCode, string> = {
 export async function draftProposal(req: ProposalRequest, catalog: Catalog, o: DraftProposalOptions): Promise<DraftProposalResult> {
   const t0 = now();
   // Every newly generated report uses the authored contract, including requests from older clients omitting audience.
-  const ctx = { ...proposalCtx(req, catalog), authored: true };
-  const evidence = prepareProposalEvidence(req, catalog, ctx.products);
+  const structure = proposalStructure(req.memory, catalog);
+  const ctx = { ...proposalCtx(req, catalog, structure), authored: true };
+  const evidence = prepareProposalEvidence(req, catalog, ctx.products, structure);
   const messages = proposalMessages(req, catalog, ctx.products, evidence);
   const editorial = proposalEditorialMessages(req, catalog, ctx.products, evidence);
   const model = o.model ?? QWEN_HIGH_REASONING.model;
@@ -738,6 +780,15 @@ export async function draftProposal(req: ProposalRequest, catalog: Catalog, o: D
   };
   const gate = createGate();
   const stats: DraftStats = { model, servedBy: 'qwen', fallbackUsed: false, backupUsed: false, calls: 0, costUsd: 0, ms: 0, sections: 0, rejectedLines: 0, lint: {}, heldUsed: 0, missing: [], promptTokens: 0, completionTokens: 0 };
+  // Preserve the stored/legacy chapter format. A newly written chapter-based report
+  // must account for its design before it can be downloaded as an AI proposal.
+  let rationale: ProposalSection | undefined;
+  const remaining = (): string[] => {
+    const missing = missingOf(gate.sections, ctx, true);
+    if (!rationale && ctx.decisionRefs.size && (missing.includes('sections') || gate.sections.some(s => s.k === 'section')))
+      missing.push('rationale');
+    return missing;
+  };
   /** Lines that broke a soft rule, in arrival order: printed at the end only where their part is still missing. */
   const held: ProposalSection[] = [];
   /** Lines that broke a rule, with the reason: the continuation is asked to write them again without the problem. */
@@ -800,6 +851,13 @@ export async function draftProposal(req: ProposalRequest, catalog: Catalog, o: D
     const line = (l: string): void => {
       if (!l.trim()) return;
       const r = readLine(l, ctx);
+      // The web and MCP clients select an audience. An old inventory response
+      // must not switch their continuation or completion rules back to legacy.
+      if (req.audience !== undefined && ctx.decisionRefs.size && r &&
+        (r.section.k === 'need' || r.section.k === 'why' || r.section.k === 'step')) {
+        stats.rejectedLines++;
+        return;
+      }
       if (r && !r.problem && r.section.k === 'why' && openings.has(openingOf(r.section.text)))
         r.problem = { level: 'soft', rule: 'why-shape', reason: 'it opens with the same sentence as another why line; open with the business problem this product answers' };
       if (r?.problem) {
@@ -809,11 +867,18 @@ export async function draftProposal(req: ProposalRequest, catalog: Catalog, o: D
         if (r.problem.level === 'soft') held.push(r.section);
         return;
       }
+      // Reserve room for a repaired design explanation even on a long initial pass.
+      if (r?.section.k === 'section' && (r.rationale ? rationale :
+        !rationale && ctx.decisionRefs.size && gate.sections.filter(s => s.k === 'section').length >= PROPOSAL_LIMITS.sections - 1)) {
+        stats.rejectedLines++;
+        return;
+      }
       const a = r && gate.add(r.section);
       if (!a) {
         stats.rejectedLines++;
         return;
       }
+      if (r.rationale) rationale = a;
       if (a.k === 'why') openings.add(openingOf(a.text));
       f.accepted++;
       emit(a);
@@ -847,7 +912,7 @@ export async function draftProposal(req: ProposalRequest, catalog: Catalog, o: D
   };
   const stop = (): DraftProposalResult => {
     stats.ms = Math.round(now() - t0);
-    stats.missing = missingOf(gate.sections, ctx, true);
+    stats.missing = remaining();
     return { outcome: 'aborted', draft: null, stats };
   };
   /** The continuation's message: what is written, what is missing, and the set-aside lines to write again. */
@@ -863,7 +928,7 @@ export async function draftProposal(req: ProposalRequest, catalog: Catalog, o: D
         s.k === 'exec' || s.k === 'next' ? s.k : `${s.k}s`;
       // a stated need is the customer's own point: kept when no accepted need carries its quote, even past the minimum
       const lostQuote = s.k === 'need' && !!s.quote && !gate.sections.some((x) => x.k === 'need' && x.quote === s.quote);
-      if (!lostQuote && !missingOf(gate.sections, ctx, true).includes(slot)) continue;
+      if (!lostQuote && !remaining().includes(slot)) continue;
       const a = gate.add(s);
       if (a) {
         stats.heldUsed++;
@@ -871,9 +936,11 @@ export async function draftProposal(req: ProposalRequest, catalog: Catalog, o: D
       }
     }
     stats.ms = Math.round(now() - t0);
-    stats.missing = missingOf(gate.sections, ctx, true);
-    const draft = assembleDraft(gate.sections, ctx);
-    if (draft.sections?.length ? draft.complete : draft.exec && draft.needs.length && (ctx.workflowOnly ? draft.complete : Object.keys(draft.why).length)) return { outcome: 'done', draft, stats };
+    stats.missing = remaining();
+    // A continuation may have supplied the rationale last. Lead with it in the PDF.
+    const ordered = rationale ? [rationale, ...gate.sections.filter(s => s !== rationale)] : gate.sections;
+    const draft = assembleDraft(ordered, ctx);
+    if (draft.sections?.length ? draft.complete && !stats.missing.includes('rationale') : draft.exec && draft.needs.length && (ctx.workflowOnly ? draft.complete : Object.keys(draft.why).length)) return { outcome: 'done', draft, stats };
     const code = err ?? 'empty';
     return { outcome: 'failed', draft: null, error: { code, message: ERRORS[code] }, stats };
   };
@@ -897,7 +964,7 @@ export async function draftProposal(req: ProposalRequest, catalog: Catalog, o: D
 
   // 2. One continuation for a cut-off or incomplete draft (never for an error a new call cannot fix, such as auth).
   if (!filtered) {
-    const missing = missingOf(gate.sections, ctx, true);
+    const missing = remaining();
     const fixable = !lastError || lastError.retryable;
     // not when the deadline is near: a continuation cut off by it would gain nothing, and the draft as it is still prints
     // Also for lines set aside for breaking a rule: the person asked for a careful document and waits for it.
@@ -939,7 +1006,7 @@ export async function draftProposal(req: ProposalRequest, catalog: Catalog, o: D
       status('finish');
       stats.backupUsed = true;
       for (let i = 0; i < PROPOSAL_LIMITS.backupCalls; i++) {
-        const missing = missingOf(gate.sections, ctx, true);
+        const missing = remaining();
         if (!missing.length) break;
         const msgs = gate.sections.length || refused.length ? [...messages, continueWith(missing)] : messages;
         const f = feed();

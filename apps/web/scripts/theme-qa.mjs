@@ -8,7 +8,7 @@
 //   6  PDF           a proposal exported while the app is dark has white paper and ink text
 // Build first (npm run build); the script serves dist on a free port in 5185-5199 and answers /api in the browser.
 //   node --import ./scripts/alias.mjs scripts/theme-qa.mjs [--only paint,persist,system,motion,orange,pdf]
-import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -20,7 +20,7 @@ const args = process.argv.slice(2);
 const only = (args.includes('--only') ? args[args.indexOf('--only') + 1] : '').split(',').filter(Boolean);
 const want = (n) => !only.length || only.includes(n);
 const DIST = path.join(WEB, 'dist');
-const OUT = path.join(WEB, 'screenshots', 'theme');
+const OUT = path.resolve(process.env.ALI_QA_OUTPUT ?? path.join(WEB, 'screenshots'), 'theme');
 mkdirSync(OUT, { recursive: true });
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain' };
@@ -319,9 +319,8 @@ async function main() {
   if (want('pdf')) {
     process.stdout.write('\n6  PDF export from the dark theme\n');
     const { inspectPdf, renderPdf } = await import('./export/inspect.ts');
-    const dl = path.join(OUT, 'pdf-from-dark');
-    rmSync(dl, { recursive: true, force: true });
-    mkdirSync(dl, { recursive: true });
+    const dl = mkdtempSync(path.join(OUT, 'pdf-from-dark-'));
+    console.log('output:', dl);
     for (const theme of ['dark', 'light']) {
       const dir = path.join(dl, theme);
       mkdirSync(dir, { recursive: true });
@@ -336,9 +335,8 @@ async function main() {
       await p.waitForSelector('.xp__panel');
       await sleep(200);
       const dialogBg = await p.$eval('.xp__panel', (e) => getComputedStyle(e).backgroundColor);
-      await p.click('.xp__actions .btn--primary');
-      // a replay has no server to write the narrative: the proposal overlay offers the basic version, which downloads
-      await (await p.waitForSelector('.dov__panel .dov__actions .btn--primary')).click();
+      // Replay downloads the committed session directly, without going through a failed draft.
+      await p.click('.xp__download');
       let file = null;
       for (let i = 0; i < 200 && !file; i++) {
         await sleep(100);

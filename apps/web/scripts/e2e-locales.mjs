@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import puppeteer from 'puppeteer-core';
 import { preview } from 'vite';
 import { LANGS } from '../../../packages/core/src/languages.ts';
-import { proposalTitle } from '../src/export/strings.ts';
+import { proposalTitle, xt } from '../src/export/strings.ts';
 import { playFixture } from './export/node-env.ts';
 
 const account = { id: 'fixture', email: 'tester@example.org', name: 'Sample', role: 'member', turnsToday: 0,
@@ -58,6 +58,12 @@ try {
         await page.click('.xp > button');
         await page.waitForSelector('.xp__input');
         assert.equal(await page.$eval('.xp__input', node => node.value), proposalTitle(lang));
+        assert.deepEqual(await page.$$eval('.xp__option button', buttons => buttons.map(b => [
+          b.type, b.classList.contains('btn--primary'), document.getElementById(b.getAttribute('aria-describedby'))?.textContent.trim(),
+        ])), [
+          ['submit', true, xt(lang, 'dialog.hint') + ' ' + xt(lang, 'dialog.usage')],
+          ['button', false, xt(lang, 'dialog.sessionHint')],
+        ], lang + ' online export choices');
       }
       for (const width of [1440, 1024, 768, 390]) {
         await page.setViewport({ width, height: 844 });
@@ -81,7 +87,7 @@ try {
           return problems;
         }, mode);
         if (issues.length) errors.push([mode, lang, width, ...issues]);
-        if (process.env.SHOTS && ['fr','te','bn'].includes(lang) && [390, 1440].includes(width))
+        if (process.env.SHOTS && ['en','ko','fr','te','bn'].includes(lang) && [390, 1440].includes(width))
           await page.screenshot({ path: process.env.SHOTS + '/' + mode + lang + width + '.png' });
       }
       if (mode === 'session') await page.keyboard.press('Escape');

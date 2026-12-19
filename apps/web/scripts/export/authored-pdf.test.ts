@@ -119,6 +119,17 @@ for (const lang of ['en', 'ko', 'zh', 'ja'] as const) for (const audience of ['c
   });
 }
 
+test('a long service list fits on one sheet without stranding the final link', async () => {
+  const state = playFixture('residency', 'en').getState();
+  const draft = authoredDraft('en', 'client');
+  const result = await generateFromState(state, { draft, route: channelRoute });
+  const { info, problems } = await checkPdf(result.bytes, state, { draft });
+  assert.deepEqual(problems, []);
+  const references = info.pages.find(page => squash(page.text).includes(squash(xt('en', 'references.heading'))));
+  assert.ok(references && result.report.links >= 18);
+  assert.equal(references.links.length, result.report.links);
+});
+
 test('an authored cloud proposal omits legacy component inventory and withholds stale pricing', async () => {
   const state = playFixture('ha', 'en').getState();
   Object.assign(state.session, { pricing: { designKey: 'outdated-design', estimate: { unknowns: ['STALE_PRICE_ITEM'] } } });

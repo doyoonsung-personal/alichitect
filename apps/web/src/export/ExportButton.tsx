@@ -27,7 +27,8 @@ export function ExportButton(): ReactElement {
   const catalog = useCatalog();
   const controller = useController();
   const busy = useAppState(isStreaming);
-  const draftUnavailable = useAppState(s => !!s.replay || s.conn.mode === 'offline');
+  const draftUnavailable = useAppState(s => !!s.replay || s.conn.mode !== 'live');
+  const limited = useAppState(s => s.account?.turnsPerDay != null);
   const summarizing = useAppState(s => s.session.summarizing);
   const exportable = useAppState(canExport);
   const sessionId = useAppState(selSession);
@@ -42,7 +43,7 @@ export function ExportButton(): ReactElement {
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const titleInput = useRef<HTMLInputElement>(null);
-  const download = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const forSession = useRef(sessionId);
   // one run at a time: Stop, Close or a new run bumps the counter, and anything the old run finishes later is dropped
@@ -128,7 +129,7 @@ export function ExportButton(): ReactElement {
     }
   };
 
-  /** The overlay is done with: it goes, focus returns to Download, and the dialog says what happened. */
+  /** The overlay is done with: it goes, focus returns to the chosen action, and the dialog says what happened. */
   const finish = (p: Phase, text: string): void => {
     setFlow(null);
     setPhase(p);
@@ -172,7 +173,7 @@ export function ExportButton(): ReactElement {
     setPhase('working');
     setNote('');
     // a replay or an offline session has no server to write with: say so, and offer the basic version
-    if (st.replay || st.conn.mode === 'offline') {
+    if (st.replay || st.conn.mode !== 'live') {
       send({ type: 'failed', error: { kind: 'unavailable', code: st.replay ? 'replay' : 'offline', message: '', retryable: false }, now: Date.now() });
       return;
     }
@@ -209,16 +210,29 @@ export function ExportButton(): ReactElement {
       });
   };
 
-  const submit = (e: FormEvent): void => {
-    e.preventDefault();
+  const downloadSession = (button: HTMLButtonElement): void => {
     if (phase === 'working' || flow) return;
     const st = store.getState();
+    if (isStreaming(st)) return;
+    returnFocus.current = button;
     snapshot.current = st;
     drafted.current = null;
     setFlow(startFlow(Date.now(), [], st.session.memory.workflow, false, false));
     setPhase('working');
     setNote('');
     void layOut(null, ++run.current);
+  };
+
+  // Only the visible primary action submits, including Enter from either text field.
+  // The explicit local button always stays on-device, regardless of connection changes.
+  const submit = (e: FormEvent<HTMLFormElement>): void => {
+    e.preventDefault();
+    if (phase === 'working' || flow) return;
+    const button = e.currentTarget.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (!button || button.disabled) return;
+    if (draftUnavailable) return downloadSession(button);
+    returnFocus.current = button;
+    startDraft();
   };
 
   const stop = (): void => {
@@ -245,6 +259,33 @@ export function ExportButton(): ReactElement {
     finish('stopped', xt('dialog.closed'));
   };
 
+  const generating = phase === 'working';
+  const ai = (
+    <div className="xp__option" key="proposal">
+      <button type={draftUnavailable ? 'button' : 'submit'}
+        className={`btn xp__generate ${draftUnavailable ? 'btn--secondary' : 'btn--primary'}`}
+        aria-describedby={panelId + '-proposal'} disabled={generating || summarizing || busy || draftUnavailable}>
+        {xt('dialog.generate')}
+      </button>
+      <p id={panelId + '-proposal'} className="xp__hint">
+        {xt('dialog.hint')}{' '}
+        {draftUnavailable ? xt('dialog.unavailable') : limited ? xt('dialog.usage') : null}
+      </p>
+    </div>
+  );
+  const local = (
+    <div className="xp__option" key="session">
+      <button type={draftUnavailable ? 'submit' : 'button'}
+        className={`btn xp__download ${draftUnavailable ? 'btn--primary' : 'btn--secondary'}`}
+        aria-describedby={panelId + '-session'} disabled={generating}
+        onClick={draftUnavailable ? undefined : e => downloadSession(e.currentTarget)}>
+        <DownloadIcon />
+        <span>{xt('dialog.download')}</span>
+      </button>
+      <p id={panelId + '-session'} className="xp__hint">{xt('dialog.sessionHint')}</p>
+    </div>
+  );
+
   return (
     <div className="xp" ref={root} onKeyDown={onKey}>
       <button
@@ -269,7 +310,6 @@ export function ExportButton(): ReactElement {
             <span />
           </span>
           <h2 className="xp__title">{xt('dialog.title')}</h2>
-          <p className="xp__hint">{xt('dialog.hint')}</p>
           <fieldset className="xp__audience" disabled={phase === 'working'}>
             <legend className="xp__label">{xt('dialog.audience')}</legend>
             {(['client', 'alibaba'] as const).map(value => <label key={value} className="xp__choice">
@@ -290,14 +330,8 @@ export function ExportButton(): ReactElement {
             <input className="xp__input" type="text" value={customer} maxLength={80} autoComplete="off" spellCheck={false} onChange={(e) => setCustomer(e.target.value)} />
           </label>
           <div className="xp__actions">
-            <button ref={download} type="submit" className="btn btn--primary" disabled={phase === 'working'}>
-              <DownloadIcon />
-              <span>{phase === 'working' ? xt('dialog.working') : xt('dialog.download')}</span>
-            </button>
-            <button type="button" className="btn btn--secondary xp__generate" disabled={phase === 'working' || summarizing || busy || draftUnavailable} onClick={startDraft}>
-              {xt('dialog.generate')}
-            </button>
-            <button type="button" className="btn btn--secondary" onClick={() => close(true)}>
+            {draftUnavailable ? [local, ai] : [ai, local]}
+            <button type="button" className="btn btn--ghost xp__close" onClick={() => close(true)}>
               {xt('dialog.close')}
             </button>
           </div>
@@ -311,7 +345,7 @@ export function ExportButton(): ReactElement {
       {flow ? <DraftOverlay
         flow={flow}
         xt={(key, vars) => xt(key === 'overlay.step.why' && flow.authored ? 'overlay.step.sections' : key === 'overlay.step.why' && flow.stepIds.length ? 'overlay.step.workflow' : key, vars)}
-        lang={lang} onStop={stop} onBasic={basic} onRetry={retry} onClose={closeOverlay} returnFocus={download}
+        lang={lang} onStop={stop} onBasic={basic} onRetry={retry} onClose={closeOverlay} returnFocus={returnFocus}
       /> : null}
     </div>
   );

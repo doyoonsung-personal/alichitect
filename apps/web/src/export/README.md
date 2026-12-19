@@ -1,10 +1,12 @@
 # src/export
 
-**Download session PDF** renders the committed session in the browser. The app must have access to the session and any required font files. A hosted account that needs revalidation must reconnect first. **Generate AI proposal** sends a compact copy of the design to `POST /api/proposal`. If the server is busy with the previous turn, the browser retries twice. A failed draft offers the local session PDF.
+**Generate AI proposal** is the primary action in live sessions. Submitting the title or customer field starts the writer. The browser sends a compact copy of the design to `POST /api/proposal`. If the server is busy with the previous turn, the browser retries twice. A failed draft offers an explicit choice to save the session PDF.
+
+**Download session PDF** renders the committed session in the browser without a writing request. It is the primary action offline and in replay. The app must have access to the session and any required font files. A hosted account that needs revalidation must reconnect first.
 
 ## What is in the PDF
 
-An authored handoff opens with the executive recommendation, the material trade-offs and the next decision. It includes the evidence behind the recommendation, diagrams and relevant component details. The client edition omits the console log, revision history and generated assumption questionnaires. Connections and diagrams appear only when there is content.
+An authored handoff opens with the executive recommendation, the material trade-offs and the next decision. For a drawn design, the first supporting chapter traces the design choices back to the customer’s priorities and identifies trade-offs and checks. Each choice cites a saved connection, attachment, placement or workflow role during writing. The server maps the explanation and trade-off to a labeled point, keeping internal references out of the public format. The report includes diagrams and relevant component details. The client edition omits the console log, revision history and generated assumption questionnaires. Connections and diagrams appear only when there is content.
 
 The basic version (no narrative):
 
